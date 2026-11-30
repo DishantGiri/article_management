@@ -21,6 +21,7 @@ import {
   Calendar,
   AlertCircle,
   ExternalLink,
+  ChevronLeft,
   ChevronRight,
   ShieldCheck,
   ShieldAlert,
@@ -147,6 +148,21 @@ export default function CommissionsPage() {
   const [sites, setSites] = useState<SiteTab[]>([]);
   const [products, setProducts] = useState<ProductCommissionRow[]>([]);
   const [sales, setSales] = useState<CommissionSaleItem[]>([]);
+  const [productPage, setProductPage] = useState(1);
+  const productLimit = 25;
+  const [productTotalCount, setProductTotalCount] = useState(0);
+  const [productScopeCount, setProductScopeCount] = useState(0);
+  const [productTotalPages, setProductTotalPages] = useState(1);
+  const [serverProductSummary, setServerProductSummary] = useState<{
+    totalCommission: number;
+    totalPaid: number;
+    totalPending: number;
+    totalFirstSales: number;
+    totalResales: number;
+    totalSales: number;
+  } | null>(null);
+  const [recordSaleOptions, setRecordSaleOptions] = useState<ProductCommissionRow[]>([]);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
   // 5 Core Metric Pools + Turnover Stats
   const [metrics, setMetrics] = useState({
@@ -245,12 +261,26 @@ export default function CommissionsPage() {
   const isGuest = session?.user?.role === "GUEST" || userRoles.includes("GUEST");
   const canAccess = isSuperAdmin || isGuest;
 
+  // Debounce search query before triggering server-side /api/commissions fetch
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // Reset product page to 1 when server-side product filters or sort change
+  useEffect(() => {
+    setProductPage(1);
+  }, [activeSiteTab, debouncedSearch, statusFilter, assignmentFilter, categoryFilter, productSortBy, startDate, endDate]);
+
   // Fetch Commission Data
   const fetchData = async (
     siteId = activeSiteTab,
     start = startDate,
     end = endDate,
-    isBackground = false
+    isBackground = false,
+    targetPage = productPage
   ) => {
     if (!canAccess) {
       setLoading(false);
@@ -269,16 +299,37 @@ export default function CommissionsPage() {
       if (end) params.append("endDate", end);
       params.append("tab", activeViewTab.toLowerCase());
 
+      if (activeViewTab === "PRODUCTS") {
+        params.append("page", String(targetPage));
+        params.append("limit", String(productLimit));
+        if (debouncedSearch) params.append("search", debouncedSearch);
+        if (statusFilter && statusFilter !== "ALL") params.append("paymentStatus", statusFilter);
+        if (assignmentFilter && assignmentFilter !== "ALL") params.append("assignment", assignmentFilter);
+        if (categoryFilter && categoryFilter !== "ALL") params.append("category", categoryFilter);
+        if (productSortBy) params.append("sortBy", productSortBy);
+      }
+
       const res = await fetch(`/api/commissions?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to load commissions data");
 
       const data = await res.json();
       setSites(data.sites || []);
-      // If products are returned, update products; if tab was list and products already loaded, keep them
-      if (Array.isArray(data.products) && data.products.length > 0) {
-        setProducts(data.products);
+      if (activeViewTab === "PRODUCTS") {
+        setProducts(Array.isArray(data.products) ? data.products : []);
+        if (data.pagination) {
+          setProductTotalCount(data.pagination.total ?? 0);
+          setProductScopeCount(data.pagination.scopeTotal ?? data.pagination.total ?? 0);
+          setProductTotalPages(Math.max(1, data.pagination.totalPages ?? 1));
+        }
+        if (data.productSummary) {
+          setServerProductSummary(data.productSummary);
+        }
+      } else {
+        if (Array.isArray(data.products) && data.products.length > 0) {
+          setProducts(data.products);
+        }
+        setSales(data.sales || []);
       }
-      setSales(data.sales || []);
       if (data.metrics) setMetrics(data.metrics);
     } catch (err: any) {
       console.error(err);
@@ -293,12 +344,22 @@ export default function CommissionsPage() {
   useEffect(() => {
     if (status !== "loading") {
       if (canAccess) {
-        fetchData(activeSiteTab, startDate, endDate, hasLoadedInitial);
+        fetchData(activeSiteTab, startDate, endDate, hasLoadedInitial, productPage);
       } else {
         setLoading(false);
       }
     }
-  }, [activeSiteTab, activeViewTab, startDate, endDate, status, canAccess]);
+  }, [
+    activeSiteTab,
+    activeViewTab,
+    startDate,
+    endDate,
+    status,
+    canAccess,
+    ...(activeViewTab === "PRODUCTS"
+      ? [productPage, debouncedSearch, statusFilter, assignmentFilter, categoryFilter, productSortBy]
+      : [null, null, null, null, null, null]),
+  ]);
 
   // Settle Product Payout
   const handleExecuteProductPayout = async () => {
@@ -390,8 +451,13 @@ export default function CommissionsPage() {
       }
     }
 
+    const mergedCandidates = [
+      ...products,
+      ...recordSaleOptions.filter((opt) => !products.some((p) => p.id === opt.id)),
+    ];
+
     const firstAssignedProduct =
-      products.find(
+      mergedCandidates.find(
         (p) =>
           !p.isUnassigned &&
           p.writerId &&
@@ -399,7 +465,7 @@ export default function CommissionsPage() {
           p.writerName.trim().toLowerCase() !== "n/a"
       ) || null;
 
-    const targetProduct = product || firstAssignedProduct || (products[0] || null);
+    const targetProduct = product || firstAssignedProduct || (mergedCandidates[0] || null);
     setSelectedProductForSale(targetProduct);
     setModalProductId(targetProduct ? String(targetProduct.id) : "");
     setModalWriterLeftCompany(Boolean(targetProduct?.writerHasLeft));
@@ -417,6 +483,35 @@ export default function CommissionsPage() {
     setModalPaymentStatus("PENDING");
     setModalNotes("");
     setIsRecordSaleModalOpen(true);
+
+    // Load cached lightweight product options for dropdown when opening top Record Sale button
+    if (!product) {
+      const optParams = new URLSearchParams({ mode: "options" });
+      if (activeSiteTab && activeSiteTab !== "ALL") optParams.set("siteId", activeSiteTab);
+      fetch(`/api/commissions?${optParams.toString()}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((optData) => {
+          if (optData && Array.isArray(optData.options)) {
+            setRecordSaleOptions(optData.options);
+            if (!targetProduct && optData.options.length > 0) {
+              const firstOpt =
+                optData.options.find(
+                  (p: ProductCommissionRow) =>
+                    !p.isUnassigned &&
+                    p.writerId &&
+                    p.writerName.trim().toLowerCase() !== "unassigned"
+                ) || optData.options[0];
+              setSelectedProductForSale(firstOpt);
+              setModalProductId(String(firstOpt.id));
+              setModalWriterLeftCompany(Boolean(firstOpt.writerHasLeft));
+              if (defaultType !== "REDIRECT") {
+                setModalSaleType((firstOpt.firstSalesCount || 0) >= 1 ? "RESALE" : defaultType);
+              }
+            }
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   // Submit Sale Recording
@@ -428,7 +523,10 @@ export default function CommissionsPage() {
       return;
     }
 
-    const currentProd = selectedProductForSale || products.find((p) => p.id === prodId);
+    const currentProd =
+      selectedProductForSale ||
+      products.find((p) => p.id === prodId) ||
+      recordSaleOptions.find((p) => p.id === prodId);
     const isRedirect = modalSaleType === "REDIRECT";
 
     if (!isRedirect) {
@@ -738,8 +836,10 @@ export default function CommissionsPage() {
     return list;
   }, [scopeProducts, statusFilter, productSortBy]);
 
-  // Dynamic Summaries based on active view tab (calculated from scope so summary cards do NOT collapse to 0)
+  // Dynamic Summaries based on active view tab (prefers server-computed totals over full matching scope)
   const productSummary = useMemo(() => {
+    if (serverProductSummary) return serverProductSummary;
+
     let totalCommission = 0;
     let totalPaid = 0;
     let totalPending = 0;
@@ -764,7 +864,7 @@ export default function CommissionsPage() {
       totalResales,
       totalSales,
     };
-  }, [scopeProducts]);
+  }, [serverProductSummary, scopeProducts]);
 
   const salesSummary = useMemo(() => {
     let totalCommission = 0;
@@ -794,8 +894,17 @@ export default function CommissionsPage() {
     };
   }, [scopeSales]);
 
+  const allSelectableProducts = useMemo(() => {
+    const map = new Map<string, ProductCommissionRow>();
+    for (const p of products) map.set(String(p.id), p);
+    for (const p of recordSaleOptions) {
+      if (!map.has(String(p.id))) map.set(String(p.id), p);
+    }
+    return Array.from(map.values());
+  }, [products, recordSaleOptions]);
+
   const productSelectOptions = useMemo(() => {
-    return products.map((p) => {
+    return allSelectableProducts.map((p) => {
       const isWriterUnassigned =
         p.isUnassigned ||
         !p.writerId ||
@@ -816,7 +925,7 @@ export default function CommissionsPage() {
         disabled: isDisabled,
       };
     });
-  }, [products, modalSaleType]);
+  }, [allSelectableProducts, modalSaleType]);
 
   const activeSummary = activeViewTab === "PRODUCTS" ? productSummary : salesSummary;
 
@@ -1175,7 +1284,7 @@ export default function CommissionsPage() {
           <div className="mt-2">
             <div className="text-xl sm:text-2xl font-black text-blue-700 dark:text-blue-300 tracking-tight">
               {activeViewTab === "PRODUCTS"
-                ? (statusFilter !== "ALL" ? `${filteredProducts.length} of ${scopeProducts.length} Products` : `${filteredProducts.length} Products`)
+                ? (statusFilter !== "ALL" ? `${productTotalCount} of ${productScopeCount} Products` : `${productTotalCount} Products`)
                 : (statusFilter !== "ALL" ? `${filteredSales.length} of ${scopeSales.length} Sales` : `${filteredSales.length} Sales`)}
             </div>
             <div className="flex items-center justify-between mt-1 pt-1.5 border-t border-blue-100 dark:border-blue-950">
@@ -1682,7 +1791,7 @@ export default function CommissionsPage() {
           <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-[#4A4A4A] dark:text-white">
-                Products Commission Overview ({filteredProducts.length})
+                Products Commission Overview ({productTotalCount})
               </span>
               <span className="text-xs text-slate-400">
                 • Showing 1st sales, resales, paid & unpaid commissions
@@ -1715,7 +1824,7 @@ export default function CommissionsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                {filteredProducts.length === 0 ? (
+                {products.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-12 text-center text-slate-400">
                       <p className="text-sm font-semibold">No products found for the selected criteria</p>
@@ -1723,7 +1832,7 @@ export default function CommissionsPage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((prod) => {
+                  products.map((prod) => {
                     const hasSales = prod.totalSalesCount > 0;
                     const isNutra = prod.categoryKey === "NUTRA";
                     const isRowUnassigned = Boolean(
@@ -2019,6 +2128,38 @@ export default function CommissionsPage() {
               </tbody>
             </table>
           </div>
+
+          {productTotalPages > 1 && (
+            <div className="px-4 py-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#FAF9F5]/60 dark:bg-slate-900/60 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold">
+                Showing {Math.min((productPage - 1) * productLimit + 1, productTotalCount)}–
+                {Math.min(productPage * productLimit, productTotalCount)} of {productTotalCount} products
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={productPage <= 1 || refreshing}
+                  onClick={() => setProductPage((prev) => Math.max(1, prev - 1))}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  Prev
+                </button>
+                <span className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-extrabold text-slate-700 dark:text-slate-200">
+                  Page {productPage} / {productTotalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={productPage >= productTotalPages || refreshing}
+                  onClick={() => setProductPage((prev) => Math.min(productTotalPages, prev + 1))}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                >
+                  Next
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -2053,7 +2194,7 @@ export default function CommissionsPage() {
                   value={modalProductId}
                   onChange={(val) => {
                     setModalProductId(val);
-                    const found = products.find((p) => String(p.id) === String(val));
+                    const found = allSelectableProducts.find((p) => String(p.id) === String(val));
                     setSelectedProductForSale(found || null);
                     setModalWriterLeftCompany(Boolean(found?.writerHasLeft));
                     if (modalSaleType !== "REDIRECT" && (found?.firstSalesCount || 0) >= 1) {

@@ -3,8 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { DEFAULT_COMMISSION_TIERS } from "@/app/api/commission-settings/route";
-import { delByPattern } from "@/lib/redis";
+import { cached, delByPattern } from "@/lib/redis";
 import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { normalizeArticleStatus } from "@/lib/article-status";
 
 // Helper to determine category key: NUTRA or ECOM
 export function resolveCategoryKey(catName?: string | null): "NUTRA" | "ECOM" {
@@ -114,7 +116,283 @@ export async function normalizeProductFirstSales() {
   }
 }
 
-// GET /api/commissions - list products by site with commission tracking & settings
+// Summarize aggregate commission metrics and per-product totals from scalar sale rows
+function summarizeCommissionSales(
+  sales: Array<{
+    productId: string;
+    saleType: string;
+    paymentStatus: string;
+    saleDate: Date;
+    amount: number;
+    bonusAmount: number | null;
+    seoAmount: number | null;
+    partyAmount: number | null;
+    writerTransferredToParty: number | null;
+    linkerAmount: number;
+    writerAmount: number;
+    tlAmount: number;
+    writerPaid: boolean;
+    linkerPaid: boolean;
+    tlPaid: boolean;
+    writerId: string | null;
+    linkerId: string | null;
+    teamLeadId: string | null;
+  }>
+) {
+  let totalFirstSales = 0;
+  let totalFirstSalesAmount = 0;
+  let totalResales = 0;
+  let totalResalesAmount = 0;
+  let totalRedirectSales = 0;
+  let totalRedirectSalesAmount = 0;
+  let totalBonusPool = 0;
+  let totalSeoPool = 0;
+  let totalPartyFunds = 0;
+  let totalTransferredToParty = 0;
+  let totalLinkerAmount = 0;
+  let totalWriterAmount = 0;
+  let totalTlAmount = 0;
+  let totalCommissions = 0;
+  let totalPaid = 0;
+  let totalPending = 0;
+
+  const perProduct = new Map<
+    string,
+    {
+      totalSalesCount: number;
+      hasFirstSale: boolean;
+      redirectSalesCount: number;
+      paidCommissionAmount: number;
+      pendingCommissionAmount: number;
+      pendingWriterAmount: number;
+      pendingLinkerAmount: number;
+      pendingTlAmount: number;
+      latestSaleDate: Date | null;
+    }
+  >();
+
+  for (const s of sales) {
+    totalCommissions += s.amount || 0;
+    if (s.paymentStatus === "PAID") {
+      totalPaid += s.amount || 0;
+    } else {
+      totalPending += s.amount || 0;
+    }
+
+    if (s.saleType === "FIRST_SALE") {
+      totalFirstSales += 1;
+      totalFirstSalesAmount += s.amount || 0;
+    } else if (s.saleType === "REDIRECT") {
+      totalRedirectSales += 1;
+      totalRedirectSalesAmount += s.amount || 0;
+    } else {
+      totalResales += 1;
+      totalResalesAmount += s.amount || 0;
+    }
+
+    totalBonusPool += s.bonusAmount || 0;
+    totalSeoPool += s.seoAmount || 0;
+    totalPartyFunds += s.partyAmount || 0;
+    totalTransferredToParty += s.writerTransferredToParty || 0;
+    totalLinkerAmount += s.linkerAmount || 0;
+    totalWriterAmount += s.writerAmount || 0;
+    totalTlAmount += s.tlAmount || 0;
+
+    let entry = perProduct.get(s.productId);
+    if (!entry) {
+      entry = {
+        totalSalesCount: 0,
+        hasFirstSale: false,
+        redirectSalesCount: 0,
+        paidCommissionAmount: 0,
+        pendingCommissionAmount: 0,
+        pendingWriterAmount: 0,
+        pendingLinkerAmount: 0,
+        pendingTlAmount: 0,
+        latestSaleDate: null,
+      };
+      perProduct.set(s.productId, entry);
+    }
+
+    entry.totalSalesCount += 1;
+    if (s.saleType === "FIRST_SALE") entry.hasFirstSale = true;
+    if (s.saleType === "REDIRECT") entry.redirectSalesCount += 1;
+    if (!entry.latestSaleDate || s.saleDate > entry.latestSaleDate) {
+      entry.latestSaleDate = s.saleDate;
+    }
+
+    if (s.writerId && s.writerAmount > 0) {
+      if (s.writerPaid) entry.paidCommissionAmount += s.writerAmount;
+      else {
+        entry.pendingCommissionAmount += s.writerAmount;
+        entry.pendingWriterAmount += s.writerAmount;
+      }
+    }
+    if (s.linkerId && s.linkerAmount > 0) {
+      if (s.linkerPaid) entry.paidCommissionAmount += s.linkerAmount;
+      else {
+        entry.pendingCommissionAmount += s.linkerAmount;
+        entry.pendingLinkerAmount += s.linkerAmount;
+      }
+    }
+    if (s.teamLeadId && s.tlAmount > 0) {
+      if (s.tlPaid) entry.paidCommissionAmount += s.tlAmount;
+      else {
+        entry.pendingCommissionAmount += s.tlAmount;
+        entry.pendingTlAmount += s.tlAmount;
+      }
+    }
+    const nonRolePools = (s.seoAmount || 0) + (s.bonusAmount || 0) + (s.partyAmount || 0);
+    if (s.paymentStatus === "PAID") {
+      entry.paidCommissionAmount += nonRolePools;
+    } else {
+      entry.pendingCommissionAmount += nonRolePools;
+    }
+  }
+
+  return {
+    metrics: {
+      totalSales: sales.length,
+      totalCommissions: parseFloat(totalCommissions.toFixed(2)),
+      totalPaid: parseFloat(totalPaid.toFixed(2)),
+      totalPending: parseFloat(totalPending.toFixed(2)),
+      totalFirstSales,
+      totalFirstSalesAmount: parseFloat(totalFirstSalesAmount.toFixed(2)),
+      totalResales,
+      totalResalesAmount: parseFloat(totalResalesAmount.toFixed(2)),
+      totalRedirectSales,
+      totalRedirectSalesAmount: parseFloat(totalRedirectSalesAmount.toFixed(2)),
+      totalBonusPool: parseFloat(totalBonusPool.toFixed(2)),
+      totalSeoPool: parseFloat(totalSeoPool.toFixed(2)),
+      totalPartyFunds: parseFloat(totalPartyFunds.toFixed(2)),
+      totalTransferredToParty: parseFloat(totalTransferredToParty.toFixed(2)),
+      totalLinkerAmount: parseFloat(totalLinkerAmount.toFixed(2)),
+      totalWriterAmount: parseFloat(totalWriterAmount.toFixed(2)),
+      totalTlAmount: parseFloat(totalTlAmount.toFixed(2)),
+    },
+    perProduct,
+  };
+}
+
+function enrichProductRow(prod: any, settingsMap: Record<string, any>) {
+  const catKey = resolveCategoryKey(prod.category?.name);
+  const resolvedLinker = resolveEffectiveLinker(prod);
+
+  const linkerName = resolvedLinker?.name || "Unassigned";
+  const linkerId = resolvedLinker?.id || null;
+  const writerName = prod.article?.writer?.name || "Unassigned";
+  const writerId = prod.article?.writer?.id || null;
+  const isUnassigned = !prod.article?.writerId || !prod.article?.writer;
+  const writerHasLeft = Boolean(
+    prod.article?.writer?.hasLeftCompany ||
+      (prod.article?.writer && !prod.article?.writer?.approved)
+  );
+  const writerToPartyFund = Boolean(prod.article?.writer?.commissionToPartyFund);
+
+  const totalSalesCount = prod.commissionSales.length;
+  const hasFirstSale = prod.commissionSales.some((s: any) => s.saleType === "FIRST_SALE");
+  const firstSalesCount = hasFirstSale ? 1 : 0;
+  const redirectSalesCount = prod.commissionSales.filter((s: any) => s.saleType === "REDIRECT").length;
+  const resalesCount = Math.max(0, totalSalesCount - firstSalesCount - redirectSalesCount);
+
+  let pendingWriterAmount = 0;
+  let pendingLinkerAmount = 0;
+  let pendingTlAmount = 0;
+  let paidCommissionAmount = 0;
+  let pendingCommissionAmount = 0;
+
+  prod.commissionSales.forEach((s: any) => {
+    if (s.writerId && s.writerAmount > 0) {
+      if (s.writerPaid) paidCommissionAmount += s.writerAmount;
+      else {
+        pendingCommissionAmount += s.writerAmount;
+        pendingWriterAmount += s.writerAmount;
+      }
+    }
+    if (s.linkerId && s.linkerAmount > 0) {
+      if (s.linkerPaid) paidCommissionAmount += s.linkerAmount;
+      else {
+        pendingCommissionAmount += s.linkerAmount;
+        pendingLinkerAmount += s.linkerAmount;
+      }
+    }
+    if (s.teamLeadId && s.tlAmount > 0) {
+      if (s.tlPaid) paidCommissionAmount += s.tlAmount;
+      else {
+        pendingCommissionAmount += s.tlAmount;
+        pendingTlAmount += s.tlAmount;
+      }
+    }
+    const nonRolePools = (s.seoAmount || 0) + (s.bonusAmount || 0) + (s.partyAmount || 0);
+    if (s.paymentStatus === "PAID") {
+      paidCommissionAmount += nonRolePools;
+    } else {
+      pendingCommissionAmount += nonRolePools;
+    }
+  });
+
+  const totalCommissionAmount = paidCommissionAmount + pendingCommissionAmount;
+
+  let overallPaymentStatus: "PAID" | "PENDING" | "PARTIAL" | "NO_SALES" = "NO_SALES";
+  if (prod.commissionSales.length > 0) {
+    if (pendingCommissionAmount === 0) {
+      overallPaymentStatus = "PAID";
+    } else if (paidCommissionAmount > 0) {
+      overallPaymentStatus = "PARTIAL";
+    } else {
+      overallPaymentStatus = "PENDING";
+    }
+  }
+
+  const firstSaleSetting = settingsMap[`${catKey}_FIRST_SALE`];
+  const resaleSetting = settingsMap[`${catKey}_RESALE`];
+
+  const latestDate =
+    prod.commissionSales[0]?.saleDate ||
+    prod.article?.completedAt ||
+    prod.article?.productCreatedAt ||
+    prod.addedAt;
+
+  return {
+    id: prod.id,
+    name: prod.name,
+    siteId: prod.siteId,
+    siteName: prod.site.name,
+    siteUrl: prod.site.url,
+    categoryName: prod.category?.name || "Nutra",
+    categoryKey: catKey,
+    linkerId,
+    linkerName,
+    writerId,
+    writerName,
+    isUnassigned,
+    writerHasLeft,
+    writerToPartyFund,
+    articleStatus: normalizeArticleStatus(prod.article?.status, prod.article?.articleLink),
+    articleLink: prod.article?.articleLink || null,
+    firstSalesCount,
+    resalesCount,
+    redirectSalesCount,
+    totalSalesCount,
+    totalCommissionAmount: parseFloat(totalCommissionAmount.toFixed(2)),
+    paidCommissionAmount: parseFloat(paidCommissionAmount.toFixed(2)),
+    pendingCommissionAmount: parseFloat(pendingCommissionAmount.toFixed(2)),
+    pendingWriterAmount: parseFloat(pendingWriterAmount.toFixed(2)),
+    pendingLinkerAmount: parseFloat(pendingLinkerAmount.toFixed(2)),
+    pendingTlAmount: parseFloat(pendingTlAmount.toFixed(2)),
+    overallPaymentStatus,
+    latestDate,
+    sales: prod.commissionSales,
+    rates: {
+      firstSaleTotal: firstSaleSetting?.total || 0,
+      resaleTotal: resaleSetting?.total || 0,
+      firstSaleBreakdown: firstSaleSetting || null,
+      resaleBreakdown: resaleSetting || null,
+    },
+  };
+}
+
+// GET /api/commissions - list products by site with commission tracking, caching & pagination
 export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -130,16 +408,30 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden: Super Admin or Guest access required" }, { status: 403 });
     }
 
-    // Auto-normalize any legacy duplicate first sales across database
-    await normalizeProductFirstSales();
+    // Run duplicate first-sale normalization at most once per 5 minutes (or until cache invalidated)
+    await cached("commissions:normalized_first_sales", 300, async () => {
+      await normalizeProductFirstSales();
+      return true;
+    });
 
     const { searchParams } = new URL(req.url);
-    const siteIdParam = searchParams.get("siteId");
-    const search = searchParams.get("search")?.toLowerCase().trim();
-    const paymentStatus = searchParams.get("paymentStatus");
-    const categoryParam = searchParams.get("category"); // "NUTRA" | "ECOM"
-    const startDateParam = searchParams.get("startDate");
-    const endDateParam = searchParams.get("endDate");
+    const siteIdParam = searchParams.get("siteId") || "ALL";
+    const search = searchParams.get("search")?.toLowerCase().trim() || "";
+    const paymentStatus = (searchParams.get("paymentStatus") || "ALL").toUpperCase();
+    const assignmentParam = (searchParams.get("assignment") || "ALL").toUpperCase();
+    const categoryParam = (searchParams.get("category") || "ALL").toUpperCase(); // "ALL" | "NUTRA" | "ECOM"
+    const sortByParam = searchParams.get("sortBy") || "salesDesc";
+    const startDateParam = searchParams.get("startDate") || "";
+    const endDateParam = searchParams.get("endDate") || "";
+    const tabParam = (searchParams.get("tab") || searchParams.get("view") || "").toLowerCase();
+    const modeParam = (searchParams.get("mode") || "").toLowerCase();
+    const pageParam = searchParams.get("page");
+    const limitParam = searchParams.get("limit");
+
+    const isPaginatedProducts =
+      tabParam === "products" && (pageParam !== null || limitParam !== null);
+    const page = Math.max(1, parseInt(pageParam || "1", 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(limitParam || "25", 10) || 25));
 
     // Build date filter if provided
     const saleDateFilter: any = {};
@@ -154,89 +446,11 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 1. Fetch all sites with product counts for navbar tabs
-    const sites = await prisma.site.findMany({
-      select: {
-        id: true,
-        name: true,
-        url: true,
-        _count: {
-          select: { products: true, commissionSales: true },
-        },
-      },
-      orderBy: { name: "asc" },
-    });
-
-    // 2. Fetch all commission settings tiers
-    let settingsList = await prisma.commissionSetting.findMany();
-    if (settingsList.length === 0) {
-      for (const tier of DEFAULT_COMMISSION_TIERS) {
-        await prisma.commissionSetting.upsert({
-          where: {
-            category_saleType: {
-              category: tier.category,
-              saleType: tier.saleType,
-            },
-          },
-          create: { ...tier },
-          update: {},
-        });
-      }
-      settingsList = await prisma.commissionSetting.findMany();
-    }
-    const settingsMap: Record<string, any> = {};
-    settingsList.forEach((s) => {
-      settingsMap[`${s.category}_${s.saleType}`] = s;
-    });
-
-    // 3. Query products (optionally filtered by siteId)
-    const tabParam = (searchParams.get("tab") || searchParams.get("view") || "").toLowerCase();
-    const shouldLoadProducts = tabParam !== "list";
-
     const whereClause: any = {};
     if (siteIdParam && siteIdParam !== "ALL") {
       whereClause.siteId = siteIdParam.trim();
     }
 
-    const products = shouldLoadProducts
-      ? await prisma.product.findMany({
-          where: whereClause,
-          include: {
-            site: { select: { id: true, name: true, url: true } },
-            category: { select: { id: true, name: true } },
-            addedBy: { select: { id: true, name: true, role: true } },
-            article: {
-              select: {
-                id: true,
-                writerId: true,
-                status: true,
-                articleLink: true,
-                completedAt: true,
-                productCreatedAt: true,
-                writer: { select: { id: true, name: true, hasLeftCompany: true, commissionToPartyFund: true, approved: true } },
-              },
-            },
-            linkLogs: {
-              take: 5,
-              orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
-              select: {
-                id: true,
-                affiliateName: true,
-                updatedAt: true,
-                addedBy: { select: { id: true, name: true, role: true } },
-                updatedBy: { select: { id: true, name: true, role: true } },
-              },
-            },
-            commissionSales: {
-              where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
-              orderBy: { saleDate: "desc" },
-            },
-          },
-          orderBy: { addedAt: "desc" },
-        })
-      : [];
-
-    // 4. Query all commission sales matching siteId (or all) and date range for the flat Commission List
     const saleWhere: any = {};
     if (siteIdParam && siteIdParam !== "ALL") {
       saleWhere.siteId = siteIdParam.trim();
@@ -245,282 +459,535 @@ export async function GET(req: NextRequest) {
       saleWhere.saleDate = saleDateFilter;
     }
 
-    const allSalesFromDb = await prisma.commissionSale.findMany({
-      where: saleWhere,
-      include: {
-        product: {
-          select: {
-            id: true,
-            name: true,
-            category: { select: { id: true, name: true } },
-            article: { select: { id: true, status: true, articleLink: true } },
-          },
-        },
-        site: { select: { id: true, name: true, url: true } },
-      },
-      orderBy: { saleDate: "desc" },
-    });
+    // Helper for cached sites + settings (shared across all views)
+    const getBaseMeta = () =>
+      cached("commissions:meta:sites_settings", 60, async () => {
+        const [sites, initialSettings] = await Promise.all([
+          prisma.site.findMany({
+            select: {
+              id: true,
+              name: true,
+              url: true,
+              _count: {
+                select: { products: true, commissionSales: true },
+              },
+            },
+            orderBy: { name: "asc" },
+          }),
+          prisma.commissionSetting.findMany(),
+        ]);
 
-    // 5. Transform flat Commission Sales List
-    const salesList = allSalesFromDb.map((s) => {
-      const catKey = resolveCategoryKey(s.product?.category?.name);
-      return {
-        id: s.id,
-        productId: s.productId,
-        productName: s.product?.name || "Product #" + s.productId,
-        siteId: s.siteId,
-        siteName: s.site?.name || "General",
-        siteUrl: s.site?.url || null,
-        categoryName: s.product?.category?.name || "Nutra",
-        categoryKey: catKey,
-        articleLink: s.product?.article?.articleLink || null,
-        articleStatus: s.product?.article?.status || "PENDING",
-        saleType: s.saleType as "FIRST_SALE" | "RESALE" | "REDIRECT",
-        saleDate: s.saleDate.toISOString(),
-        writerId: s.writerId,
-        writerName: s.writerName || "Unassigned",
-        writerAmount: parseFloat((s.writerAmount || 0).toFixed(2)),
-        linkerId: s.linkerId,
-        linkerName: s.linkerName || "Unassigned",
-        linkerAmount: parseFloat((s.linkerAmount || 0).toFixed(2)),
-        teamLeadId: s.teamLeadId,
-        teamLeadName: s.teamLeadName || null,
-        tlAmount: parseFloat((s.tlAmount || 0).toFixed(2)),
-        seoAmount: parseFloat((s.seoAmount || 0).toFixed(2)),
-        bonusAmount: parseFloat((s.bonusAmount || 0).toFixed(2)),
-        partyAmount: parseFloat((s.partyAmount || 0).toFixed(2)),
-        writerLeftCompany: s.writerLeftCompany || false,
-        writerTransferredToParty: parseFloat((s.writerTransferredToParty || 0).toFixed(2)),
-        amount: parseFloat((s.amount || 0).toFixed(2)),
-        paymentStatus: s.paymentStatus as "PENDING" | "PAID",
-        paidAt: s.paidAt ? s.paidAt.toISOString() : null,
-        notes: s.notes,
-        createdAt: s.createdAt.toISOString(),
-      };
-    });
-
-    // 6. Transform and enrich each product row
-    let enriched = products.map((prod) => {
-      const catKey = resolveCategoryKey(prod.category?.name);
-      // Resolve Linker: latest LinkLog updater (updatedBy) takes precedence over addedBy; Product Researchers excluded
-      const resolvedLinker = resolveEffectiveLinker(prod);
-
-      const linkerName = resolvedLinker?.name || "Unassigned";
-      const linkerId = resolvedLinker?.id || null;
-      const writerName = prod.article?.writer?.name || "Unassigned";
-      const writerId = prod.article?.writer?.id || null;
-      const isUnassigned = !prod.article?.writerId || !prod.article?.writer;
-      const writerHasLeft = Boolean(
-        prod.article?.writer?.hasLeftCompany ||
-        (prod.article?.writer && !prod.article?.writer?.approved)
-      );
-      const writerToPartyFund = Boolean(prod.article?.writer?.commissionToPartyFund);
-
-      const totalSalesCount = prod.commissionSales.length;
-      // A product can only have at most ONE genuine first sale.
-      // Every sale after that is classified and counted as a resale.
-      const hasFirstSale = prod.commissionSales.some((s) => s.saleType === "FIRST_SALE");
-      const firstSalesCount = hasFirstSale ? 1 : 0;
-      const redirectSalesCount = prod.commissionSales.filter((s) => s.saleType === "REDIRECT").length;
-      const resalesCount = Math.max(0, totalSalesCount - firstSalesCount - redirectSalesCount);
-
-      let pendingWriterAmount = 0;
-      let pendingLinkerAmount = 0;
-      let pendingTlAmount = 0;
-      let paidCommissionAmount = 0;
-      let pendingCommissionAmount = 0;
-
-      prod.commissionSales.forEach((s) => {
-        if (s.writerId && s.writerAmount > 0) {
-          if (s.writerPaid) paidCommissionAmount += s.writerAmount;
-          else {
-            pendingCommissionAmount += s.writerAmount;
-            pendingWriterAmount += s.writerAmount;
+        let settingsList = initialSettings;
+        if (settingsList.length === 0) {
+          for (const tier of DEFAULT_COMMISSION_TIERS) {
+            await prisma.commissionSetting.upsert({
+              where: {
+                category_saleType: {
+                  category: tier.category,
+                  saleType: tier.saleType,
+                },
+              },
+              create: { ...tier },
+              update: {},
+            });
           }
+          settingsList = await prisma.commissionSetting.findMany();
         }
-        if (s.linkerId && s.linkerAmount > 0) {
-          if (s.linkerPaid) paidCommissionAmount += s.linkerAmount;
-          else {
-            pendingCommissionAmount += s.linkerAmount;
-            pendingLinkerAmount += s.linkerAmount;
-          }
-        }
-        if (s.teamLeadId && s.tlAmount > 0) {
-          if (s.tlPaid) paidCommissionAmount += s.tlAmount;
-          else {
-            pendingCommissionAmount += s.tlAmount;
-            pendingTlAmount += s.tlAmount;
-          }
-        }
-        const nonRolePools = (s.seoAmount || 0) + (s.bonusAmount || 0) + (s.partyAmount || 0);
-        if (s.paymentStatus === "PAID") {
-          paidCommissionAmount += nonRolePools;
-        } else {
-          pendingCommissionAmount += nonRolePools;
-        }
+
+        const settingsMap: Record<string, any> = {};
+        settingsList.forEach((s) => {
+          settingsMap[`${s.category}_${s.saleType}`] = s;
+        });
+
+        return { sites, settingsMap };
       });
 
-      const totalCommissionAmount = paidCommissionAmount + pendingCommissionAmount;
+    // MODE 1: Lightweight product dropdown options for Record Sale modal
+    if (modeParam === "options") {
+      const optionsPayload = await cached(
+        `commissions:options:site=${siteIdParam}:q=${encodeURIComponent(search)}`,
+        60,
+        async () => {
+          const [{ settingsMap }, optionProducts] = await Promise.all([
+            getBaseMeta(),
+            prisma.product.findMany({
+              where: {
+                ...whereClause,
+                ...(search
+                  ? {
+                      OR: [
+                        { name: { contains: search } },
+                        { site: { name: { contains: search } } },
+                        { article: { writer: { name: { contains: search } } } },
+                      ],
+                    }
+                  : {}),
+              },
+              take: 60,
+              include: {
+                site: { select: { id: true, name: true, url: true } },
+                category: { select: { id: true, name: true } },
+                addedBy: { select: { id: true, name: true, role: true } },
+                article: {
+                  select: {
+                    id: true,
+                    writerId: true,
+                    status: true,
+                    articleLink: true,
+                    completedAt: true,
+                    productCreatedAt: true,
+                    writer: { select: { id: true, name: true, hasLeftCompany: true, commissionToPartyFund: true, approved: true } },
+                  },
+                },
+                linkLogs: {
+                  take: 5,
+                  orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+                  select: {
+                    id: true,
+                    affiliateName: true,
+                    updatedAt: true,
+                    addedBy: { select: { id: true, name: true, role: true } },
+                    updatedBy: { select: { id: true, name: true, role: true } },
+                  },
+                },
+                commissionSales: {
+                  orderBy: { saleDate: "desc" },
+                },
+              },
+              orderBy: { addedAt: "desc" },
+            }),
+          ]);
 
-      // Payment status determination for the product
-      let overallPaymentStatus: "PAID" | "PENDING" | "PARTIAL" | "NO_SALES" = "NO_SALES";
-      if (prod.commissionSales.length > 0) {
-        if (pendingCommissionAmount === 0) {
-          overallPaymentStatus = "PAID";
-        } else if (paidCommissionAmount > 0) {
-          overallPaymentStatus = "PARTIAL";
+          return {
+            options: optionProducts.map((p) => enrichProductRow(p, settingsMap)),
+          };
+        }
+      );
+
+      return NextResponse.json(optionsPayload);
+    }
+
+    // MODE 2: Fast cached + server-side paginated "By Products" view
+    if (isPaginatedProducts) {
+      const pageCacheKey = `commissions:v2:products:site=${siteIdParam}:p=${page}:l=${limit}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:assign=${assignmentParam}:cat=${categoryParam}:sort=${sortByParam}:start=${startDateParam}:end=${endDateParam}`;
+
+      const payload = await cached(pageCacheKey, 60, async () => {
+        const [{ sites, settingsMap }, salesAggRows, prodDir, linkerSearchProductIds] = await Promise.all([
+          getBaseMeta(),
+          cached(
+            `commissions:sales_agg:site=${siteIdParam}:start=${startDateParam}:end=${endDateParam}`,
+            60,
+            () =>
+              prisma.commissionSale.findMany({
+                where: saleWhere,
+                select: {
+                  productId: true,
+                  saleType: true,
+                  paymentStatus: true,
+                  saleDate: true,
+                  amount: true,
+                  bonusAmount: true,
+                  seoAmount: true,
+                  partyAmount: true,
+                  writerTransferredToParty: true,
+                  linkerAmount: true,
+                  writerAmount: true,
+                  tlAmount: true,
+                  writerPaid: true,
+                  linkerPaid: true,
+                  tlPaid: true,
+                  writerId: true,
+                  linkerId: true,
+                  teamLeadId: true,
+                },
+              })
+          ),
+          cached(
+            `commissions:prod_dir:site=${siteIdParam}`,
+            60,
+            () =>
+              prisma.product.findMany({
+                where: whereClause,
+                select: {
+                  id: true,
+                  name: true,
+                  addedAt: true,
+                  site: { select: { name: true } },
+                  category: { select: { name: true } },
+                  article: {
+                    select: {
+                      writerId: true,
+                      completedAt: true,
+                      productCreatedAt: true,
+                      writer: { select: { name: true } },
+                    },
+                  },
+                },
+              })
+          ),
+          search
+            ? prisma.product
+                .findMany({
+                  where: {
+                    ...whereClause,
+                    OR: [
+                      { addedBy: { name: { contains: search } } },
+                      { linkLogs: { some: { updatedBy: { name: { contains: search } } } } },
+                      { linkLogs: { some: { addedBy: { name: { contains: search } } } } },
+                    ],
+                  },
+                  select: { id: true },
+                })
+                .then((rows) => new Set(rows.map((r) => r.id)))
+            : Promise.resolve(new Set<string>()),
+        ]);
+
+        const { metrics: saleMetrics, perProduct } = summarizeCommissionSales(salesAggRows);
+
+        // Compute scope-filtered list (all filters except paymentStatus, matching client scopeProducts logic)
+        const scopeItems = [];
+        for (const p of prodDir) {
+          const categoryName = p.category?.name || "Nutra";
+          const categoryKey = resolveCategoryKey(categoryName);
+          if (categoryParam !== "ALL" && categoryKey !== categoryParam) continue;
+
+          const writerName = p.article?.writer?.name || "Unassigned";
+          const isAssigned = Boolean(
+            p.article?.writerId &&
+              writerName.trim().toLowerCase() !== "unassigned" &&
+              writerName.trim().toLowerCase() !== "n/a"
+          );
+          if (assignmentParam === "ASSIGNED" && !isAssigned) continue;
+          if (assignmentParam === "UNASSIGNED" && isAssigned) continue;
+
+          if (search) {
+            const matchesScalar = fuzzyMatchAny(
+              [p.name, p.site?.name || "", writerName, categoryName],
+              search
+            );
+            if (!matchesScalar && !linkerSearchProductIds.has(p.id)) {
+              continue;
+            }
+          }
+
+          const agg = perProduct.get(p.id);
+          const totalSalesCount = agg?.totalSalesCount || 0;
+          const firstSalesCount = agg?.hasFirstSale ? 1 : 0;
+          const redirectSalesCount = agg?.redirectSalesCount || 0;
+          const resalesCount = Math.max(0, totalSalesCount - firstSalesCount - redirectSalesCount);
+          const paidAmount = agg ? parseFloat(agg.paidCommissionAmount.toFixed(2)) : 0;
+          const pendingAmount = agg ? parseFloat(agg.pendingCommissionAmount.toFixed(2)) : 0;
+          const totalCommissionAmount = parseFloat((paidAmount + pendingAmount).toFixed(2));
+          const overallPaymentStatus =
+            totalSalesCount === 0
+              ? "NO_SALES"
+              : pendingAmount === 0
+              ? "PAID"
+              : paidAmount > 0
+              ? "PARTIAL"
+              : "PENDING";
+
+          const latestDateMs = new Date(
+            agg?.latestSaleDate ||
+              p.article?.completedAt ||
+              p.article?.productCreatedAt ||
+              p.addedAt
+          ).getTime();
+
+          scopeItems.push({
+            id: p.id,
+            name: p.name,
+            totalSalesCount,
+            firstSalesCount,
+            resalesCount,
+            paidAmount,
+            pendingAmount,
+            totalCommissionAmount,
+            overallPaymentStatus,
+            latestDateMs,
+          });
+        }
+
+        // Aggregate summary totals across ALL matching products in scope
+        let summaryCommission = 0;
+        let summaryPaid = 0;
+        let summaryPending = 0;
+        let summaryFirstSales = 0;
+        let summaryResales = 0;
+        let summarySales = 0;
+
+        for (const item of scopeItems) {
+          summaryCommission += item.totalCommissionAmount;
+          summaryPaid += item.paidAmount;
+          summaryPending += item.pendingAmount;
+          summaryFirstSales += item.firstSalesCount;
+          summaryResales += item.resalesCount;
+          summarySales += item.totalSalesCount;
+        }
+
+        // Apply paymentStatus filter
+        const filteredItems =
+          paymentStatus === "ALL"
+            ? scopeItems
+            : scopeItems.filter((item) => {
+                if (paymentStatus === "PAID") return item.paidAmount > 0;
+                if (paymentStatus === "PENDING") return item.pendingAmount > 0;
+                if (paymentStatus === "PARTIAL") return item.overallPaymentStatus === "PARTIAL";
+                return item.overallPaymentStatus === paymentStatus;
+              });
+
+        // Sort matching items
+        filteredItems.sort((a, b) => {
+          switch (sortByParam) {
+            case "salesDesc":
+              if (b.totalSalesCount !== a.totalSalesCount) return b.totalSalesCount - a.totalSalesCount;
+              return b.totalCommissionAmount - a.totalCommissionAmount;
+            case "commissionDesc":
+              return b.totalCommissionAmount - a.totalCommissionAmount;
+            case "paidDesc":
+              return b.paidAmount - a.paidAmount;
+            case "pendingDesc":
+              return b.pendingAmount - a.pendingAmount;
+            case "nameAsc":
+              return a.name.localeCompare(b.name);
+            case "dateDesc":
+              return b.latestDateMs - a.latestDateMs;
+            default:
+              if (b.totalSalesCount !== a.totalSalesCount) return b.totalSalesCount - a.totalSalesCount;
+              return b.totalCommissionAmount - a.totalCommissionAmount;
+          }
+        });
+
+        const totalMatching = filteredItems.length;
+        const totalPages = Math.max(1, Math.ceil(totalMatching / limit));
+        const safePage = Math.min(page, totalPages);
+        const startIdx = (safePage - 1) * limit;
+        const pageSlice = filteredItems.slice(startIdx, startIdx + limit);
+        const pageIds = pageSlice.map((item) => item.id);
+
+        // Hydrate ONLY the current page's products (<= 25 rows!)
+        const hydratedProducts =
+          pageIds.length > 0
+            ? await prisma.product.findMany({
+                where: { id: { in: pageIds } },
+                include: {
+                  site: { select: { id: true, name: true, url: true } },
+                  category: { select: { id: true, name: true } },
+                  addedBy: { select: { id: true, name: true, role: true } },
+                  article: {
+                    select: {
+                      id: true,
+                      writerId: true,
+                      status: true,
+                      articleLink: true,
+                      completedAt: true,
+                      productCreatedAt: true,
+                      writer: {
+                        select: {
+                          id: true,
+                          name: true,
+                          hasLeftCompany: true,
+                          commissionToPartyFund: true,
+                          approved: true,
+                        },
+                      },
+                    },
+                  },
+                  linkLogs: {
+                    take: 5,
+                    orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+                    select: {
+                      id: true,
+                      affiliateName: true,
+                      updatedAt: true,
+                      addedBy: { select: { id: true, name: true, role: true } },
+                      updatedBy: { select: { id: true, name: true, role: true } },
+                    },
+                  },
+                  commissionSales: {
+                    where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
+                    orderBy: { saleDate: "desc" },
+                  },
+                },
+              })
+            : [];
+
+        const productMap = new Map(hydratedProducts.map((p) => [p.id, enrichProductRow(p, settingsMap)]));
+        const orderedProducts = pageIds.map((pid) => productMap.get(pid)).filter(Boolean);
+
+        return {
+          sites,
+          settings: settingsMap,
+          products: orderedProducts,
+          sales: [],
+          pagination: {
+            total: totalMatching,
+            scopeTotal: scopeItems.length,
+            page: safePage,
+            limit,
+            totalPages,
+          },
+          productSummary: {
+            totalCommission: parseFloat(summaryCommission.toFixed(2)),
+            totalPaid: parseFloat(summaryPaid.toFixed(2)),
+            totalPending: parseFloat(summaryPending.toFixed(2)),
+            totalFirstSales: summaryFirstSales,
+            totalResales: summaryResales,
+            totalSales: summarySales,
+          },
+          metrics: {
+            totalProducts: totalMatching,
+            ...saleMetrics,
+          },
+        };
+      });
+
+      return NextResponse.json(payload);
+    }
+
+    // MODE 3: Cached "LIST" view (or legacy unpaginated caller)
+    const listCacheKey = `commissions:v2:list:tab=${tabParam || "default"}:site=${siteIdParam}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:cat=${categoryParam}:start=${startDateParam}:end=${endDateParam}`;
+
+    const listPayload = await cached(listCacheKey, 60, async () => {
+      const shouldLoadProducts = tabParam !== "list";
+
+      const [{ sites, settingsMap }, allSalesFromDb, products, totalProductsCount] = await Promise.all([
+        getBaseMeta(),
+        prisma.commissionSale.findMany({
+          where: saleWhere,
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                category: { select: { id: true, name: true } },
+                article: { select: { id: true, status: true, articleLink: true } },
+              },
+            },
+            site: { select: { id: true, name: true, url: true } },
+          },
+          orderBy: { saleDate: "desc" },
+        }),
+        shouldLoadProducts
+          ? prisma.product.findMany({
+              where: whereClause,
+              include: {
+                site: { select: { id: true, name: true, url: true } },
+                category: { select: { id: true, name: true } },
+                addedBy: { select: { id: true, name: true, role: true } },
+                article: {
+                  select: {
+                    id: true,
+                    writerId: true,
+                    status: true,
+                    articleLink: true,
+                    completedAt: true,
+                    productCreatedAt: true,
+                    writer: { select: { id: true, name: true, hasLeftCompany: true, commissionToPartyFund: true, approved: true } },
+                  },
+                },
+                linkLogs: {
+                  take: 5,
+                  orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+                  select: {
+                    id: true,
+                    affiliateName: true,
+                    updatedAt: true,
+                    addedBy: { select: { id: true, name: true, role: true } },
+                    updatedBy: { select: { id: true, name: true, role: true } },
+                  },
+                },
+                commissionSales: {
+                  where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
+                  orderBy: { saleDate: "desc" },
+                },
+              },
+              orderBy: { addedAt: "desc" },
+            })
+          : Promise.resolve([]),
+        shouldLoadProducts ? Promise.resolve(0) : prisma.product.count({ where: whereClause }),
+      ]);
+
+      const salesList = allSalesFromDb.map((s) => {
+        const catKey = resolveCategoryKey(s.product?.category?.name);
+        return {
+          id: s.id,
+          productId: s.productId,
+          productName: s.product?.name || "Product #" + s.productId,
+          siteId: s.siteId,
+          siteName: s.site?.name || "General",
+          siteUrl: s.site?.url || null,
+          categoryName: s.product?.category?.name || "Nutra",
+          categoryKey: catKey,
+          articleLink: s.product?.article?.articleLink || null,
+          articleStatus: normalizeArticleStatus(s.product?.article?.status, s.product?.article?.articleLink),
+          saleType: s.saleType as "FIRST_SALE" | "RESALE" | "REDIRECT",
+          saleDate: s.saleDate.toISOString(),
+          writerId: s.writerId,
+          writerName: s.writerName || "Unassigned",
+          writerAmount: parseFloat((s.writerAmount || 0).toFixed(2)),
+          linkerId: s.linkerId,
+          linkerName: s.linkerName || "Unassigned",
+          linkerAmount: parseFloat((s.linkerAmount || 0).toFixed(2)),
+          teamLeadId: s.teamLeadId,
+          teamLeadName: s.teamLeadName || null,
+          tlAmount: parseFloat((s.tlAmount || 0).toFixed(2)),
+          seoAmount: parseFloat((s.seoAmount || 0).toFixed(2)),
+          bonusAmount: parseFloat((s.bonusAmount || 0).toFixed(2)),
+          partyAmount: parseFloat((s.partyAmount || 0).toFixed(2)),
+          writerLeftCompany: s.writerLeftCompany || false,
+          writerTransferredToParty: parseFloat((s.writerTransferredToParty || 0).toFixed(2)),
+          amount: parseFloat((s.amount || 0).toFixed(2)),
+          paymentStatus: s.paymentStatus as "PENDING" | "PAID",
+          paidAt: s.paidAt ? s.paidAt.toISOString() : null,
+          notes: s.notes,
+          createdAt: s.createdAt.toISOString(),
+        };
+      });
+
+      let enriched = products.map((prod) => enrichProductRow(prod, settingsMap));
+
+      if (search) {
+        enriched = enriched.filter(
+          (p) =>
+            p.name.toLowerCase().includes(search) ||
+            p.writerName.toLowerCase().includes(search) ||
+            p.linkerName.toLowerCase().includes(search) ||
+            p.siteName.toLowerCase().includes(search)
+        );
+      }
+
+      if (paymentStatus && paymentStatus !== "ALL") {
+        if (paymentStatus === "PAID") {
+          enriched = enriched.filter((p) => p.overallPaymentStatus === "PAID" || p.paidCommissionAmount > 0);
+        } else if (paymentStatus === "PENDING") {
+          enriched = enriched.filter((p) => p.overallPaymentStatus === "PENDING" || p.pendingCommissionAmount > 0);
+        } else if (paymentStatus === "PARTIAL") {
+          enriched = enriched.filter((p) => p.overallPaymentStatus === "PARTIAL");
         } else {
-          overallPaymentStatus = "PENDING";
+          enriched = enriched.filter((p) => p.overallPaymentStatus === paymentStatus);
         }
       }
 
-      // Expected rates from CommissionSetting for this category
-      const firstSaleSetting = settingsMap[`${catKey}_FIRST_SALE`];
-      const resaleSetting = settingsMap[`${catKey}_RESALE`];
+      if (categoryParam && categoryParam !== "ALL") {
+        enriched = enriched.filter((p) => p.categoryKey === categoryParam);
+      }
 
-      // Most relevant date: latest sale date or article completion date or addedAt
-      const latestDate = prod.commissionSales[0]?.saleDate
-        || prod.article?.completedAt
-        || prod.article?.productCreatedAt
-        || prod.addedAt;
+      const { metrics: saleMetrics } = summarizeCommissionSales(allSalesFromDb);
 
       return {
-        id: prod.id,
-        name: prod.name,
-        siteId: prod.siteId,
-        siteName: prod.site.name,
-        siteUrl: prod.site.url,
-        categoryName: prod.category?.name || "Nutra",
-        categoryKey: catKey,
-        linkerId,
-        linkerName,
-        writerId,
-        writerName,
-        isUnassigned,
-        writerHasLeft,
-        writerToPartyFund,
-        articleStatus: prod.article?.status || "PENDING",
-        articleLink: prod.article?.articleLink || null,
-        firstSalesCount,
-        resalesCount,
-        redirectSalesCount,
-        totalSalesCount,
-        totalCommissionAmount: parseFloat(totalCommissionAmount.toFixed(2)),
-        paidCommissionAmount: parseFloat(paidCommissionAmount.toFixed(2)),
-        pendingCommissionAmount: parseFloat(pendingCommissionAmount.toFixed(2)),
-        pendingWriterAmount: parseFloat(pendingWriterAmount.toFixed(2)),
-        pendingLinkerAmount: parseFloat(pendingLinkerAmount.toFixed(2)),
-        pendingTlAmount: parseFloat(pendingTlAmount.toFixed(2)),
-        overallPaymentStatus,
-        latestDate,
-        sales: prod.commissionSales,
-        rates: {
-          firstSaleTotal: firstSaleSetting?.total || 0,
-          resaleTotal: resaleSetting?.total || 0,
-          firstSaleBreakdown: firstSaleSetting || null,
-          resaleBreakdown: resaleSetting || null,
+        sites,
+        settings: settingsMap,
+        products: enriched,
+        sales: salesList,
+        metrics: {
+          totalProducts: shouldLoadProducts ? enriched.length : totalProductsCount,
+          ...saleMetrics,
         },
       };
     });
 
-    // 7. Calculate aggregate pool & sales metrics from all sales
-    let totalFirstSales = 0;
-    let totalFirstSalesAmount = 0;
-    let totalResales = 0;
-    let totalResalesAmount = 0;
-    let totalRedirectSales = 0;
-    let totalRedirectSalesAmount = 0;
-    let totalBonusPool = 0;
-    let totalSeoPool = 0;
-    let totalPartyFunds = 0;
-    let totalTransferredToParty = 0;
-    let totalLinkerAmount = 0;
-    let totalWriterAmount = 0;
-    let totalTlAmount = 0;
-    let totalCommissions = 0;
-    let totalPaid = 0;
-    let totalPending = 0;
-
-    salesList.forEach((s) => {
-      totalCommissions += s.amount;
-      if (s.paymentStatus === "PAID") {
-        totalPaid += s.amount;
-      } else {
-        totalPending += s.amount;
-      }
-
-      if (s.saleType === "FIRST_SALE") {
-        totalFirstSales += 1;
-        totalFirstSalesAmount += s.amount;
-      } else if (s.saleType === "REDIRECT") {
-        totalRedirectSales += 1;
-        totalRedirectSalesAmount += s.amount;
-      } else {
-        totalResales += 1;
-        totalResalesAmount += s.amount;
-      }
-
-      totalBonusPool += s.bonusAmount || 0;
-      totalSeoPool += s.seoAmount || 0;
-      totalPartyFunds += s.partyAmount || 0;
-      totalTransferredToParty += s.writerTransferredToParty || 0;
-      totalLinkerAmount += s.linkerAmount || 0;
-      totalWriterAmount += s.writerAmount || 0;
-      totalTlAmount += s.tlAmount || 0;
-    });
-
-    // 8. Apply Client-side Filtering to products if requested
-    if (search) {
-      enriched = enriched.filter((p) =>
-        p.name.toLowerCase().includes(search) ||
-        p.writerName.toLowerCase().includes(search) ||
-        p.linkerName.toLowerCase().includes(search) ||
-        p.siteName.toLowerCase().includes(search)
-      );
-    }
-
-    if (paymentStatus && paymentStatus !== "ALL") {
-      if (paymentStatus === "PAID") {
-        enriched = enriched.filter((p) => p.overallPaymentStatus === "PAID" || p.paidCommissionAmount > 0);
-      } else if (paymentStatus === "PENDING") {
-        enriched = enriched.filter((p) => p.overallPaymentStatus === "PENDING" || p.pendingCommissionAmount > 0);
-      } else if (paymentStatus === "PARTIAL") {
-        enriched = enriched.filter((p) => p.overallPaymentStatus === "PARTIAL");
-      } else {
-        enriched = enriched.filter((p) => p.overallPaymentStatus === paymentStatus);
-      }
-    }
-
-    if (categoryParam && categoryParam !== "ALL") {
-      enriched = enriched.filter((p) => p.categoryKey === categoryParam);
-    }
-
-    return NextResponse.json({
-      sites,
-      settings: settingsMap,
-      products: enriched,
-      sales: salesList,
-      metrics: {
-        totalProducts: shouldLoadProducts ? enriched.length : await prisma.product.count({ where: whereClause }),
-        totalSales: salesList.length,
-        totalCommissions: parseFloat(totalCommissions.toFixed(2)),
-        totalPaid: parseFloat(totalPaid.toFixed(2)),
-        totalPending: parseFloat(totalPending.toFixed(2)),
-        totalFirstSales,
-        totalFirstSalesAmount: parseFloat(totalFirstSalesAmount.toFixed(2)),
-        totalResales,
-        totalResalesAmount: parseFloat(totalResalesAmount.toFixed(2)),
-        totalRedirectSales,
-        totalRedirectSalesAmount: parseFloat(totalRedirectSalesAmount.toFixed(2)),
-        totalBonusPool: parseFloat(totalBonusPool.toFixed(2)),
-        totalSeoPool: parseFloat(totalSeoPool.toFixed(2)),
-        totalPartyFunds: parseFloat(totalPartyFunds.toFixed(2)),
-        totalTransferredToParty: parseFloat(totalTransferredToParty.toFixed(2)),
-        totalLinkerAmount: parseFloat(totalLinkerAmount.toFixed(2)),
-        totalWriterAmount: parseFloat(totalWriterAmount.toFixed(2)),
-        totalTlAmount: parseFloat(totalTlAmount.toFixed(2)),
-      },
-    });
+    return NextResponse.json(listPayload);
   } catch (err: any) {
     console.error("[GET /api/commissions]", err);
     return NextResponse.json(

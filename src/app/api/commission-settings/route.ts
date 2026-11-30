@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { delByPattern } from "@/lib/redis";
 
 export const DEFAULT_COMMISSION_TIERS = [
   {
@@ -212,6 +213,8 @@ export async function PUT(req: NextRequest) {
 
       updatedResults.push(updated);
     }
+
+    await delByPattern("commissions:*");
 
     return NextResponse.json({
       success: true,

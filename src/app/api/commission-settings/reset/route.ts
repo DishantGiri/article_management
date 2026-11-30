@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { delByPattern } from "@/lib/redis";
 import { DEFAULT_COMMISSION_TIERS } from "../route";
 
 // POST /api/commission-settings/reset - Reset all commission settings to defaults (Super Admin only)
@@ -41,6 +42,8 @@ export async function POST() {
       });
       resetResults.push(updated);
     }
+
+    await delByPattern("commissions:*");
 
     return NextResponse.json({
       success: true,
