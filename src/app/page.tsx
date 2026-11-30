@@ -1863,46 +1863,50 @@ function LinkerOperationsStudio({
 
           {/* Table Container */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
-            <div className="grid grid-cols-12 px-5 py-3 bg-slate-100/60 dark:bg-slate-800/60 text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200/60 dark:border-slate-800">
-              <div className="col-span-5">Supplement Name</div>
-              <div className="col-span-3">Site</div>
-              <div className="col-span-2">Rank</div>
-              <div className="col-span-2 text-right">Action</div>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filteredPending.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-400">
-                  No pending products matching criteria.
+            <div className="overflow-x-auto">
+              <div className="min-w-[460px] sm:min-w-0">
+                <div className="grid grid-cols-12 px-5 py-3 bg-slate-100/60 dark:bg-slate-800/60 text-xs font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200/60 dark:border-slate-800">
+                  <div className="col-span-5">Supplement Name</div>
+                  <div className="col-span-3">Site</div>
+                  <div className="col-span-2">Rank</div>
+                  <div className="col-span-2 text-right">Action</div>
                 </div>
-              ) : (
-                filteredPending.map((p: any) => (
-                  <div
-                    key={p.id}
-                    className="grid grid-cols-12 items-center px-5 py-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition"
-                  >
-                    <div className="col-span-5 font-bold text-xs text-slate-900 dark:text-slate-100 truncate pr-2">
-                      {p.name}
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {filteredPending.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-400">
+                      No pending products matching criteria.
                     </div>
-                    <div className="col-span-3 text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                      <span>{p.site?.name || "TBR"}</span>
-                      <ExternalLink className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600 cursor-pointer" />
-                    </div>
-                    <div className="col-span-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                      {p.rank}
-                    </div>
-                    <div className="col-span-2 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenAddLink(p.id)}
-                        className="text-xs font-bold text-rose-500 hover:text-rose-600 hover:underline cursor-pointer inline-flex items-center gap-0.5"
+                  ) : (
+                    filteredPending.map((p: any) => (
+                      <div
+                        key={p.id}
+                        className="grid grid-cols-12 items-center px-5 py-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition"
                       >
-                        + Add Link
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
+                        <div className="col-span-5 font-bold text-xs text-slate-900 dark:text-slate-100 truncate pr-2">
+                          {p.name}
+                        </div>
+                        <div className="col-span-3 text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1 min-w-0">
+                          <span className="truncate">{p.site?.name || "TBR"}</span>
+                          <ExternalLink className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600 cursor-pointer shrink-0" />
+                        </div>
+                        <div className="col-span-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                          {p.rank}
+                        </div>
+                        <div className="col-span-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAddLink(p.id)}
+                            className="text-xs font-bold text-rose-500 hover:text-rose-600 hover:underline cursor-pointer inline-flex items-center gap-0.5 whitespace-nowrap"
+                          >
+                            + Add Link
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 dark:text-slate-500">
@@ -2267,7 +2271,7 @@ function ProductResearcherHubStudio({
   return (
     <div className="space-y-8 animate-fadeIn">
       {/* ─── 5-METRIC STATS OVERVIEW ─────────────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {/* Total Products */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-2xs hover:shadow-xs transition flex flex-col justify-between">
           <div className="flex items-start justify-between">
@@ -2869,7 +2873,7 @@ function WriterFocusStudio({
   return (
     <div className="space-y-6 sm:space-y-8 animate-fadeIn">
       {/* ─── WRITER TOP STATS OVERVIEW CARDS ─────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         {/* 1. Available Products */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs flex flex-col justify-between card-hover-effect">
           <div className="flex items-center justify-between">

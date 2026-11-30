@@ -102,7 +102,7 @@ export default function PendingApprovalPage() {
           </a>
 
           {/* HRMS Portal Link & Copy Email Row */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <a
               href={hrmsUrl}
               target="_blank"

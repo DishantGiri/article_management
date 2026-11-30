@@ -283,10 +283,10 @@ function CalendarContent() {
         </div>
 
         {/* User Selector Dropdown & Role Scope */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {data && data.selectableUsers.length > 1 && (
-            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
-              <UserIcon className="w-4 h-4 text-[#6D8196]" />
+            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs w-full sm:w-auto">
+              <UserIcon className="w-4 h-4 text-[#6D8196] shrink-0" />
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Viewing:</span>
               <CustomSelect
                 value={String(selectedUserId || data.targetUser.id)}
@@ -298,7 +298,7 @@ function CalendarContent() {
                 }}
                 options={userOptions}
                 placeholder="Select User"
-                className="min-w-[200px]"
+                className="flex-1 sm:w-auto min-w-0 sm:min-w-[200px]"
               />
             </div>
           )}
@@ -323,7 +323,7 @@ function CalendarContent() {
 
       {/* ── Summary Cards ── */}
       {data && (
-        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isWriter ? "lg:grid-cols-4" : "lg:grid-cols-5"} gap-3.5`}>
+        <div className={`grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 ${isWriter ? "lg:grid-cols-4" : "lg:grid-cols-5"} gap-3.5`}>
           {/* Card 1: Working Days */}
           <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs hover:shadow-sm transition space-y-1">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">

@@ -2700,7 +2700,7 @@ export default function CommissionsPage() {
               <h4 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
                 Company & Fund Allocations
               </h4>
-              <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-center">
                   <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 block uppercase">
                     Bonus Pool
@@ -3061,7 +3061,7 @@ export default function CommissionsPage() {
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   Select Time Period
                 </label>
-                <div className="grid grid-cols-4 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
                   {(["daily", "weekly", "monthly", "custom"] as const).map((period) => (
                     <button
                       key={period}
@@ -3082,7 +3082,7 @@ export default function CommissionsPage() {
               {/* Custom Date Inputs if 'custom' */}
               {bulkTimePeriod === "custom" && (
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800">
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                         Start Date <span className="text-rose-500">*</span>
@@ -3124,7 +3124,7 @@ export default function CommissionsPage() {
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   Select Roles to Settle
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     { key: "WRITER", label: "Writers" },
                     { key: "LINKER", label: "Linkers" },

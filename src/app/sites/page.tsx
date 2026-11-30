@@ -546,18 +546,18 @@ export default function SitesPage() {
 
                 return (
                   <div className="border-t border-[#CBCBCB]/40 pt-3 mt-auto">
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="text-center">
-                        <p className="text-lg font-bold text-[#4A4A4A]">{site.productsCount ?? 0}</p>
-                        <p className="text-[9px] font-bold text-[#737373] uppercase tracking-wider">Articles</p>
+                    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                      <div className="text-center min-w-0">
+                        <p className="text-base sm:text-lg font-bold text-[#4A4A4A]">{site.productsCount ?? 0}</p>
+                        <p className="text-[9px] font-bold text-[#737373] uppercase tracking-wider truncate">Articles</p>
                       </div>
-                      <div className="text-center">
-                        <p className="text-lg font-bold text-[#4A4A4A]">{validCategoriesCount}</p>
-                        <p className="text-[9px] font-bold text-[#737373] uppercase tracking-wider">Product Types</p>
+                      <div className="text-center min-w-0">
+                        <p className="text-base sm:text-lg font-bold text-[#4A4A4A]">{validCategoriesCount}</p>
+                        <p className="text-[9px] font-bold text-[#737373] uppercase tracking-wider truncate">Product Types</p>
                       </div>
-                      <div className="text-center">
-                        <p className="text-lg font-bold text-[#4A4A4A]">{site.linksCount ?? 0}</p>
-                        <p className="text-[9px] font-bold text-[#737373] uppercase tracking-wider">Links</p>
+                      <div className="text-center min-w-0">
+                        <p className="text-base sm:text-lg font-bold text-[#4A4A4A]">{site.linksCount ?? 0}</p>
+                        <p className="text-[9px] font-bold text-[#737373] uppercase tracking-wider truncate">Links</p>
                       </div>
                     </div>
 

@@ -778,7 +778,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
           </div>
 
           {/* Assigned Writer Profile Box */}
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 min-w-[260px] flex items-center gap-3.5 shadow-2xs">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 w-full md:w-auto md:min-w-[260px] flex items-center gap-3.5 shadow-2xs">
             <div className="w-12 h-12 rounded-xl bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 flex items-center justify-center font-extrabold text-sm flex-shrink-0 shadow-2xs">
               {getInitials(article.writer?.name)}
             </div>
@@ -1127,7 +1127,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <button
                       onClick={() => handleReviewSubmit(false)}
                       disabled={submittingReview}
@@ -1563,7 +1563,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                 Production & Velocity Metrics
               </h3>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Started At</p>
                   <p className="text-xs font-bold text-slate-700 dark:text-slate-200">

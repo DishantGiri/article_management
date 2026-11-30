@@ -555,7 +555,7 @@ export default function SiteDetailPage() {
           </div>
 
           {/* Quick Stat Counter Cards */}
-          <div className="grid grid-cols-2 xs:grid-cols-4 gap-2.5 self-stretch md:self-auto shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 self-stretch md:self-auto shrink-0">
             <div className="p-3 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-[#CBCBCB]/50 dark:border-slate-700 text-center">
               <span className="text-lg sm:text-xl font-black text-[#4A4A4A] dark:text-white block">
                 {statsDisplay.total}
@@ -620,8 +620,8 @@ export default function SiteDetailPage() {
                 { value: "date-asc", label: "Oldest Posted" },
                 { value: "title-asc", label: "Title (A-Z)" },
               ]}
-              className="w-auto"
-              triggerClassName="px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF9F5] dark:bg-slate-800 border border-[#CBCBCB]/70 dark:border-slate-700 text-[#4A4A4A] dark:text-white hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-[140px]"
+              className="w-full sm:w-auto"
+              triggerClassName="w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF9F5] dark:bg-slate-800 border border-[#CBCBCB]/70 dark:border-slate-700 text-[#4A4A4A] dark:text-white hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[140px]"
             />
           </div>
         </div>

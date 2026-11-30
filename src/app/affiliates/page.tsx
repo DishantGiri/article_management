@@ -499,7 +499,7 @@ export default function AffiliatesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F5] dark:bg-slate-950 p-4 sm:p-6 lg:p-8 space-y-6 transition-colors relative">
+    <div className="min-h-screen max-w-[1600px] mx-auto bg-[#FAF9F5] dark:bg-slate-950 p-4 sm:p-6 lg:p-8 space-y-6 transition-colors relative">
       {/* Sleek inline refresh indicator */}
       {refreshing && (
         <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-blue-100 dark:bg-blue-950 overflow-hidden">
@@ -515,7 +515,7 @@ export default function AffiliatesPage() {
               <Tag className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex flex-wrap items-center gap-2">
                 <span>Affiliate Details & Product Insights</span>
                 <span className="text-xs px-2.5 py-0.5 rounded-full font-extrabold bg-[#6D8196]/15 text-[#3D4F61] dark:text-sky-300 border border-[#6D8196]/30">
                   {summary?.totalAffiliateProducts || 0} Products

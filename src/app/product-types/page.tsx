@@ -231,7 +231,7 @@ export default function ProductTypesAndCategoriesPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 w-full min-h-screen bg-[#FAF9F5] dark:bg-slate-950 text-[#4A4A4A] dark:text-slate-100 space-y-6" suppressHydrationWarning>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto w-full min-h-screen bg-[#FAF9F5] dark:bg-slate-950 text-[#4A4A4A] dark:text-slate-100 space-y-6" suppressHydrationWarning>
       {/* ─── MODERN DESIGN TOP HEADER ──────────────────────────── */}
       <TopHeader
         notifications={notifications}
@@ -241,17 +241,17 @@ export default function ProductTypesAndCategoriesPage() {
 
       {/* ─── NAVIGATION TABS & ACTIONS ROW ─────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar">
           <Link
             href="/products"
-            className="pb-3 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition"
+            className="pb-3 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition whitespace-nowrap shrink-0"
           >
             All Products
           </Link>
 
           <button
             type="button"
-            className="pb-3 text-sm font-semibold text-slate-900 dark:text-white border-b-2 border-slate-900 dark:border-white font-bold transition relative cursor-pointer"
+            className="pb-3 text-sm font-semibold text-slate-900 dark:text-white border-b-2 border-slate-900 dark:border-white font-bold transition relative cursor-pointer whitespace-nowrap shrink-0"
           >
             Product Types and Categories
           </button>

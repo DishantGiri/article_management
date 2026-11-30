@@ -857,7 +857,7 @@ function ArticlesContent() {
             setStatusFilter("");
             setCurrentPage(1);
           }}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all cursor-pointer ${!writerFilter && !statusFilter
+          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${!writerFilter && !statusFilter
               ? "border-[#6D8196] text-[#6D8196] font-bold"
               : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
@@ -872,7 +872,7 @@ function ArticlesContent() {
               setStatusFilter("COMPLETED");
               setCurrentPage(1);
             }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${statusFilter === "COMPLETED" && !writerFilter
+            className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "COMPLETED" && !writerFilter
                 ? "border-[#6D8196] text-[#6D8196] font-bold"
                 : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
               }`}
@@ -894,7 +894,7 @@ function ArticlesContent() {
               setStatusFilter("");
               setCurrentPage(1);
             }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${writerFilter === session.user.name && !statusFilter
+            className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${writerFilter === session.user.name && !statusFilter
                 ? "border-indigo-600 text-indigo-600 font-bold"
                 : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
               }`}
@@ -913,7 +913,7 @@ function ArticlesContent() {
             setStatusFilter("IN_PROGRESS");
             setCurrentPage(1);
           }}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all cursor-pointer ${statusFilter === "IN_PROGRESS"
+          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "IN_PROGRESS"
               ? "border-blue-600 text-blue-600 font-bold"
               : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
@@ -926,7 +926,7 @@ function ArticlesContent() {
             setStatusFilter("COMPLETED");
             setCurrentPage(1);
           }}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all cursor-pointer ${statusFilter === "COMPLETED"
+          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "COMPLETED"
               ? "border-emerald-600 text-emerald-600 font-bold"
               : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
@@ -939,7 +939,7 @@ function ArticlesContent() {
             setStatusFilter("UPDATED");
             setCurrentPage(1);
           }}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all cursor-pointer ${statusFilter === "UPDATED"
+          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "UPDATED"
               ? "border-cyan-600 text-cyan-600 font-bold"
               : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
@@ -952,7 +952,7 @@ function ArticlesContent() {
             setStatusFilter("REDO");
             setCurrentPage(1);
           }}
-          className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all cursor-pointer ${statusFilter === "REDO"
+          className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "REDO"
               ? "border-rose-600 text-rose-600 font-bold"
               : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}

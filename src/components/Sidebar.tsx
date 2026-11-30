@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { LayoutGrid, Package, FileText, Link as LinkIcon, Users, Globe, BarChart2, Bell, Settings, Clock, Menu, X, Calendar as CalendarIcon, Sun, Moon, Monitor, Megaphone, Coins, ReceiptText, PenLine, Link2, Tag, Compass } from "lucide-react";
+import { LayoutGrid, Package, FileText, Link as LinkIcon, Users, Globe, BarChart2, Bell, Settings, Clock, Menu, X, Calendar as CalendarIcon, Sun, Moon, Monitor, Megaphone, Coins, ReceiptText, PenLine, Link2, Tag, Compass, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useTheme } from "@/context/ThemeContext";
 import { ArchedNotificationCard } from "./ArchedNotificationCard";
@@ -153,7 +153,12 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export default function Sidebar() {
+interface SidebarProps {
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
+}
+
+export default function Sidebar({ isCollapsed = false, onToggleCollapse }: SidebarProps = {}) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, status, update } = useSession();
@@ -601,14 +606,54 @@ export default function Sidebar() {
 
       {/* Sidebar Drawer */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-white dark:bg-slate-900 flex flex-col border-r border-[#CBCBCB]/50 dark:border-slate-800 shadow-xs transition-transform duration-300 ease-in-out lg:z-40 lg:translate-x-0 ${isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
-          }`}
+        className={`fixed top-0 bottom-0 left-0 z-50 ${
+          isCollapsed ? "w-64 lg:w-20" : "w-64"
+        } bg-white dark:bg-slate-900 flex flex-col border-r border-[#CBCBCB]/50 dark:border-slate-800 shadow-xs transition-all duration-300 ease-in-out lg:z-40 lg:translate-x-0 ${
+          isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
+        }`}
         suppressHydrationWarning
       >
+        {/* Desktop Collapse / Expand Toggle Button */}
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="hidden lg:flex items-center justify-center absolute -right-3 top-7 z-50 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-[#CBCBCB]/80 dark:border-slate-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-50 dark:hover:bg-slate-700 shadow-sm transition-all cursor-pointer"
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+          </button>
+        )}
+
         {/* Logo Header */}
-        <div className="px-4 py-2 border-b border-[#CBCBCB]/40 dark:border-slate-800 flex items-center justify-between gap-2" suppressHydrationWarning>
-          <Link href="/" className="flex items-center flex-1 min-w-0 group cursor-pointer" suppressHydrationWarning>
-            <BrandLogo className="h-16 w-auto max-w-full group-hover:scale-[1.02] transition-transform" />
+        <div
+          className={`border-b border-[#CBCBCB]/40 dark:border-slate-800 flex items-center justify-between gap-2 transition-all ${
+            isCollapsed ? "px-4 lg:px-2 py-2 lg:py-3.5 lg:justify-center" : "px-4 py-2"
+          }`}
+          suppressHydrationWarning
+        >
+          <Link
+            href="/"
+            className={`flex items-center min-w-0 group cursor-pointer ${
+              isCollapsed ? "flex-1 lg:flex-initial lg:justify-center" : "flex-1"
+            }`}
+            title="Article Flow"
+            suppressHydrationWarning
+          >
+            {isCollapsed ? (
+              <>
+                <BrandLogo className="h-16 w-auto max-w-full lg:hidden group-hover:scale-[1.02] transition-transform" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/icon-192.png"
+                  alt="Article Flow"
+                  className="hidden lg:block w-10 h-10 rounded-xl object-contain group-hover:scale-105 transition-transform select-none"
+                />
+              </>
+            ) : (
+              <BrandLogo className="h-16 w-auto max-w-full group-hover:scale-[1.02] transition-transform" />
+            )}
           </Link>
           {/* Mobile close button */}
           <button
@@ -622,12 +667,12 @@ export default function Sidebar() {
 
         {/* Multi-Role Workspace Selector in Sidebar */}
         {sessionRoles.length > 1 && !sessionRoles.includes("SUPER_ADMIN") && !sessionRoles.includes("ADMIN") && (
-          <div className="px-4 pt-3 pb-2 border-b border-zinc-100 dark:border-zinc-800">
+          <div className={`pt-3 pb-2 border-b border-zinc-100 dark:border-zinc-800 ${isCollapsed ? "px-4 lg:px-2" : "px-4"}`}>
             <div className="p-2 bg-zinc-50 dark:bg-zinc-900/60 rounded-xl border border-zinc-200/60 dark:border-zinc-800">
-              <div className="flex items-center justify-between text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5 px-0.5">
+              <div className={`flex items-center justify-between text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-1.5 px-0.5 ${isCollapsed ? "lg:hidden" : ""}`}>
                 <span>Active Workspace</span>
               </div>
-              <div className="grid grid-cols-2 gap-1">
+              <div className={`grid grid-cols-2 gap-1 ${isCollapsed ? "lg:grid-cols-1" : ""}`}>
                 {sessionRoles.includes("TEAM_LEAD") && (
                   <button
                     type="button"
@@ -639,8 +684,8 @@ export default function Sidebar() {
                     }`}
                     title="Switch to Team Lead Workspace"
                   >
-                    <Users className="w-3 h-3" />
-                    <span>TL</span>
+                    <Users className="w-3.5 h-3.5 shrink-0" />
+                    <span className={isCollapsed ? "lg:hidden" : ""}>TL</span>
                   </button>
                 )}
                 {sessionRoles.includes("WRITER") && (
@@ -654,8 +699,8 @@ export default function Sidebar() {
                     }`}
                     title="Switch to Writer Workspace"
                   >
-                    <PenLine className="w-3 h-3" />
-                    <span>Writer</span>
+                    <PenLine className="w-3.5 h-3.5 shrink-0" />
+                    <span className={isCollapsed ? "lg:hidden" : ""}>Writer</span>
                   </button>
                 )}
                 {sessionRoles.includes("LINKER") && (
@@ -669,8 +714,8 @@ export default function Sidebar() {
                     }`}
                     title="Switch to Linker Workspace"
                   >
-                    <Link2 className="w-3 h-3" />
-                    <span>Linker</span>
+                    <Link2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className={isCollapsed ? "lg:hidden" : ""}>Linker</span>
                   </button>
                 )}
                 {sessionRoles.includes("PRODUCT_RESEARCHER") && (
@@ -684,8 +729,8 @@ export default function Sidebar() {
                     }`}
                     title="Switch to Product Researcher Workspace"
                   >
-                    <Compass className="w-3 h-3" />
-                    <span>PR</span>
+                    <Compass className="w-3.5 h-3.5 shrink-0" />
+                    <span className={isCollapsed ? "lg:hidden" : ""}>PR</span>
                   </button>
                 )}
               </div>
@@ -694,9 +739,9 @@ export default function Sidebar() {
         )}
 
         {/* Navigation */}
-        <nav className="flex-1 py-5 space-y-1 overflow-y-auto pr-1">
+        <nav className={`flex-1 py-5 space-y-1 overflow-y-auto ${isCollapsed ? "lg:px-0 pr-1 lg:pr-0" : "pr-1"}`}>
           {effectiveWorkspace === "GUEST" && (
-            <div className="mx-3 mb-3 p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs">
+            <div className={`mx-3 mb-3 p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs ${isCollapsed ? "lg:hidden" : ""}`}>
               <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 mb-1">
                 <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span>Pending Approval</span>
@@ -720,22 +765,50 @@ export default function Sidebar() {
                 item.href === "/commissions" && effectiveWorkspace === "GUEST"
                   ? "Commission List"
                   : item.label;
+              const badgeCount =
+                item.label === "Notifications"
+                  ? unreadCount
+                  : item.label === "Products from Trendmap"
+                  ? trendmapPendingCount
+                  : 0;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   prefetch={false}
+                  title={displayLabel}
+                  aria-label={displayLabel}
                   onClick={() => setIsMobileOpen(false)}
-                  className={`flex items-center gap-3 mx-3 px-3.5 py-2.5 text-sm transition-all duration-200 group rounded-xl ${active
+                  className={`flex items-center gap-3 mx-3 px-3.5 py-2.5 text-sm transition-all duration-200 group rounded-xl relative ${
+                    isCollapsed ? "lg:justify-center lg:mx-2.5 lg:px-2" : ""
+                  } ${
+                    active
                       ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold shadow-2xs"
                       : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-900 font-medium"
-                    }`}
+                  }`}
                 >
-                  <span className={active ? "text-white dark:text-zinc-950" : "text-zinc-400 group-hover:text-zinc-950 dark:text-zinc-400 dark:group-hover:text-white transition-colors"}>
+                  <span
+                    className={`relative shrink-0 ${
+                      active
+                        ? "text-white dark:text-zinc-950"
+                        : "text-zinc-400 group-hover:text-zinc-950 dark:text-zinc-400 dark:group-hover:text-white transition-colors"
+                    }`}
+                  >
                     <item.icon className="w-4 h-4" strokeWidth={active ? 2.5 : 2} />
+                    {isCollapsed && badgeCount > 0 && (
+                      <span
+                        className={`hidden lg:flex absolute -top-1.5 -right-2 font-bold text-[8px] px-1 rounded-full items-center justify-center min-w-[14px] h-[14px] shadow-xs ${
+                          item.label === "Notifications"
+                            ? "bg-rose-500 text-white"
+                            : "bg-blue-600 text-white"
+                        }`}
+                      >
+                        {badgeCount > 99 ? "99+" : badgeCount}
+                      </span>
+                    )}
                   </span>
-                  <div className="flex-1 flex items-center justify-between">
-                    <span>{displayLabel}</span>
+                  <div className={`flex-1 flex items-center justify-between min-w-0 ${isCollapsed ? "lg:hidden" : ""}`}>
+                    <span className="truncate">{displayLabel}</span>
                     {item.label === "Notifications" && unreadCount > 0 && (
                       <span className="bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-bold text-[9px] px-1.5 py-0.5 rounded-full flex items-center justify-center min-w-[16px] h-[16px] shadow-sm mr-2">
                         {unreadCount}
@@ -751,19 +824,41 @@ export default function Sidebar() {
               );
             })
           ) : (
-            <div className="px-6 py-4 text-xs text-zinc-400 dark:text-zinc-500">
+            <div className={`px-6 py-4 text-xs text-zinc-400 dark:text-zinc-500 ${isCollapsed ? "lg:hidden" : ""}`}>
               No navigation items available for this role.
             </div>
           )}
         </nav>
 
         {/* Quick Theme Switcher */}
-        <div className="px-3.5 py-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs" suppressHydrationWarning>
-          <span className="text-[11px] font-bold text-zinc-500 flex items-center gap-1.5">
+        <div
+          className={`px-3.5 py-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs ${
+            isCollapsed ? "lg:justify-center lg:px-2" : ""
+          }`}
+          suppressHydrationWarning
+        >
+          <span className={`text-[11px] font-bold text-zinc-500 flex items-center gap-1.5 ${isCollapsed ? "lg:hidden" : ""}`}>
             {resolvedTheme === "dark" ? <Moon className="w-3.5 h-3.5 text-zinc-300" /> : <Sun className="w-3.5 h-3.5 text-zinc-700" />}
             <span>Theme</span>
           </span>
-          <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800">
+          {isCollapsed && (
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "light" ? "dark" : theme === "dark" ? "system" : "light")}
+              className="hidden lg:flex p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition cursor-pointer"
+              title={`Theme: ${theme || "system"} (Click to cycle)`}
+              aria-label="Toggle theme"
+            >
+              {theme === "light" ? (
+                <Sun className="w-4 h-4" />
+              ) : theme === "dark" ? (
+                <Moon className="w-4 h-4" />
+              ) : (
+                <Monitor className="w-4 h-4" />
+              )}
+            </button>
+          )}
+          <div className={`flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 ${isCollapsed ? "lg:hidden" : ""}`}>
             <button
               onClick={() => setTheme("light")}
               className={`p-1.5 rounded-md transition cursor-pointer ${theme === "light"
@@ -798,12 +893,20 @@ export default function Sidebar() {
         </div>
 
         {/* User Switcher (mock auth) */}
-        <div className="px-3 py-4 border-t border-zinc-100 dark:border-zinc-800 relative bg-zinc-50/50 dark:bg-zinc-900/50" suppressHydrationWarning>
+        <div
+          className={`px-3 py-4 border-t border-zinc-100 dark:border-zinc-800 relative bg-zinc-50/50 dark:bg-zinc-900/50 ${
+            isCollapsed ? "lg:px-2" : ""
+          }`}
+          suppressHydrationWarning
+        >
           {isMounted && status !== "loading" && currentUser ? (
             <>
               <button
                 onClick={() => setShowSwitcher(!showSwitcher)}
-                className="w-full flex items-center gap-3 p-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-850 border border-zinc-200 dark:border-zinc-800 shadow-sm transition-all cursor-pointer"
+                title={`${currentUser.name} (${effectiveWorkspace.replace(/_/g, " ")})`}
+                className={`w-full flex items-center gap-3 p-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-850 border border-zinc-200 dark:border-zinc-800 shadow-sm transition-all cursor-pointer ${
+                  isCollapsed ? "lg:justify-center lg:p-2" : ""
+                }`}
               >
                 <div className="w-8 h-8 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center text-xs font-bold flex-shrink-0 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
                   {currentUser.image ? (
@@ -812,7 +915,7 @@ export default function Sidebar() {
                     <span>{currentUser.name.charAt(0)}</span>
                   )}
                 </div>
-                <div className="flex-1 text-left min-w-0">
+                <div className={`flex-1 text-left min-w-0 ${isCollapsed ? "lg:hidden" : ""}`}>
                   <p className="text-zinc-900 dark:text-zinc-100 text-xs font-bold truncate">{currentUser.name}</p>
                   {sessionRoles.length > 1 ? (
                     <div className="flex items-center gap-1 mt-0.5">
@@ -840,13 +943,17 @@ export default function Sidebar() {
                     </span>
                   )}
                 </div>
-                <svg className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${showSwitcher ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${showSwitcher ? "rotate-180" : ""} ${isCollapsed ? "lg:hidden" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
               </button>
 
               {showSwitcher && (
-                <div className="absolute bottom-full left-3 right-3 mb-2 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden z-50 p-1.5 space-y-1">
+                <div
+                  className={`absolute bottom-full left-3 right-3 mb-2 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden z-50 p-1.5 space-y-1 ${
+                    isCollapsed ? "lg:left-full lg:right-auto lg:bottom-2 lg:mb-0 lg:ml-3 lg:w-64" : ""
+                  }`}
+                >
                   {/* Dev role switcher */}
                   {process.env.NODE_ENV === "development" && (
                     <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 mb-1 text-left">

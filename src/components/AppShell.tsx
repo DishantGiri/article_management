@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
@@ -14,6 +14,30 @@ interface AppShellProps {
 export default function AppShell({ children, initialSession }: AppShellProps) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("sidebar_collapsed");
+      if (saved === "true") {
+        setIsSidebarCollapsed(true);
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
+  const handleToggleSidebarCollapsed = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("sidebar_collapsed", String(next));
+      } catch {
+        // ignore storage access issues
+      }
+      return next;
+    });
+  };
 
   // Active session preferring client state, falling back to initial SSR session
   const currentSession = session || initialSession;
@@ -34,10 +58,19 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
 
   return (
     <div className="flex h-full min-h-screen" suppressHydrationWarning>
-      {showSidebar && <Sidebar />}
+      {showSidebar && (
+        <Sidebar
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebarCollapsed}
+        />
+      )}
       <main
         className={`flex-1 min-w-0 min-h-screen overflow-y-auto overflow-x-clip transition-all duration-200 ${
-          showSidebar ? "pt-16 lg:pt-0 ml-0 lg:ml-64" : ""
+          showSidebar
+            ? isSidebarCollapsed
+              ? "pt-16 lg:pt-0 ml-0 lg:ml-20"
+              : "pt-16 lg:pt-0 ml-0 lg:ml-64"
+            : ""
         }`}
         suppressHydrationWarning
       >

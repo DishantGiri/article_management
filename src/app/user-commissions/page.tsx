@@ -871,7 +871,7 @@ function UserCommissionsContent() {
             </div>
 
             {/* Statement Summary Card */}
-            <div className="grid grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-xs">
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase">Total Earned:</span>
                 <span className="text-sm font-black text-[#4A4A4A] dark:text-white block">
@@ -1025,7 +1025,7 @@ function UserCommissionsContent() {
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   Select Time Period
                 </label>
-                <div className="grid grid-cols-4 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
                   {(["daily", "weekly", "monthly", "custom"] as const).map((period) => (
                     <button
                       key={period}
@@ -1046,7 +1046,7 @@ function UserCommissionsContent() {
               {/* Custom Date Inputs if 'custom' */}
               {bulkTimePeriod === "custom" && (
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-200 dark:border-slate-800">
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                         Start Date <span className="text-rose-500">*</span>
@@ -1088,7 +1088,7 @@ function UserCommissionsContent() {
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   Select Roles to Settle
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     { key: "WRITER", label: "Writers" },
                     { key: "LINKER", label: "Linkers" },

@@ -1036,15 +1036,15 @@ export default function UsersPage() {
               setCurrentPage(1);
             }}
             placeholder="Fuzzy search name, email, role, site, TL..."
-            className="relative flex-1 min-w-[240px] max-w-md"
+            className="relative w-full sm:flex-1 sm:min-w-[240px] lg:max-w-md"
             inputClassName="w-full pl-9 pr-8 py-2 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40"
           />
 
           {/* Quick Filters */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
             {/* Role Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">Role:</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">Role:</span>
               <CustomSelect
                 value={roleFilter}
                 onChange={(val) => {
@@ -1061,14 +1061,14 @@ export default function UsersPage() {
                   { value: "PRODUCT_RESEARCHER", label: "Product Researcher" },
                   { value: "GUEST", label: "Guest / Pending" },
                 ]}
-                className="w-auto"
-                triggerClassName="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-[130px]"
+                className="flex-1 sm:w-auto"
+                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[130px]"
               />
             </div>
 
             {/* Site Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">Site:</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">Site:</span>
               <CustomSelect
                 value={siteFilter}
                 onChange={(val) => {
@@ -1081,14 +1081,14 @@ export default function UsersPage() {
                 ]}
                 searchable={sites.length > 5}
                 searchPlaceholder="Search site..."
-                className="w-auto"
-                triggerClassName="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-[130px]"
+                className="flex-1 sm:w-auto"
+                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[130px]"
               />
             </div>
 
             {/* Team Lead Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">TL:</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">TL:</span>
               <CustomSelect
                 value={tlFilter}
                 onChange={(val) => {
@@ -1100,14 +1100,14 @@ export default function UsersPage() {
                   { value: "NONE", label: "No TL Assigned" },
                   ...teamLeads.map((tl) => ({ value: String(tl.id), label: tl.name })),
                 ]}
-                className="w-auto"
-                triggerClassName="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-[140px]"
+                className="flex-1 sm:w-auto"
+                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[140px]"
               />
             </div>
 
             {/* Status Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-bold text-slate-400 uppercase">Status:</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">Status:</span>
               <CustomSelect
                 value={statusFilter}
                 onChange={(val) => {
@@ -1121,8 +1121,8 @@ export default function UsersPage() {
                   { value: "APPROVED", label: "Approved Only" },
                   { value: "PENDING", label: "Pending Only" },
                 ]}
-                className="w-auto"
-                triggerClassName="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-[125px]"
+                className="flex-1 sm:w-auto"
+                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[125px]"
               />
             </div>
           </div>
