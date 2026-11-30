@@ -16,6 +16,54 @@ export function resolveCategoryKey(catName?: string | null): "NUTRA" | "ECOM" {
   return "NUTRA";
 }
 
+function resolveEffectiveLinker(prod: {
+  addedBy?: any;
+  linkLogs?: Array<{ updatedBy?: any; addedBy?: any }>;
+}): any {
+  const logs = prod.linkLogs || [];
+
+  // 1. Prefer the latest link updater (updatedBy) over the original creator (addedBy),
+  //    prioritizing users with role LINKER on the most recently updated LinkLog.
+  for (const l of logs) {
+    const latestActor = l.updatedBy || l.addedBy;
+    if (latestActor?.role === "LINKER") return latestActor;
+  }
+
+  for (const l of logs) {
+    const latestActor = l.updatedBy || l.addedBy;
+    if (
+      latestActor &&
+      latestActor.role !== "PRODUCT_RESEARCHER" &&
+      latestActor.role !== "SUPER_ADMIN" &&
+      latestActor.role !== "ADMIN"
+    ) {
+      return latestActor;
+    }
+  }
+
+  // 2. Fallback to product creator if they are a Linker
+  if (prod.addedBy?.role === "LINKER") {
+    return prod.addedBy;
+  }
+
+  // 3. Secondary fallback: any non-PRODUCT_RESEARCHER on latest link, then product creator
+  const firstLinkActor = logs[0]?.updatedBy || logs[0]?.addedBy;
+  if (firstLinkActor && firstLinkActor.role !== "PRODUCT_RESEARCHER") {
+    return firstLinkActor;
+  }
+
+  if (
+    prod.addedBy &&
+    prod.addedBy.role !== "PRODUCT_RESEARCHER" &&
+    prod.addedBy.role !== "SUPER_ADMIN" &&
+    prod.addedBy.role !== "ADMIN"
+  ) {
+    return prod.addedBy;
+  }
+
+  return null;
+}
+
 // Enforce single FIRST_SALE per product across the database:
 // If any product has multiple sales marked FIRST_SALE, keep the earliest one as FIRST_SALE
 // and convert subsequent sales to RESALE with appropriate RESALE rates.
@@ -169,9 +217,15 @@ export async function GET(req: NextRequest) {
               },
             },
             linkLogs: {
-              take: 1,
-              orderBy: { addedAt: "desc" },
-              select: { id: true, affiliateName: true, addedBy: { select: { id: true, name: true, role: true } } },
+              take: 5,
+              orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+              select: {
+                id: true,
+                affiliateName: true,
+                updatedAt: true,
+                addedBy: { select: { id: true, name: true, role: true } },
+                updatedBy: { select: { id: true, name: true, role: true } },
+              },
             },
             commissionSales: {
               where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
@@ -248,17 +302,8 @@ export async function GET(req: NextRequest) {
     // 6. Transform and enrich each product row
     let enriched = products.map((prod) => {
       const catKey = resolveCategoryKey(prod.category?.name);
-      // Resolve Linker: Product Researchers do NOT receive commission, only Linkers
-      let resolvedLinker: any = null;
-      if (prod.linkLogs[0]?.addedBy?.role === "LINKER") {
-        resolvedLinker = prod.linkLogs[0].addedBy;
-      } else if (prod.addedBy?.role === "LINKER") {
-        resolvedLinker = prod.addedBy;
-      } else if (prod.linkLogs[0]?.addedBy && prod.linkLogs[0].addedBy.role !== "PRODUCT_RESEARCHER") {
-        resolvedLinker = prod.linkLogs[0].addedBy;
-      } else if (prod.addedBy && prod.addedBy.role !== "PRODUCT_RESEARCHER" && prod.addedBy.role !== "SUPER_ADMIN" && prod.addedBy.role !== "ADMIN") {
-        resolvedLinker = prod.addedBy;
-      }
+      // Resolve Linker: latest LinkLog updater (updatedBy) takes precedence over addedBy; Product Researchers excluded
+      const resolvedLinker = resolveEffectiveLinker(prod);
 
       const linkerName = resolvedLinker?.name || "Unassigned";
       const linkerId = resolvedLinker?.id || null;
@@ -525,7 +570,11 @@ export async function POST(req: NextRequest) {
             },
           },
         },
-        linkLogs: { take: 1, orderBy: { addedAt: "desc" }, include: { addedBy: true } },
+        linkLogs: {
+          take: 5,
+          orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+          include: { addedBy: true, updatedBy: true },
+        },
       },
     });
 
@@ -635,17 +684,8 @@ export async function POST(req: NextRequest) {
       ? parseFloat((standardTotal + redirectBonus).toFixed(2))
       : standardTotal;
 
-    // Beneficiaries: Product Researchers do NOT receive commission, only Linkers
-    let linker: any = null;
-    if (product.linkLogs[0]?.addedBy && product.linkLogs[0].addedBy.role === "LINKER") {
-      linker = product.linkLogs[0].addedBy;
-    } else if (product.addedBy && product.addedBy.role === "LINKER") {
-      linker = product.addedBy;
-    } else if (product.linkLogs[0]?.addedBy && product.linkLogs[0].addedBy.role !== "PRODUCT_RESEARCHER") {
-      linker = product.linkLogs[0].addedBy;
-    } else if (product.addedBy && product.addedBy.role !== "PRODUCT_RESEARCHER" && product.addedBy.role !== "SUPER_ADMIN" && product.addedBy.role !== "ADMIN") {
-      linker = product.addedBy;
-    }
+    // Beneficiaries: latest link updater takes precedence over addedBy; Product Researchers excluded
+    const linker = resolveEffectiveLinker(product);
 
     if (isRedirectSale && (!linker || linker.role === "PRODUCT_RESEARCHER")) {
       return NextResponse.json(

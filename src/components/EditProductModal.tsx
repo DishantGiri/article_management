@@ -17,6 +17,7 @@ import {
   Building2,
   Layers,
   Check,
+  User,
 } from "lucide-react";
 
 import { generateSlug } from "@/lib/utils";
@@ -55,6 +56,8 @@ interface EditProductModalProps {
     remarks?: string | null;
     siteId: string;
     categoryId: string;
+    addedById?: string;
+    addedBy?: { id?: string; name?: string; role?: string } | null;
     availableCount?: number;
     missingCount?: number;
     totalSitesCount?: number;
@@ -96,10 +99,12 @@ export default function EditProductModal({
   spreadsheetRowData,
 }: EditProductModalProps) {
   const { data: session } = useSession();
+  const isSuperAdmin = (session?.user?.role || "").toUpperCase() === "SUPER_ADMIN";
   const [sites, setSites] = useState<Site[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [productCategories, setProductCategories] = useState<{ id: string; name: string }[]>([]);
   const [affiliates, setAffiliates] = useState<Affiliate[]>([]);
+  const [users, setUsers] = useState<{ id: string; name: string; role: string }[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -134,6 +139,9 @@ export default function EditProductModal({
 
   const [previewLink, setPreviewLink] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [addedById, setAddedById] = useState("");
+  const [initialAddedById, setInitialAddedById] = useState("");
+  const [syncAddedByHistory, setSyncAddedByHistory] = useState(true);
 
   const [trendLinkError, setTrendLinkError] = useState("");
   const [previewLinkError, setPreviewLinkError] = useState("");
@@ -154,11 +162,15 @@ export default function EditProductModal({
       setAffiliateName(product.affiliateName || "");
       setPreviewLink(product.previewLink || "");
       setRemarks(product.remarks || "");
+      const resolvedAddedBy = product.addedById || product.addedBy?.id || "";
+      setAddedById(resolvedAddedBy);
+      setInitialAddedById(resolvedAddedBy);
+      setSyncAddedByHistory(true);
       setError("");
       setTrendLinkError("");
       setPreviewLinkError("");
 
-      if (product.id && (!product.siteId || !product.categoryId || !product.affiliateName)) {
+      if (product.id && (!product.siteId || !product.categoryId || !product.affiliateName || (isSuperAdmin && !resolvedAddedBy))) {
         fetch(`/api/products/${product.id}`)
           .then((r) => (r.ok ? r.json() : null))
           .then((fullProd) => {
@@ -175,9 +187,25 @@ export default function EditProductModal({
               if (fullProd.affiliateName) setAffiliateName(fullProd.affiliateName);
               if (fullProd.previewLink) setPreviewLink(fullProd.previewLink);
               if (fullProd.remarks) setRemarks(fullProd.remarks);
+              const fetchedAddedBy = fullProd.addedById || fullProd.addedBy?.id || "";
+              if (fetchedAddedBy) {
+                setAddedById(fetchedAddedBy);
+                setInitialAddedById(fetchedAddedBy);
+              }
             }
           })
           .catch((e) => console.error("Failed to load product details", e));
+      }
+
+      if (isSuperAdmin) {
+        fetch("/api/users")
+          .then((r) => (r.ok ? r.json() : []))
+          .then((uData) => {
+            if (Array.isArray(uData)) {
+              setUsers(uData.map((u: any) => ({ id: u.id, name: u.name, role: u.role })));
+            }
+          })
+          .catch(() => {});
       }
 
       setLoading(true);
@@ -196,7 +224,7 @@ export default function EditProductModal({
         .catch(() => setError("Failed to load initial metadata"))
         .finally(() => setLoading(false));
     }
-  }, [isOpen, product]);
+  }, [isOpen, product, isSuperAdmin]);
 
   const hasChanges = useMemo(() => {
     if (!product) return false;
@@ -223,6 +251,7 @@ export default function EditProductModal({
     if (norm(affiliateName) !== norm(product.affiliateName)) return true;
     if (norm(previewLink) !== norm(product.previewLink)) return true;
     if (norm(remarks) !== norm(product.remarks)) return true;
+    if (isSuperAdmin && addedById && addedById !== initialAddedById) return true;
 
     return false;
   }, [
@@ -239,6 +268,9 @@ export default function EditProductModal({
     affiliateName,
     previewLink,
     remarks,
+    isSuperAdmin,
+    addedById,
+    initialAddedById,
   ]);
 
   const handleSubmit = async () => {
@@ -303,6 +335,9 @@ export default function EditProductModal({
           remarks: remarks || null,
           allProductIds: product.allProductIds,
           callerId: mockUserId,
+          ...(isSuperAdmin && addedById && addedById !== initialAddedById
+            ? { addedById, syncHistory: syncAddedByHistory }
+            : {}),
         }),
       });
 
@@ -740,6 +775,33 @@ export default function EditProductModal({
                     className="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-zinc-950/20 dark:focus:ring-white/20 focus:border-zinc-950 dark:focus:border-white transition-all shadow-2xs"
                   />
                 </div>
+
+                {isSuperAdmin && users.length > 0 && (
+                  <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 space-y-2.5">
+                    <label className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                      <User className="w-3.5 h-3.5" />
+                      Product Added By (Super Admin)
+                    </label>
+                    <CustomSelect
+                      value={addedById}
+                      onChange={(val) => setAddedById(val)}
+                      placeholder="Select Added By user..."
+                      options={users.map((u) => ({
+                        value: u.id,
+                        label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                      }))}
+                    />
+                    <label className="flex items-center gap-2 text-[11px] font-semibold text-amber-900/80 dark:text-amber-200/80 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={syncAddedByHistory}
+                        onChange={(e) => setSyncAddedByHistory(e.target.checked)}
+                        className="rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                      />
+                      Also update &quot;Added to site&quot; attribution in History
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800 justify-end">

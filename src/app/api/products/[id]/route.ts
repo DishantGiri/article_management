@@ -112,6 +112,8 @@ export async function PATCH(
       isNative,
       source,
       allProductIds,
+      addedById,
+      syncHistory = true,
     } = body;
 
     const existing = await prisma.product.findUnique({
@@ -252,6 +254,25 @@ export async function PATCH(
 
     const activeUserId = session?.user?.id ? String(session.user.id) : null;
 
+    let validatedAddedById: string | undefined = undefined;
+    if (addedById !== undefined) {
+      if (role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          { error: "Forbidden: Only Super Admin can change the product Added By user." },
+          { status: 403 }
+        );
+      }
+      const nextAddedById = String(addedById).trim();
+      const targetAddedUser = await prisma.user.findUnique({
+        where: { id: nextAddedById },
+        select: { id: true, name: true },
+      });
+      if (!targetAddedUser) {
+        return NextResponse.json({ error: "Selected Added By user not found." }, { status: 404 });
+      }
+      validatedAddedById = targetAddedUser.id;
+    }
+
     const updateData: any = {
       ...(name !== undefined ? { name: targetName } : {}),
       ...(sanitizedSlug !== undefined ? { slug: sanitizedSlug } : {}),
@@ -264,6 +285,7 @@ export async function PATCH(
       ...(affiliateName !== undefined ? { affiliateName: affiliateName || null } : {}),
       ...(previewLink !== undefined ? { previewLink: previewLink || null } : {}),
       ...(remarks !== undefined ? { remarks: remarks || null } : {}),
+      ...(validatedAddedById !== undefined ? { addedById: validatedAddedById } : {}),
       ...(activeUserId ? { updatedById: activeUserId } : {}),
     };
 
@@ -276,6 +298,24 @@ export async function PATCH(
       where: { id: { in: siblingIds } },
       data: updateData,
     });
+
+    // If Super Admin changed addedById, optionally synchronize matching "Added to site" history attribution
+    if (validatedAddedById !== undefined && validatedAddedById !== existing.addedById && syncHistory !== false) {
+      const productArticles = await prisma.article.findMany({
+        where: { productId: { in: siblingIds } },
+        select: { id: true },
+      });
+      if (productArticles.length > 0 && existing.addedById) {
+        await prisma.articleHistory.updateMany({
+          where: {
+            articleId: { in: productArticles.map((a) => a.id) },
+            updatedById: existing.addedById,
+            notes: { contains: "Added to site" },
+          },
+          data: { updatedById: validatedAddedById },
+        });
+      }
+    }
 
     // If product name changed, also update denormalized productName on SpecialApproval
     if (isRenaming) {
@@ -305,6 +345,9 @@ export async function PATCH(
       delByPattern("products:*"),
       delByPattern("articles:*"),
       delByPattern("dashboard:*"),
+      delByPattern("history:*"),
+      delByPattern("commissions:*"),
+      delByPattern("reports:*"),
     ]);
 
     if (updated?.id) {

@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { cached } from "@/lib/redis";
+import { cached, delByPattern } from "@/lib/redis";
+import { syncArticleToEs } from "@/lib/elasticsearch";
 
 export async function GET() {
   try {
@@ -128,6 +129,9 @@ export async function GET() {
 
       return {
         id: `art-${h.id}`,
+        articleId: h.articleId,
+        productId: h.article?.product?.id || null,
+        linkLogId: null,
         type: "ARTICLE",
         actionType,
         actionLabel,
@@ -183,6 +187,9 @@ export async function GET() {
 
       return {
         id: `link-${h.id}`,
+        articleId: null,
+        productId: h.linkLog?.product?.id || null,
+        linkLogId: h.linkLogId,
         type: "LINK",
         actionType: isFlaggedIssue ? "LINK_FLAGGED" : isNewLinkCreation ? "LINK_ADDED" : "LINK_LOG",
         actionLabel: isFlaggedIssue ? "Link Issue Flagged" : isNewLinkCreation ? "New Link Added" : "Link Log Update",
@@ -211,5 +218,108 @@ export async function GET() {
   } catch (err: any) {
     console.error("[GET /api/history]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+
+// PATCH /api/history - Super Admin updates user attribution (updatedBy / writtenBy) on history entries
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (session.user.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Only Super Admin can modify history attribution." },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { id, type, updatedById, writtenById } = body;
+
+    if (!id || !type) {
+      return NextResponse.json({ error: "History record id and type are required" }, { status: 400 });
+    }
+
+    const rawId = String(id).replace(/^(art|link)-/, "");
+
+    if (updatedById) {
+      const targetUser = await prisma.user.findUnique({ where: { id: String(updatedById) }, select: { id: true } });
+      if (!targetUser) return NextResponse.json({ error: "Selected Updated By user not found" }, { status: 404 });
+    }
+    if (writtenById) {
+      const targetAuthor = await prisma.user.findUnique({ where: { id: String(writtenById) }, select: { id: true, name: true } });
+      if (!targetAuthor) return NextResponse.json({ error: "Selected Author/Writer user not found" }, { status: 404 });
+    }
+
+    if (type === "ARTICLE") {
+      const hist = await prisma.articleHistory.findUnique({
+        where: { id: rawId },
+        select: { id: true, articleId: true },
+      });
+      if (!hist) return NextResponse.json({ error: "Article history record not found" }, { status: 404 });
+
+      if (updatedById) {
+        await prisma.articleHistory.update({
+          where: { id: rawId },
+          data: { updatedById: String(updatedById) },
+        });
+      }
+      if (writtenById !== undefined) {
+        const nextWriter = writtenById ? String(writtenById) : null;
+        const updatedArt = await prisma.article.update({
+          where: { id: hist.articleId },
+          data: { writerId: nextWriter },
+          include: { writer: { select: { name: true } } },
+        });
+        if (updatedArt.writer?.name) {
+          await prisma.specialApproval
+            .updateMany({
+              where: { articleId: hist.articleId },
+              data: { writerName: updatedArt.writer.name },
+            })
+            .catch(() => {});
+        }
+        syncArticleToEs(hist.articleId).catch(() => {});
+      }
+    } else if (type === "LINK") {
+      const hist = await prisma.linkHistory.findUnique({
+        where: { id: rawId },
+        select: { id: true, linkLogId: true },
+      });
+      if (!hist) return NextResponse.json({ error: "Link history record not found" }, { status: 404 });
+
+      if (updatedById) {
+        await prisma.linkHistory.update({
+          where: { id: rawId },
+          data: { updatedById: String(updatedById) },
+        });
+      }
+      if (writtenById) {
+        await prisma.linkLog.update({
+          where: { id: hist.linkLogId },
+          data: { addedById: String(writtenById) },
+        });
+      }
+    } else {
+      return NextResponse.json({ error: "Unsupported history record type" }, { status: 400 });
+    }
+
+    await Promise.all([
+      delByPattern("history:*"),
+      delByPattern("articles:*"),
+      delByPattern("products:*"),
+      delByPattern("links:*"),
+      delByPattern("commissions:*"),
+      delByPattern("dashboard:*"),
+      delByPattern("reports:*"),
+      delByPattern("calendar:*"),
+    ]);
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    console.error("[PATCH /api/history]", err);
+    return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 });
   }
 }

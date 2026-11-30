@@ -182,7 +182,22 @@ export async function PATCH(
     const { slug: rawSlug } = await params;
     const id = rawSlug.split("-")[0];
     const body = await req.json();
-    const { status, articleLink, writerId, priority, specialApprovalRequested, specialApprovalRequestReason, notes, redoStarted, suggestion, openToTeam, flagForUpdate, country } = body;
+    const {
+      status,
+      articleLink,
+      writerId,
+      priority,
+      specialApprovalRequested,
+      specialApprovalRequestReason,
+      notes,
+      redoStarted,
+      suggestion,
+      openToTeam,
+      flagForUpdate,
+      country,
+      superAdminReassign,
+      syncHistory = true,
+    } = body;
 
     const activeUserId = String(session.user.id);
     const activeUserRole = session.user.role || "";
@@ -370,8 +385,15 @@ export async function PATCH(
       }
     }
 
+    if (superAdminReassign && activeUserRole !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Only Super Admin can reassign the writer on an existing article." },
+        { status: 403 }
+      );
+    }
+
     // Business rules for starting an article (when a writer picks up a pending article)
-    if (status === "IN_PROGRESS" && writerId && !flagForUpdate) {
+    if (status === "IN_PROGRESS" && writerId && !flagForUpdate && !superAdminReassign) {
       if (!["WRITER", "TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes(activeUserRole)) {
         return NextResponse.json(
           { error: "You do not have permission to write articles." },
@@ -603,10 +625,46 @@ export async function PATCH(
       },
     });
 
-    // Invalidate dashboard and article caches when article state changes
+    // When Super Admin changes article writer, sync SpecialApproval.writerName & past writer history if requested
+    if (
+      activeUserRole === "SUPER_ADMIN" &&
+      writerId !== undefined &&
+      existing.writerId !== updated.writerId
+    ) {
+      if (updated.writer?.name) {
+        await prisma.specialApproval
+          .updateMany({
+            where: { articleId: updated.id },
+            data: { writerName: updated.writer.name },
+          })
+          .catch(() => {});
+      }
+      if (syncHistory !== false && existing.writerId && updated.writerId) {
+        await prisma.articleHistory
+          .updateMany({
+            where: {
+              articleId: updated.id,
+              updatedById: existing.writerId,
+            },
+            data: { updatedById: updated.writerId },
+          })
+          .catch(() => {});
+      }
+    }
+
+    // Invalidate dashboard, article, history, commissions, and report caches when article state or writer changes
     Promise.all([
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
+      ...(writerId !== undefined && existing.writerId !== updated.writerId
+        ? [
+            delByPattern("history:*"),
+            delByPattern("commissions:*"),
+            delByPattern("reports:*"),
+            delByPattern("products:*"),
+            delByPattern("calendar:*"),
+          ]
+        : []),
     ]).catch(() => {});
     syncArticleToEs(updated.id).catch(() => {});
 

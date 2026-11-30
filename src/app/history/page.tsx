@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
+import { toast } from "react-hot-toast";
 import {
   Search,
   Clock,
@@ -20,6 +21,8 @@ import {
   Globe,
   MessageSquare,
   Calendar,
+  Pencil,
+  X,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -43,6 +46,9 @@ interface HistoryRecord {
   | "LINK_FLAGGED"
   | "PRODUCT_ADDED_TO_SITE";
   actionLabel: string;
+  articleId?: string | null;
+  productId?: string | null;
+  linkLogId?: string | null;
   updatedById: string;
   productName: string;
   siteName: string;
@@ -94,28 +100,80 @@ export default function HistoryPage() {
   const [endDate, setEndDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
+  const isSuperAdmin = (session?.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+  const [allUsers, setAllUsers] = useState<{ id: string; name: string; role: string }[]>([]);
+  const [editingRecord, setEditingRecord] = useState<HistoryRecord | null>(null);
+  const [editUpdatedById, setEditUpdatedById] = useState("");
+  const [editWrittenById, setEditWrittenById] = useState("");
+  const [savingAttribution, setSavingAttribution] = useState(false);
+
+  const loadHistory = useCallback(() => {
+    if (!session?.user?.id) return;
+    setLoading(true);
+    fetch("/api/history")
+      .then((r) => r.json())
+      .then((data) => {
+        setHistory(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => console.error(err))
+      .finally(() => setLoading(false));
+  }, [session?.user?.id]);
 
   useEffect(() => {
-    if (!session?.user?.id) return;
+    loadHistory();
+  }, [loadHistory]);
 
-    const loadHistory = () => {
-      setLoading(true);
-      fetch("/api/history")
-        .then((r) => r.json())
-        .then((data) => {
-          setHistory(Array.isArray(data) ? data : []);
-        })
-        .catch((err) => console.error(err))
-        .finally(() => setLoading(false));
-    };
+  useEffect(() => {
+    if (!isSuperAdmin || allUsers.length > 0) return;
+    fetch("/api/users")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setAllUsers(data.map((u: any) => ({ id: u.id, name: u.name, role: u.role })));
+        }
+      })
+      .catch(() => {});
+  }, [isSuperAdmin, allUsers.length]);
 
+  const handleSaveAttribution = async () => {
+    if (!editingRecord || !editUpdatedById) return;
+    setSavingAttribution(true);
+    try {
+      const payload: Record<string, any> = {
+        id: editingRecord.id,
+        type: editingRecord.type,
+        updatedById: editUpdatedById,
+      };
+      if (editingRecord.type === "ARTICLE" && editWrittenById) {
+        payload.writtenById = editWrittenById;
+      }
+
+      const res = await fetch("/api/history", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to update history attribution");
+
+      toast.success("History user attribution updated!");
+      setEditingRecord(null);
+      loadHistory();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update history attribution");
+    } finally {
+      setSavingAttribution(false);
+    }
+  };
+
+  useEffect(() => {
     loadHistory();
 
     // Refetch when user returns to this tab (e.g. after saving from a modal)
     const handleFocus = () => loadHistory();
     window.addEventListener("focus", handleFocus);
     return () => window.removeEventListener("focus", handleFocus);
-  }, [session?.user?.id]);
+  }, [loadHistory]);
 
   const filtered = history.filter((record) => {
     // Type Filter
@@ -494,6 +552,7 @@ export default function HistoryPage() {
                   <th className="px-4 py-3.5 w-[12%]">Updated By</th>
                   <th className="px-4 py-3.5 w-[12%]">Approved By</th>
                   <th className="px-4 py-3.5 w-[25%]">Modification & Suggestion Details</th>
+                  {isSuperAdmin && <th className="px-4 py-3.5 text-right w-[8%]">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100/70 dark:divide-slate-700/60 text-xs">
@@ -786,6 +845,26 @@ export default function HistoryPage() {
                           )}
                         </div>
                       </td>
+
+                      {isSuperAdmin && (
+                        <td className="px-4 py-4 align-top text-right whitespace-nowrap">
+                          {(record.type === "ARTICLE" || record.type === "LINK") && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingRecord(record);
+                                setEditUpdatedById(record.updatedBy?.id || record.updatedById || "");
+                                setEditWrittenById(record.writtenBy?.id || "");
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-[11px] font-bold transition cursor-pointer shadow-2xs"
+                              title="Edit user attribution in History (Super Admin)"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              Edit
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -795,6 +874,96 @@ export default function HistoryPage() {
           </div>
         )}
       </div>
+
+      {editingRecord && (
+        <div
+          onClick={() => !savingAttribution && setEditingRecord(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-150"
+          >
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Pencil className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  Edit History Attribution
+                </h3>
+                <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate max-w-[280px]">
+                  {editingRecord.productName} · {editingRecord.siteName}
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingRecord(null)}
+                disabled={savingAttribution}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  Updated By <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={editUpdatedById}
+                  onChange={(val) => setEditUpdatedById(val)}
+                  placeholder="Select user..."
+                  options={allUsers.map((u) => ({
+                    value: u.id,
+                    label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                  }))}
+                />
+              </div>
+
+              {editingRecord.type === "ARTICLE" && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                    Written By (Article Writer)
+                  </label>
+                  <CustomSelect
+                    value={editWrittenById}
+                    onChange={(val) => setEditWrittenById(val)}
+                    placeholder="Keep current or select writer..."
+                    options={[
+                      { value: "", label: "Keep unchanged" },
+                      ...allUsers
+                        .filter((u) => ["WRITER", "TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes((u.role || "").toUpperCase()))
+                        .map((u) => ({
+                          value: u.id,
+                          label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                        })),
+                    ]}
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Changing &quot;Written By&quot; updates the linked article&apos;s assigned writer and history.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  onClick={() => setEditingRecord(null)}
+                  disabled={savingAttribution}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveAttribution}
+                  disabled={savingAttribution || !editUpdatedById}
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                >
+                  {savingAttribution ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

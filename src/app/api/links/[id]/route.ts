@@ -519,6 +519,9 @@ export async function PATCH(
       delByPattern("articles:*"),
       delByPattern("links:*"),
       delByPattern("dashboard:*"),
+      delByPattern("commissions:*"),
+      delByPattern("history:*"),
+      delByPattern("reports:*"),
     ]);
 
     syncLinkLogToEs(updated.id).catch(() => {});
@@ -566,6 +569,9 @@ export async function DELETE(
       delByPattern("articles:*"),
       delByPattern("links:*"),
       delByPattern("dashboard:*"),
+      delByPattern("commissions:*"),
+      delByPattern("history:*"),
+      delByPattern("reports:*"),
     ]);
 
     deleteLinkLogFromEs(id).catch(() => {});

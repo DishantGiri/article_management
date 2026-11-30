@@ -106,6 +106,11 @@ function ArticlesContent() {
   const [flagInstructions, setFlagInstructions] = useState<string>("");
   const [teamMembers, setTeamMembers] = useState<{ id: string; name: string; email: string }[]>([]);
   const [submittingFlag, setSubmittingFlag] = useState(false);
+  const [changingWriterArticle, setChangingWriterArticle] = useState<Article | null>(null);
+  const [selectedNewWriterId, setSelectedNewWriterId] = useState<string>("");
+  const [syncWriterHistory, setSyncWriterHistory] = useState(true);
+  const [submittingWriterChange, setSubmittingWriterChange] = useState(false);
+  const [allUsersList, setAllUsersList] = useState<{ id: string; name: string; email: string; role: string }[]>([]);
   const [selectedRemarks, setSelectedRemarks] = useState<{ writer: string; writerDate?: string; linker: string; linkerDate?: string; productName: string } | null>(null);
   const [selectedArticleIds, setSelectedArticleIds] = useState<string[]>([]);
   const [bulkApproving, setBulkApproving] = useState(false);
@@ -145,6 +150,7 @@ function ArticlesContent() {
   }, [searchParams]);
 
   const isManager = currentUserRole === "SUPER_ADMIN" || currentUserRole === "ADMIN" || currentUserRole === "TEAM_LEAD";
+  const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
 
   const fetchArticlesList = useCallback(async (targetPage = currentPage) => {
     const uid = session?.user?.id || currentUserId;
@@ -246,6 +252,33 @@ function ArticlesContent() {
       toast.error(e.message || "Failed to flag article for update");
     } finally {
       setSubmittingFlag(false);
+    }
+  };
+
+  const handleChangeArticleWriter = async () => {
+    if (!changingWriterArticle || !selectedNewWriterId || !currentUserId) return;
+    setSubmittingWriterChange(true);
+    try {
+      const res = await fetch(`/api/articles/${changingWriterArticle.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          writerId: selectedNewWriterId,
+          superAdminReassign: true,
+          syncHistory: syncWriterHistory,
+          callerId: currentUserId,
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error || "Failed to change article writer");
+      const newWriter = allUsersList.find((u) => String(u.id) === String(selectedNewWriterId));
+      toast.success(`Writer updated to ${newWriter?.name || "selected user"}`);
+      setChangingWriterArticle(null);
+      setSelectedNewWriterId("");
+      fetchArticlesList();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to change article writer");
+    } finally {
+      setSubmittingWriterChange(false);
     }
   };
 
@@ -409,6 +442,9 @@ function ArticlesContent() {
           if (Array.isArray(data)) {
             setTeamMembers(
               data.filter((u: any) => u.role === "WRITER").map((m: any) => ({ id: m.id, name: m.name, email: m.email }))
+            );
+            setAllUsersList(
+              data.map((m: any) => ({ id: m.id, name: m.name, email: m.email, role: m.role }))
             );
           }
         })
@@ -1515,6 +1551,22 @@ function ArticlesContent() {
                                   </button>
                                 )}
 
+                                {/* Change Writer: Super Admin only across all article statuses */}
+                                {isSuperAdmin && (
+                                  <button
+                                    onClick={() => {
+                                      setChangingWriterArticle(a);
+                                      setSelectedNewWriterId(a.writer ? String(a.writer.id) : "");
+                                      setSyncWriterHistory(true);
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all text-[11px] font-bold whitespace-nowrap cursor-pointer shadow-2xs shrink-0"
+                                    title="Change article writer (Super Admin)"
+                                  >
+                                    <UserPlus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                                    Change Writer
+                                  </button>
+                                )}
+
                                 <Link
                                   href={`/articles/${a.id}-${generateSlug(a.product.name)}`}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#CBCBCB] dark:border-slate-700 bg-white dark:bg-slate-800 text-[#4A4A4A] dark:text-slate-200 hover:text-[#6D8196] dark:hover:text-sky-300 hover:border-[#6D8196] dark:hover:border-sky-500/50 hover:bg-[#FAF9F5] dark:hover:bg-slate-700/60 transition-all text-[11px] font-semibold whitespace-nowrap cursor-pointer shadow-2xs"
@@ -1914,6 +1966,90 @@ function ArticlesContent() {
           </div>
         </div>
       )}
+      {changingWriterArticle && (
+        <div
+          onClick={() => !submittingWriterChange && setChangingWriterArticle(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-150"
+          >
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <UserPlus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  Change Article Writer
+                </h3>
+                <p className="text-[11px] text-slate-400 font-medium mt-0.5 truncate max-w-[280px]">
+                  {changingWriterArticle.product.name} · {changingWriterArticle.product.site?.name}
+                </p>
+              </div>
+              <button
+                onClick={() => setChangingWriterArticle(null)}
+                disabled={submittingWriterChange}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Writer</span>
+                <p className="font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+                  {changingWriterArticle.writer?.name || "Unassigned"}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  New Assigned Writer <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={selectedNewWriterId}
+                  onChange={(val) => setSelectedNewWriterId(val)}
+                  placeholder="Select writer..."
+                  options={allUsersList
+                    .filter((u) => ["WRITER", "TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes((u.role || "").toUpperCase()))
+                    .map((u) => ({
+                      value: u.id,
+                      label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                    }))}
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={syncWriterHistory}
+                  onChange={(e) => setSyncWriterHistory(e.target.checked)}
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                Also update writer in past History records
+              </label>
+
+              <div className="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  onClick={() => setChangingWriterArticle(null)}
+                  disabled={submittingWriterChange}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleChangeArticleWriter}
+                  disabled={submittingWriterChange || !selectedNewWriterId || selectedNewWriterId === changingWriterArticle.writer?.id}
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                >
+                  {submittingWriterChange ? "Saving..." : "Save Writer"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {selectedProduct && (
         <AssignmentDetailsModal
           product={selectedProduct as any}

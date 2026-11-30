@@ -29,12 +29,14 @@ import {
   PenTool,
   RotateCcw,
   ClipboardCheck,
+  UserPlus,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { toast } from "react-hot-toast";
 import { consolidateLinkLogs } from "@/lib/utils";
 import LoadingScreen from "@/components/LoadingScreen";
+import CustomSelect from "@/components/CustomSelect";
 import FormattedRemarks, { formatRemarkDate } from "@/components/FormattedRemarks";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
 
@@ -63,7 +65,7 @@ interface Article {
     trendLevel?: string;
     site: { id: string; name: string; allowCountrySpecific?: boolean };
     category: { id: string; name: string };
-    addedBy: { name: string };
+    addedBy: { id?: string; name: string; role?: string };
     addedAt: string;
     linkLogs: {
       id: string;
@@ -159,7 +161,92 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
   const [showFlagModal, setShowFlagModal] = useState(false);
   const [flagReason, setFlagReason] = useState("");
   const [submittingFlag, setSubmittingFlag] = useState(false);
+  const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string; role: string }[]>([]);
+  const [showChangeAddedByModal, setShowChangeAddedByModal] = useState(false);
+  const [newAddedById, setNewAddedById] = useState("");
+  const [syncAddedByHistory, setSyncAddedByHistory] = useState(true);
+  const [savingAddedBy, setSavingAddedBy] = useState(false);
+  const [showChangeWriterModal, setShowChangeWriterModal] = useState(false);
+  const [newWriterId, setNewWriterId] = useState("");
+  const [syncWriterHistory, setSyncWriterHistory] = useState(true);
+  const [savingWriter, setSavingWriter] = useState(false);
   const { data: session, status } = useSession();
+
+  const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
+
+  useEffect(() => {
+    if (!isSuperAdmin || allUsers.length > 0) return;
+    fetch("/api/users")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setAllUsers(data.map((u: any) => ({ id: u.id, name: u.name, email: u.email, role: u.role })));
+        }
+      })
+      .catch(() => {});
+  }, [isSuperAdmin, allUsers.length]);
+
+  const reloadArticleDetails = async () => {
+    if (!id || !currentUserId) return;
+    const res = await fetch(`/api/articles/${id}?userId=${currentUserId}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && !data.error) {
+        setArticle(data);
+      }
+    }
+  };
+
+  const handleChangeAddedBy = async () => {
+    if (!article?.product?.id || !newAddedById || !currentUserId) return;
+    setSavingAddedBy(true);
+    try {
+      const res = await fetch(`/api/products/${article.product.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          addedById: newAddedById,
+          syncHistory: syncAddedByHistory,
+          callerId: currentUserId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to update Product Added By user");
+      toast.success("Product Added By user updated!");
+      setShowChangeAddedByModal(false);
+      await reloadArticleDetails();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update Product Added By user");
+    } finally {
+      setSavingAddedBy(false);
+    }
+  };
+
+  const handleChangeWriter = async () => {
+    if (!article?.id || !newWriterId || !currentUserId) return;
+    setSavingWriter(true);
+    try {
+      const res = await fetch(`/api/articles/${article.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          writerId: newWriterId,
+          superAdminReassign: true,
+          syncHistory: syncWriterHistory,
+          callerId: currentUserId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to change article writer");
+      toast.success("Article writer updated!");
+      setShowChangeWriterModal(false);
+      await reloadArticleDetails();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to change article writer");
+    } finally {
+      setSavingWriter(false);
+    }
+  };
 
   const handleCountryChange = async (newCountry: string) => {
     setUpdatingCountry(true);
@@ -656,8 +743,22 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {product.name || `Article #${article.id}`}
               </h1>
-              <p className="text-xs text-slate-400 font-medium mt-1 flex items-center gap-2">
+              <p className="text-xs text-slate-400 font-medium mt-1 flex flex-wrap items-center gap-2">
                 <span>Added by {product.addedBy?.name || "Team"}</span>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewAddedById(product.addedBy?.id || "");
+                      setSyncAddedByHistory(true);
+                      setShowChangeAddedByModal(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[10px] font-bold transition cursor-pointer"
+                    title="Change Product Added By (Super Admin)"
+                  >
+                    Change
+                  </button>
+                )}
                 <span>·</span>
                 <span>{safeFormatDate(product.addedAt)}</span>
               </p>
@@ -670,9 +771,25 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
               {getInitials(article.writer?.name)}
             </div>
             <div className="flex-1 min-w-0">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Assigned Author
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Assigned Author
+                </span>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewWriterId(article.writer?.id || "");
+                      setSyncWriterHistory(true);
+                      setShowChangeWriterModal(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-[10px] font-bold transition cursor-pointer shrink-0"
+                    title="Change Article Writer (Super Admin)"
+                  >
+                    Change
+                  </button>
+                )}
+              </div>
               <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
                 {article.writer?.name || "Unassigned"}
               </p>
@@ -1609,6 +1726,167 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                   className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition disabled:opacity-50 cursor-pointer shadow-xs"
                 >
                   {submittingFlag ? "Raising Flag..." : "Raise Flag & Unlock"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {showChangeAddedByModal && (
+        <div
+          onClick={() => !savingAddedBy && setShowChangeAddedByModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-150"
+          >
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <User className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  Change Product Added By
+                </h3>
+                <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                  Reassign who added &quot;{product.name}&quot; across synced sites
+                </p>
+              </div>
+              <button
+                onClick={() => setShowChangeAddedByModal(false)}
+                disabled={savingAddedBy}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Added By</span>
+                <p className="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{product.addedBy?.name || "Team"}</p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  New Added By User <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={newAddedById}
+                  onChange={(val) => setNewAddedById(val)}
+                  placeholder="Select user..."
+                  options={allUsers.map((u) => ({
+                    value: u.id,
+                    label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                  }))}
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={syncAddedByHistory}
+                  onChange={(e) => setSyncAddedByHistory(e.target.checked)}
+                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                />
+                Also update &quot;Added to site&quot; attribution in History
+              </label>
+
+              <div className="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  onClick={() => setShowChangeAddedByModal(false)}
+                  disabled={savingAddedBy}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleChangeAddedBy}
+                  disabled={savingAddedBy || !newAddedById || newAddedById === product.addedBy?.id}
+                  className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                >
+                  {savingAddedBy ? "Saving..." : "Save User"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showChangeWriterModal && (
+        <div
+          onClick={() => !savingWriter && setShowChangeWriterModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-150"
+          >
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <UserPlus className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  Change Article Writer
+                </h3>
+                <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                  Reassign writer for &quot;{product.name}&quot;
+                </p>
+              </div>
+              <button
+                onClick={() => setShowChangeWriterModal(false)}
+                disabled={savingWriter}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Writer</span>
+                <p className="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{article.writer?.name || "Unassigned"}</p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  New Assigned Writer <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={newWriterId}
+                  onChange={(val) => setNewWriterId(val)}
+                  placeholder="Select writer..."
+                  options={allUsers
+                    .filter((u) => ["WRITER", "TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes((u.role || "").toUpperCase()))
+                    .map((u) => ({
+                      value: u.id,
+                      label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                    }))}
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={syncWriterHistory}
+                  onChange={(e) => setSyncWriterHistory(e.target.checked)}
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                Also update writer in past History records
+              </label>
+
+              <div className="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  onClick={() => setShowChangeWriterModal(false)}
+                  disabled={savingWriter}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleChangeWriter}
+                  disabled={savingWriter || !newWriterId || newWriterId === article.writer?.id}
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                >
+                  {savingWriter ? "Saving..." : "Save Writer"}
                 </button>
               </div>
             </div>
