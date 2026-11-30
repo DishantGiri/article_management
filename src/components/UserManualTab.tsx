@@ -649,13 +649,13 @@ const ROLE_MANUALS: Record<RoleKey, RoleManualData> = {
       },
       {
         id: "admin-search",
-        title: "Search Engine (Elasticsearch + Fuse.js)",
-        summary: "Fast indexed search across 17k+ products, articles, links, and Trendmap records.",
+        title: "Search Engine (Elasticsearch + Fuse.js + Phonic Search)",
+        summary: "Fast indexed & Double-Metaphone phonic search across 17k+ products, articles, links, and Trendmap records.",
         steps: [
           {
             title: "How Search Works",
             detail:
-              "Server-paginated pages (Products, Articles, Link Logs, Trendmap) query Elasticsearch when running (and fall back cleanly to MySQL/Prisma if offline), while client lists & dropdowns use Fuse.js fuzzy matching.",
+              "Server-paginated pages (Products, Articles, Link Logs, Trendmap) query Elasticsearch (with Double-Metaphone phonic indexing) when running and fall back to MySQL + Double-Metaphone phonic lookup if offline, while client lists & dropdowns use Fuse.js fuzzy + phonic matching.",
           },
           {
             title: "Triggering Full Reindex",

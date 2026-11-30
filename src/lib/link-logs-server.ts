@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getUserAuthorizedSiteIds, isAdmin } from "@/lib/permissions";
 import { searchEsIds } from "@/lib/elasticsearch";
+import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
 
 export const LINK_LOG_INCLUDE = {
   geos: true,
@@ -64,6 +65,7 @@ export interface LinkLogFilterParams {
   startDate?: string | null;
   endDate?: string | null;
   esIds?: string[] | null;
+  phoneticIds?: string[] | null;
 }
 
 export function buildLinkLogWhere(params: LinkLogFilterParams): any {
@@ -146,6 +148,9 @@ export function buildLinkLogWhere(params: LinkLogFilterParams): any {
             { product: { site: { name: { contains: q } } } },
             { geos: { some: { OR: [{ affiliateName: { contains: q } }, { geo: { contains: q } }] } } },
             { addedBy: { name: { contains: q } } },
+            ...(params.phoneticIds && params.phoneticIds.length > 0
+              ? [{ id: { in: params.phoneticIds } }]
+              : []),
           ],
         });
       }
@@ -245,17 +250,30 @@ export async function searchLinkLogIdsViaEs(
   });
 }
 
+export async function resolveLinkLogSearchIds(
+  query: string | null | undefined,
+  exact?: boolean
+): Promise<{ esIds: string[] | null; phoneticIds: string[] }> {
+  if (!query || !query.trim()) return { esIds: null, phoneticIds: [] };
+  const esIds = await searchLinkLogIdsViaEs(query, exact);
+  if (esIds !== null || exact) {
+    return { esIds, phoneticIds: [] };
+  }
+  const phoneticIds = await findPhoneticFallbackIds("links", query.trim(), 500);
+  return { esIds: null, phoneticIds };
+}
+
 /**
  * Fetches one server-paginated slice of consolidated-per-product LinkLogs.
- * Uses Elasticsearch when available (with automatic Prisma SQL fallback).
+ * Uses Elasticsearch when available (with automatic Prisma SQL + Double-Metaphone phonetic fallback).
  */
 export async function fetchPaginatedConsolidatedLinks(
   filterParams: LinkLogFilterParams,
   page: number,
   limit: number
 ) {
-  const esIds = await searchLinkLogIdsViaEs(filterParams.search, filterParams.exact);
-  let where = buildLinkLogWhere({ ...filterParams, esIds });
+  const { esIds, phoneticIds } = await resolveLinkLogSearchIds(filterParams.search, filterParams.exact);
+  let where = buildLinkLogWhere({ ...filterParams, esIds, phoneticIds });
 
   // If exact=true SQL fallback had no exact product match, mirror legacy UI fallback to contains match
   if (esIds === null && filterParams.exact && filterParams.search?.trim()) {

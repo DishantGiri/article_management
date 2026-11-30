@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { searchEsIds, syncTrendmapToEs, getEsClient, getEsIndexName } from "@/lib/elasticsearch";
+import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
 
 // Helper to deduce demand level from score or text
 function calculateDemandLevel(score?: number | null, text?: string | null): string {
@@ -57,12 +58,14 @@ export async function GET(req: NextRequest) {
       if (esIds !== null) {
         where.id = { in: esIds };
       } else {
+        const phoneticIds = await findPhoneticFallbackIds("trendmap_products", search, 500);
         where.OR = [
           { name: { contains: search } },
           { competitor: { contains: search } },
           { category: { contains: search } },
           { productUrl: { contains: search } },
           { researchedBy: { contains: search } },
+          ...(phoneticIds.length > 0 ? [{ id: { in: phoneticIds } }] : []),
         ];
       }
     }

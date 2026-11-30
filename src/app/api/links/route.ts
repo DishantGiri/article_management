@@ -12,7 +12,7 @@ import {
   consolidateProductLinkLogs,
   fetchPaginatedConsolidatedLinks,
   getLinkLogsAuthScope,
-  searchLinkLogIdsViaEs,
+  resolveLinkLogSearchIds,
 } from "@/lib/link-logs-server";
 
 // GET /api/links?productId=X OR server-paginated ?page=1&limit=10&...
@@ -167,7 +167,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Export or explicit full / single-product fetch
-  const esIds = await searchLinkLogIdsViaEs(search, exact);
+  const { esIds, phoneticIds } = await resolveLinkLogSearchIds(search, exact);
   const where = buildLinkLogWhere({
     allowedSiteIds,
     productId,
@@ -182,6 +182,7 @@ export async function GET(req: NextRequest) {
     startDate,
     endDate,
     esIds,
+    phoneticIds,
   });
 
   if (exportMode) {

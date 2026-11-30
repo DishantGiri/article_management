@@ -147,6 +147,7 @@ export async function GET(req: NextRequest) {
         ],
       });
     } else {
+      const phoneticIds = await findPhoneticFallbackIds("articles", q, 500);
       const searchConditions: any[] = [
         { id: q },
         { productId: q },
@@ -154,6 +155,7 @@ export async function GET(req: NextRequest) {
         { product: { slug: { contains: q } } },
         { writer: { name: { contains: q } } },
         { product: { site: { name: { contains: q } } } },
+        ...(phoneticIds.length > 0 ? [{ id: { in: phoneticIds } }] : []),
       ];
       whereConditions.push({ OR: searchConditions });
     }

@@ -10,7 +10,7 @@ import {
   consolidateProductLinkLogs,
   fetchPaginatedConsolidatedLinks,
   getLinkLogsAuthScope,
-  searchLinkLogIdsViaEs,
+  resolveLinkLogSearchIds,
 } from "@/lib/link-logs-server";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   // ── Mode 1: Paginated links for ONE expanded user ──────────────────────────
   if (targetUserId) {
     if (all) {
-      const esIds = await searchLinkLogIdsViaEs(search, false);
+      const { esIds, phoneticIds } = await resolveLinkLogSearchIds(search, false);
       const where = buildLinkLogWhere({
         allowedSiteIds,
         addedById: targetUserId,
@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
         status,
         search,
         esIds,
+        phoneticIds,
       });
       const rawRows = await prisma.linkLog.findMany({
         where,
@@ -148,7 +149,9 @@ export async function GET(req: NextRequest) {
       status,
       addedById: selectedUserId !== "ALL" ? selectedUserId : undefined,
     });
-    const esIdsForSummary = search ? await searchLinkLogIdsViaEs(search, false) : null;
+    const { esIds: esIdsForSummary, phoneticIds: phoneticIdsForSummary } = search
+      ? await resolveLinkLogSearchIds(search, false)
+      : { esIds: null, phoneticIds: [] };
     const searchWhere = search
       ? buildLinkLogWhere({
           allowedSiteIds,
@@ -157,6 +160,7 @@ export async function GET(req: NextRequest) {
           addedById: selectedUserId !== "ALL" ? selectedUserId : undefined,
           search,
           esIds: esIdsForSummary,
+          phoneticIds: phoneticIdsForSummary,
         })
       : statusWhere;
 
