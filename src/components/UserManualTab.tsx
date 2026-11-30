@@ -249,7 +249,12 @@ const ROLE_MANUALS: Record<RoleKey, RoleManualData> = {
               "Paste your completed Google Doc or article link in the Article Link field and click Mark Completed. The system calculates writingTimeMin and sends an instant notification to all Team Leads assigned to you.",
           },
           {
-            title: "4. Handling REDO Revision Requests",
+            title: "4. Cannot Complete Right Now? (Pause to Pending via Special Approval)",
+            detail:
+              "If you cannot complete an IN_PROGRESS article right now, click Request Special Approval with a reason. Once your Team Lead approves, the article moves to PENDING (assigned to you) so you are unblocked to write other articles and can click Continue Writing anytime.",
+          },
+          {
+            title: "5. Handling REDO Revision Requests",
             detail:
               "If a Team Lead marks your article REDO with review notes, read their feedback, click Start/Resume Revision (tracks updateTimeMin separately), update your document, and resubmit as COMPLETED.",
           },
@@ -462,9 +467,9 @@ const ROLE_MANUALS: Record<RoleKey, RoleManualData> = {
         summary: "Control edits on already-approved content and dispatch unassigned products.",
         steps: [
           {
-            title: "Approve or Reject Edit Requests",
+            title: "Approve or Reject Special Approval Requests",
             detail:
-              "When a writer requests permission to edit an APPROVED article, review their reason in Overview or /articles and Approve (unlocks article) or Reject.",
+              "When a writer cannot complete an IN_PROGRESS article and requests Special Approval, approving moves the article to PENDING (still assigned to that writer so they can continue anytime). When a writer requests permission to edit an APPROVED article, approving unlocks it back to IN_PROGRESS.",
           },
           {
             title: "Flag Approved Article for Update",

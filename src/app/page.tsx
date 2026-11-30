@@ -1258,6 +1258,44 @@ function TeamLeadMissionControl({
     writerPerformance: [],
     reviewQueue: [],
   };
+  const [processingApprovalId, setProcessingApprovalId] = useState<string | null>(null);
+
+  const handleSpecialApprovalDecision = async (reqItem: any, action: "APPROVE" | "REJECT") => {
+    const isPauseRequest = reqItem.status === "IN_PROGRESS" || reqItem.status === "REDO";
+    setProcessingApprovalId(reqItem.id);
+    try {
+      const res = await fetch("/api/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          articleId: reqItem.id,
+          reason:
+            action === "APPROVE"
+              ? reqItem.reason || (isPauseRequest ? "Approved to pause as Pending" : "Approved edit request")
+              : "Declined by Team Lead",
+          action,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to process approval");
+      }
+      if (action === "APPROVE") {
+        toast.success(
+          isPauseRequest
+            ? `"${reqItem.product}" moved to Pending. ${reqItem.writer} can continue anytime.`
+            : `"${reqItem.product}" unlocked for ${reqItem.writer} to edit.`
+        );
+      } else {
+        toast.success(`Special approval request declined for "${reqItem.product}".`);
+      }
+      onRefresh();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to process request");
+    } finally {
+      setProcessingApprovalId(null);
+    }
+  };
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -1291,14 +1329,14 @@ function TeamLeadMissionControl({
 
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs flex flex-col justify-between card-hover-effect">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">Edit Requests</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">Special Approvals</span>
             <div className="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center">
               <Star className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
             <p className="text-3xl font-extrabold text-slate-900 dark:text-white">{tl.specialApprovals}</p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-400 font-medium mt-0.5">Writers requesting to edit approved articles</p>
+            <p className="text-[11px] text-slate-400 dark:text-slate-400 font-medium mt-0.5">Pending pause or edit requests</p>
           </div>
         </div>
 
@@ -1316,41 +1354,77 @@ function TeamLeadMissionControl({
         </div>
       </div>
 
-      {/* Pending Edit Requests on Approved Articles */}
+      {/* Pending Special Approval & Edit Requests */}
       {tl.editRequests && tl.editRequests.length > 0 && (
         <div className="bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-2xl p-5 shadow-xs space-y-3 animate-fadeIn">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-sm font-bold text-amber-900 dark:text-amber-300 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              Approved Article Edit Requests ({tl.editRequests.length})
+              Special Approval &amp; Edit Requests ({tl.editRequests.length})
             </h3>
-            <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">Writers requesting permission to update approved articles</span>
+            <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+              Approve writers to pause incomplete work as Pending or edit approved articles
+            </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {tl.editRequests.map((req: any) => (
-              <div key={req.id} className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 shadow-2xs flex flex-col justify-between space-y-2">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs text-slate-900 dark:text-white">{req.product}</span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{req.site}</span>
+            {tl.editRequests.map((req: any) => {
+              const isPauseRequest = req.status === "IN_PROGRESS" || req.status === "REDO";
+              const isBusy = processingApprovalId === req.id;
+              return (
+                <div key={req.id} className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 shadow-2xs flex flex-col justify-between space-y-2.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{req.product}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                            isPauseRequest
+                              ? "bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800/60"
+                              : "bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800/60"
+                          }`}
+                        >
+                          {isPauseRequest ? "Pause to Pending" : "Edit Approved"}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {req.site}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Requested by: <strong className="text-slate-700 dark:text-slate-200">{req.writer}</strong>
+                    </p>
+                    <p className="text-xs text-amber-950 dark:text-amber-200 bg-amber-50/60 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-100 dark:border-amber-900/50 mt-2 italic font-medium">
+                      &quot;{req.reason}&quot;
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Requested by: <strong className="text-slate-700 dark:text-slate-200">{req.writer}</strong>
-                  </p>
-                  <p className="text-xs text-amber-950 dark:text-amber-200 bg-amber-50/60 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-100 dark:border-amber-900/50 mt-2 italic font-medium">
-                    &quot;{req.reason}&quot;
-                  </p>
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleSpecialApprovalDecision(req, "REJECT")}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleSpecialApprovalDecision(req, "APPROVE")}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs disabled:opacity-50"
+                    >
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      {isPauseRequest ? "Approve & Move to Pending" : "Approve & Unlock"}
+                    </button>
+                    <Link
+                      href={`/articles/${req.id}-${generateSlug(req.product)}`}
+                      className="px-3 py-1.5 rounded-lg bg-[#6D8196] hover:bg-[#5A6D81] text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
+                    >
+                      Inspect
+                    </Link>
+                  </div>
                 </div>
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <Link
-                    href={`/articles/${req.id}-${generateSlug(req.product)}`}
-                    className="px-3.5 py-1.5 rounded-lg bg-[#6D8196] hover:bg-[#5A6D81] text-white text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
-                  >
-                    Review & Decide
-                  </Link>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -2775,6 +2849,13 @@ function WriterFocusStudio({
   };
   const availableCount = data.writerPendingArticles?.length || 0;
   const redoArticlesList = inProgressList.filter((a: any) => a.status === "REDO");
+  const myPausedArticles = useMemo(
+    () =>
+      (data.writerPendingArticles || []).filter(
+        (a: any) => currentUserId && (a.writerId === currentUserId || a.writer?.id === currentUserId)
+      ),
+    [data.writerPendingArticles, currentUserId]
+  );
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-fadeIn">
@@ -2946,6 +3027,23 @@ function WriterFocusStudio({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {activeArticle && myPausedArticles.length > 0 && (
+        <div className="px-4 py-3 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200 font-semibold">
+            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              You have <strong>{myPausedArticles.length}</strong> paused Pending article{myPausedArticles.length === 1 ? "" : "s"} ({myPausedArticles.map((p: any) => p.product?.name).filter(Boolean).join(", ")}) ready to continue anytime once you finish or pause your current draft.
+            </span>
+          </div>
+          <Link
+            href="/articles?status=PENDING"
+            className="text-xs font-bold text-amber-800 dark:text-amber-300 hover:underline shrink-0"
+          >
+            View in Pending →
+          </Link>
         </div>
       )}
 
@@ -3155,10 +3253,11 @@ function WriterActiveFocusWorkspace({
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Failed to request approval");
       }
+      setApprovalReason("");
       setShowApprovalModal(false);
-      toast.success("Approval requested!");
+      toast.success("Special approval requested! Team Lead has been notified.");
       setSubmitting(false);
-      setTimeout(() => onSuccess(), 800);
+      setTimeout(() => onSuccess(), 600);
     } catch (e: any) {
       toast.error(e.message || "Failed to request approval");
       setSubmitting(false);
@@ -3787,11 +3886,23 @@ function WriterActiveFocusWorkspace({
               <button
                 onClick={() => setShowApprovalModal(true)}
                 disabled={!revisionStarted || submitting || article.specialApprovalRequested}
-                className="w-full py-2.5 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="w-full py-2.5 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <Flag className="w-3.5 h-3.5" />
-                {article.specialApprovalRequested ? "Approval Pending..." : "Request Special Approval"}
+                {article.specialApprovalRequested ? "Special Approval Pending (Move to Pending)..." : "Request Special Approval"}
               </button>
+
+              {article.specialApprovalRequested && (
+                <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 space-y-1">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    Awaiting Team Lead Special Approval
+                  </p>
+                  <p className="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                    Once your Team Lead approves, this article will move to <strong>Pending</strong> so you can pick up other articles and continue this one anytime.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -3803,14 +3914,16 @@ function WriterActiveFocusWorkspace({
       {showApprovalModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4 border border-slate-100 dark:border-slate-800 animate-scaleIn">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">Request Special Approval</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Explain why this article can be finalized without a document link.</p>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Request Special Approval (Move to Pending)</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Cannot complete this article right now? Explain why below. Once your Team Lead approves, this article moves to <strong>Pending</strong> so you can write other articles and continue this one anytime.
+            </p>
             <textarea
               rows={3}
               value={approvalReason}
               onChange={(e) => setApprovalReason(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#6D8196]"
-              placeholder="e.g. Published directly on CMS, bypass required..."
+              placeholder="e.g. Waiting for affiliate links / product verification, need to pause and continue later..."
             />
             <div className="flex justify-end gap-2.5">
               <button onClick={() => setShowApprovalModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
@@ -4057,8 +4170,80 @@ function WriterAvailableAssignments({
     return list;
   }, [pendingArticles, searchQuery, siteFilter, categoryFilter, quickFilter, sortBy]);
 
+  const myPausedArticles = useMemo(
+    () =>
+      pendingArticles.filter(
+        (a) => currentUserId && (a.writerId === currentUserId || a.writer?.id === currentUserId)
+      ),
+    [pendingArticles, currentUserId]
+  );
+
   return (
     <div className="space-y-6">
+      {myPausedArticles.length > 0 && (
+        <div className="bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 rounded-3xl p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-amber-950 dark:text-amber-200">
+                  Your Paused Pending Articles ({myPausedArticles.length})
+                </h3>
+                <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 font-medium">
+                  Approved to remain Pending — continue writing any of these anytime
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {myPausedArticles.map((art: any) => (
+              <div
+                key={art.id}
+                className="bg-white dark:bg-slate-900 rounded-2xl border border-amber-200/80 dark:border-amber-800/60 p-4 flex flex-col justify-between gap-3 shadow-2xs"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 truncate">
+                      {art.product?.site?.name}
+                    </span>
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300/60 dark:border-amber-800">
+                      Paused · Pending
+                    </span>
+                  </div>
+                  <p className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                    {art.product?.name}
+                  </p>
+                  {art.specialApproval?.reason && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 italic line-clamp-2">
+                      &quot;{art.specialApproval.reason}&quot;
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedArticle(art)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    Inspect
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartWriting(art.id)}
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-[#6D8196] hover:bg-[#5A6D81] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <PlayCircle className="w-3.5 h-3.5" />
+                    Continue Writing
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden transition-all">
         {/* Header & Filter Controls */}
         <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 space-y-4">
@@ -4334,7 +4519,11 @@ function WriterAvailableAssignments({
                       </div>
 
                       <div className="shrink-0 flex items-center gap-1.5">
-                        {a.priority === "HIGH" ? (
+                        {currentUserId && (a.writerId === currentUserId || a.writer?.id === currentUserId) ? (
+                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300/60 flex items-center gap-1 shadow-2xs">
+                            <Clock className="w-2.5 h-2.5" /> Continue Anytime
+                          </span>
+                        ) : a.priority === "HIGH" ? (
                           <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300/60 flex items-center gap-1 shadow-2xs animate-pulse">
                             <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" /> High Priority
                           </span>
@@ -4457,7 +4646,11 @@ function WriterAvailableAssignments({
                       }}
                       className="px-4 py-1.5 rounded-xl bg-[#6D8196] hover:bg-[#5A6D81] text-white font-bold text-xs shadow-xs hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer group-hover:scale-[1.02]"
                     >
-                      <span>Inspect & Claim</span>
+                      <span>
+                        {currentUserId && (a.writerId === currentUserId || a.writer?.id === currentUserId)
+                          ? "Continue Writing"
+                          : "Inspect & Claim"}
+                      </span>
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                     </button>
                   </div>
@@ -4561,7 +4754,11 @@ function WriterAvailableAssignments({
                           }}
                           className="px-3.5 py-1.5 rounded-xl bg-[#6D8196] hover:bg-[#5A6D81] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-1 ml-auto cursor-pointer"
                         >
-                          <span>Claim</span>
+                          <span>
+                            {currentUserId && (a.writerId === currentUserId || a.writer?.id === currentUserId)
+                              ? "Continue"
+                              : "Claim"}
+                          </span>
                           <ArrowRight className="w-3 h-3" />
                         </button>
                       </td>
@@ -4760,7 +4957,10 @@ function WriterAvailableAssignments({
                 }}
                 className="px-5 py-2 rounded-xl bg-[#6D8196] hover:bg-[#5A6D81] text-white text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer"
               >
-                <PlayCircle className="w-4 h-4" /> Start Writing
+                <PlayCircle className="w-4 h-4" />{" "}
+                {currentUserId && (selectedArticle.writerId === currentUserId || selectedArticle.writer?.id === currentUserId)
+                  ? "Continue Writing"
+                  : "Start Writing"}
               </button>
             </div>
           </div>
