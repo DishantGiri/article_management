@@ -24,6 +24,8 @@ import {
   Calendar,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface BackupItem {
   name: string;
@@ -331,10 +333,9 @@ export default function GoogleDriveBackupSettings() {
         if (sourceFilter === "gdrive" && b.source !== "gdrive" && b.source !== "both") return false;
         if (sourceFilter === "local" && b.source !== "local" && b.source !== "both") return false;
       }
-      // Search query
+      // Search query (Fuse.js fuzzy search library)
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return b.name.toLowerCase().includes(q) || b.date.toLowerCase().includes(q);
+        return fuzzyMatchAny([b.name, b.date], searchQuery);
       }
       return true;
     });
@@ -695,16 +696,13 @@ export default function GoogleDriveBackupSettings() {
 
           {/* Quick Filters */}
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:flex-initial">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search snapshot..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full sm:w-48 pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search snapshot..."
+              className="relative flex-1 sm:flex-initial"
+              inputClassName="w-full sm:w-48 pl-9 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
 
             {/* Type Filter Buttons */}
             <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-800">

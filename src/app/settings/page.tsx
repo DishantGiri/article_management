@@ -34,6 +34,7 @@ import {
   FileSpreadsheet,
   ChevronLeft,
   ChevronRight,
+  BookOpen,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import CustomSelect from "@/components/CustomSelect";
@@ -42,6 +43,7 @@ import { useTheme } from "@/context/ThemeContext";
 import GoogleDriveBackupSettings from "@/components/GoogleDriveBackupSettings";
 import CommissionPasswordSettings from "@/components/CommissionPasswordSettings";
 import MergedSheetImportSettings from "@/components/MergedSheetImportSettings";
+import UserManualTab from "@/components/UserManualTab";
 import { validateUserName, filterNameInput, handleNameKeyDown } from "@/lib/user-validation";
 
 const ROLE_COLORS: Record<string, string> = {
@@ -72,7 +74,7 @@ const PRESET_AVATARS = [
 export default function SettingsPage() {
   const { data: session, update } = useSession();
   const { theme, setTheme, resolvedTheme } = useTheme();
-  const [activeTab, setActiveTab] = useState<"profile" | "appearance" | "notifications" | "workspace" | "security" | "backup" | "commission-password" | "import-sheet">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "appearance" | "notifications" | "workspace" | "security" | "manual" | "backup" | "commission-password" | "import-sheet">("profile");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -83,6 +85,8 @@ export default function SettingsPage() {
         setActiveTab("commission-password");
       } else if (p.get("tab") === "import-sheet") {
         setActiveTab("import-sheet");
+      } else if (p.get("tab") === "manual" || p.get("tab") === "user-manual") {
+        setActiveTab("manual");
       }
 
       const handleSwitchTab = (e: Event) => {
@@ -613,6 +617,7 @@ export default function SettingsPage() {
               { id: "notifications", label: "Notification Alerts", icon: Bell, badge: soundEnabled ? "Active" : "Muted" },
               { id: "workspace", label: "Workspace & Display", icon: Sliders },
               { id: "security", label: "Security & Session", icon: Shield },
+              { id: "manual", label: "User Manual", icon: BookOpen, badge: "Guide" },
               ...(session?.user?.role === "SUPER_ADMIN"
                 ? [
                     { id: "backup", label: "Google Drive & Backups", icon: Cloud, badge: "Super Admin" },
@@ -1511,6 +1516,13 @@ export default function SettingsPage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ─── TAB: USER MANUAL (ROLE-BASED GUIDE) ────────────────────────── */}
+      {activeTab === "manual" && (
+        <div className="animate-fadeIn">
+          <UserManualTab />
         </div>
       )}
 

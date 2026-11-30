@@ -391,6 +391,7 @@ function CalendarContent() {
       {/* ── Main Bento Calendar Container ── */}
       <BentoCalendar
         days={data?.days || []}
+        calendarMode={data?.calendarMode || calendarMode}
         monthLabel={data?.monthLabel}
         secondaryMonthLabel={data?.secondaryMonthLabel}
         onSelectDay={(day) => setInspectingDay(day)}
@@ -475,7 +476,9 @@ function CalendarContent() {
                       : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-[#6D8196] dark:text-sky-400"
                   }`}
                 >
-                  <span className="text-lg font-extrabold leading-none">{dualDate.dual.bsDay}</span>
+                  <span className="text-lg font-extrabold leading-none">
+                    {calendarMode === "AD" ? dualDate.dual.adDay : dualDate.dual.bsDay}
+                  </span>
                   <span
                     className={`text-[9px] font-semibold mt-0.5 leading-none ${
                       isSaturday
@@ -483,15 +486,17 @@ function CalendarContent() {
                         : "text-slate-400 dark:text-zinc-400"
                     }`}
                   >
-                    {dualDate.dual.adShortLabel}
+                    {calendarMode === "AD"
+                      ? `${dualDate.dual.bsMonthName.slice(0, 3)} ${dualDate.dual.bsDay}`
+                      : dualDate.dual.adShortLabel}
                   </span>
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">
-                    {dualDate.bsLong}
+                    {calendarMode === "AD" ? dualDate.adLong : dualDate.bsLong}
                   </h3>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                    {dualDate.adLong}
+                    {calendarMode === "AD" ? dualDate.bsLong : dualDate.adLong}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-1">
                     {isSaturday && (

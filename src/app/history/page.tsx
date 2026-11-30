@@ -24,6 +24,8 @@ import {
 import { useSession } from "next-auth/react";
 import LoadingScreen from "@/components/LoadingScreen";
 import { formatRemarkDate } from "@/components/FormattedRemarks";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface HistoryRecord {
   id: string;
@@ -140,24 +142,21 @@ export default function HistoryPage() {
       if (actionFilter === "LINK_FLAGGED" && record.actionType !== "LINK_FLAGGED") return false;
     }
 
-    // Search Filter
-    const query = search.toLowerCase();
-    const updaterName = record.updatedBy?.name?.toLowerCase() || "";
-    const writerName = record.writtenBy?.name?.toLowerCase() || "";
-    const approverName = record.approvedBy?.name?.toLowerCase() || "";
-    const pName = record.productName?.toLowerCase() || "";
-    const sName = record.siteName?.toLowerCase() || "";
-    const nts = record.notes?.toLowerCase() || "";
-    const sugg = record.suggestion?.toLowerCase() || "";
-
+    // Search Filter (Fuse.js fuzzy search library)
     const matchSearch =
-      updaterName.includes(query) ||
-      writerName.includes(query) ||
-      approverName.includes(query) ||
-      pName.includes(query) ||
-      sName.includes(query) ||
-      nts.includes(query) ||
-      sugg.includes(query);
+      !search.trim() ||
+      fuzzyMatchAny(
+        [
+          record.updatedBy?.name,
+          record.writtenBy?.name,
+          record.approvedBy?.name,
+          record.productName,
+          record.siteName,
+          record.notes,
+          record.suggestion,
+        ],
+        search
+      );
 
     // Date Filter
     let matchDate = true;
@@ -417,19 +416,16 @@ export default function HistoryPage() {
       {/* Filters Bar */}
       <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
         {/* Search */}
-        <div className="relative flex-1 min-w-[240px] max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search writer, approver, updater, product, or suggestions..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] bg-white dark:bg-slate-950 placeholder-slate-400 dark:placeholder-slate-500 text-slate-800 dark:text-slate-100 transition"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={(val) => {
+            setSearch(val);
+            setCurrentPage(1);
+          }}
+          placeholder="Search writer, approver, updater, product, or suggestions..."
+          className="relative flex-1 min-w-[240px] max-w-sm"
+          inputClassName="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] bg-white dark:bg-slate-950 placeholder-slate-400 dark:placeholder-slate-500 text-slate-800 dark:text-slate-100 transition"
+        />
 
         {/* Type Filter */}
         <CustomSelect

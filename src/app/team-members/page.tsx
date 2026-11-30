@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface TeamMember {
   id: string;
@@ -187,9 +189,8 @@ export default function TeamMembersPage() {
       .filter((m) => {
         const memberTls = getMemberTeamLeads(m);
         const matchesSearch =
-          m.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          m.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          memberTls.some((tl) => tl.name.toLowerCase().includes(searchTerm.toLowerCase()));
+          !searchTerm.trim() ||
+          fuzzyMatchAny([m.name, m.email, ...memberTls.map((tl) => tl.name)], searchTerm);
 
         const matchesTl =
           selectedTlId === "all" ||
@@ -385,28 +386,17 @@ export default function TeamMembersPage() {
       {/* ─── SEARCH & FILTER TOOLBAR ─── */}
       <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 p-3.5 shadow-xs flex flex-col lg:flex-row items-center justify-between gap-3">
         {/* Search */}
-        <div className="relative w-full lg:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={
-              isAdminOrSuperAdmin
-                ? "Search writers, team leads, emails..."
-                : "Search writers by name or email..."
-            }
-            className="w-full pl-9 pr-8 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] transition"
-          />
-          {searchTerm && (
-            <button
-              onClick={() => setSearchTerm("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={
+            isAdminOrSuperAdmin
+              ? "Search writers, team leads, emails..."
+              : "Search writers by name or email..."
+          }
+          className="relative w-full lg:w-72"
+          inputClassName="w-full pl-9 pr-8 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] transition"
+        />
 
         {/* Filters, Sort & View Mode */}
         <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">

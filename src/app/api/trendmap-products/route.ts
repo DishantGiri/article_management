@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { searchEsIds, syncTrendmapToEs, getEsClient, getEsIndexName } from "@/lib/elasticsearch";
 
 // Helper to deduce demand level from score or text
 function calculateDemandLevel(score?: number | null, text?: string | null): string {
@@ -47,13 +48,23 @@ export async function GET(req: NextRequest) {
     const where: any = {};
 
     if (search) {
-      where.OR = [
-        { name: { contains: search } },
-        { competitor: { contains: search } },
-        { category: { contains: search } },
-        { productUrl: { contains: search } },
-        { researchedBy: { contains: search } },
-      ];
+      const esIds = await searchEsIds({
+        entity: "trendmap_products",
+        query: search,
+        fields: ["name^3", "competitor^2", "category", "researchedBy", "productUrl"],
+        size: 1500,
+      });
+      if (esIds !== null) {
+        where.id = { in: esIds };
+      } else {
+        where.OR = [
+          { name: { contains: search } },
+          { competitor: { contains: search } },
+          { category: { contains: search } },
+          { productUrl: { contains: search } },
+          { researchedBy: { contains: search } },
+        ];
+      }
     }
 
     if (demandLevel !== "ALL") {
@@ -373,6 +384,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (result?.id) {
+      syncTrendmapToEs(result.id).catch(() => {});
+    }
+
     return NextResponse.json({
       success: true,
       message: isUpdate
@@ -402,6 +417,11 @@ export async function DELETE(req: NextRequest) {
     }
 
     const res = await prisma.trendmapProduct.deleteMany({});
+
+    const esClient = getEsClient();
+    if (esClient) {
+      esClient.indices.delete({ index: getEsIndexName("trendmap_products") }).catch(() => {});
+    }
 
     return NextResponse.json({
       success: true,

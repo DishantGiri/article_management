@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getUserAuthorizedSiteIds, isAdmin } from "@/lib/permissions";
+import { searchEsIds } from "@/lib/elasticsearch";
 
 export const LINK_LOG_INCLUDE = {
   geos: true,
@@ -62,6 +63,7 @@ export interface LinkLogFilterParams {
   deadOnly?: boolean;
   startDate?: string | null;
   endDate?: string | null;
+  esIds?: string[] | null;
 }
 
 export function buildLinkLogWhere(params: LinkLogFilterParams): any {
@@ -121,28 +123,32 @@ export function buildLinkLogWhere(params: LinkLogFilterParams): any {
   }
 
   if (params.search && params.search.trim()) {
-    const q = params.search.trim();
-    if (params.exact) {
-      andConditions.push({
-        OR: [
-          { product: { name: { equals: q } } },
-          { product: { slug: { equals: q } } },
-        ],
-      });
+    if (params.esIds !== undefined && params.esIds !== null) {
+      andConditions.push({ id: { in: params.esIds } });
     } else {
-      andConditions.push({
-        OR: [
-          { id: q },
-          { productId: q },
-          { affiliateName: { contains: q } },
-          { linkerRemarks: { contains: q } },
-          { product: { name: { contains: q } } },
-          { product: { slug: { contains: q } } },
-          { product: { site: { name: { contains: q } } } },
-          { geos: { some: { OR: [{ affiliateName: { contains: q } }, { geo: { contains: q } }] } } },
-          { addedBy: { name: { contains: q } } },
-        ],
-      });
+      const q = params.search.trim();
+      if (params.exact) {
+        andConditions.push({
+          OR: [
+            { product: { name: { equals: q } } },
+            { product: { slug: { equals: q } } },
+          ],
+        });
+      } else {
+        andConditions.push({
+          OR: [
+            { id: q },
+            { productId: q },
+            { affiliateName: { contains: q } },
+            { linkerRemarks: { contains: q } },
+            { product: { name: { contains: q } } },
+            { product: { slug: { contains: q } } },
+            { product: { site: { name: { contains: q } } } },
+            { geos: { some: { OR: [{ affiliateName: { contains: q } }, { geo: { contains: q } }] } } },
+            { addedBy: { name: { contains: q } } },
+          ],
+        });
+      }
     }
   }
 
@@ -215,19 +221,44 @@ export function consolidateProductLinkLogs(rawArr: any[]): any[] {
   return Array.from(map.values());
 }
 
+export async function searchLinkLogIdsViaEs(
+  query: string | null | undefined,
+  exact?: boolean
+): Promise<string[] | null> {
+  if (!query || !query.trim()) return null;
+  return searchEsIds({
+    entity: "links",
+    query,
+    exact,
+    fields: [
+      "productName^3",
+      "productSlug^2",
+      "affiliateName^2",
+      "geoAffiliateNames^2",
+      "siteName",
+      "geos",
+      "addedByName",
+      "linkerRemarks",
+    ],
+    exactFields: ["productNameExact", "productSlugExact"],
+    size: 2000,
+  });
+}
+
 /**
  * Fetches one server-paginated slice of consolidated-per-product LinkLogs.
- * Only fetches full rows + geos for the current page's productIds.
+ * Uses Elasticsearch when available (with automatic Prisma SQL fallback).
  */
 export async function fetchPaginatedConsolidatedLinks(
   filterParams: LinkLogFilterParams,
   page: number,
   limit: number
 ) {
-  let where = buildLinkLogWhere(filterParams);
+  const esIds = await searchLinkLogIdsViaEs(filterParams.search, filterParams.exact);
+  let where = buildLinkLogWhere({ ...filterParams, esIds });
 
-  // If exact=true had no exact product match, mirror legacy UI fallback to contains match
-  if (filterParams.exact && filterParams.search?.trim()) {
+  // If exact=true SQL fallback had no exact product match, mirror legacy UI fallback to contains match
+  if (esIds === null && filterParams.exact && filterParams.search?.trim()) {
     const exactMatchCount = await prisma.product.count({
       where: { linkLogs: { some: where } },
     });

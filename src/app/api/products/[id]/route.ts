@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { delByPattern } from "@/lib/redis";
+import { deleteProductFromEs, syncProductToEs } from "@/lib/elasticsearch";
 
 // GET /api/products/[id] - retrieve product details
 export async function GET(
@@ -306,6 +307,10 @@ export async function PATCH(
       delByPattern("dashboard:*"),
     ]);
 
+    if (updated?.id) {
+      syncProductToEs(updated.id).catch(() => {});
+    }
+
     return NextResponse.json(updated);
   } catch (err) {
     console.error("[PATCH /api/products/:id]", err);
@@ -369,6 +374,8 @@ export async function DELETE(
       delByPattern("articles:*"),
       delByPattern("dashboard:*"),
     ]);
+
+    deleteProductFromEs(targetId).catch(() => {});
 
     return NextResponse.json({
       success: true,

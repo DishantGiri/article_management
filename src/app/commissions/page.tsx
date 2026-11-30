@@ -45,6 +45,7 @@ import { toast } from "react-hot-toast";
 import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
+import SearchInput from "@/components/SearchInput";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 // Flat Commission Sale for the Commission List view
@@ -1225,32 +1226,18 @@ export default function CommissionsPage() {
 
       {/* ─── SEARCH & FILTER TOOLBAR ─────────────────────────────────── */}
       <div className="bg-white dark:bg-slate-900 border border-[#CBCBCB]/60 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-        <div className="relative w-full lg:w-72 shrink-0">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder={
-              activeViewTab === "LIST"
-                ? "Search product, writer, linker, notes..."
-                : "Search product catalog..."
-            }
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.preventDefault();
-            }}
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          onSubmit={() => {}}
+          placeholder={
+            activeViewTab === "LIST"
+              ? "Search product, writer, linker, notes..."
+              : "Search product catalog..."
+          }
+          className="relative w-full lg:w-72 shrink-0"
+          inputClassName="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40"
+        />
 
         <div className="flex items-center gap-2 self-stretch lg:self-auto flex-wrap">
           {/* Date Range Filter */}

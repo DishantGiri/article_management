@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { getUserAuthorizedSiteIds, isAdmin } from "@/lib/permissions";
 import { getOrCreateResearchSite } from "@/lib/researchSite";
 import { cached, delByPattern } from "@/lib/redis";
+import { searchEsIds, syncProductToEs } from "@/lib/elasticsearch";
 
 function isValidUrl(url?: string | null): boolean {
   if (!url || typeof url !== "string") return false;
@@ -564,6 +565,8 @@ export async function POST(req: NextRequest) {
       delByPattern("dashboard:*"),
     ]);
 
+    Promise.all(createdProducts.map((p) => syncProductToEs(p.id))).catch(() => {});
+
     return NextResponse.json(createdProducts, { status: 201 });
   } catch (err) {
     console.error("[POST /api/products]", err);
@@ -781,7 +784,27 @@ export async function GET(req: NextRequest) {
     }
     if (search && search.trim()) {
       const q = search.trim();
-      if (exact) {
+      const esIds = await searchEsIds({
+        entity: "products",
+        query: q,
+        exact,
+        fields: [
+          "name^3",
+          "slug^2",
+          "siteName^2",
+          "categoryName",
+          "productCategory",
+          "affiliateName",
+          "source",
+          "addedByName",
+        ],
+        exactFields: ["nameExact", "slugExact"],
+        size: 2000,
+      });
+
+      if (esIds !== null) {
+        andConditions.push({ id: { in: esIds } });
+      } else if (exact) {
         andConditions.push({
           OR: [
             { name: { equals: q } },

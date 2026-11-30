@@ -27,6 +27,8 @@ import toast from "react-hot-toast";
 import { isUserTargeted } from "@/lib/noticeUtils";
 import CustomSelect from "@/components/CustomSelect";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 type NoticeCategoryType = "IMPORTANT" | "GENERAL" | "SUGGESTION" | "URGENT" | "ANNOUNCEMENT";
 type TargetRoleType = "ALL" | "WRITER" | "LINKER" | "TEAM_LEAD" | "ADMIN";
@@ -380,11 +382,7 @@ function NoticeBoardContent() {
         return false;
       }
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesTitle = n.title.toLowerCase().includes(q);
-        const matchesContent = n.content.toLowerCase().includes(q);
-        const matchesAuthor = n.createdBy.name.toLowerCase().includes(q);
-        if (!matchesTitle && !matchesContent && !matchesAuthor) return false;
+        if (!fuzzyMatchAny([n.title, n.content, n.createdBy.name], searchQuery)) return false;
       }
       return true;
     });
@@ -424,16 +422,14 @@ function NoticeBoardContent() {
       {/* Filter and Search Bar */}
       <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs" suppressHydrationWarning>
         {/* Search */}
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737373] dark:text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search notices by title, content, or author..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-[#CBCBCB]/80 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800/80 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40 transition-all"
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search notices by title, content, or author..."
+          className="relative flex-1"
+          iconClassName="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737373] dark:text-slate-400 pointer-events-none"
+          inputClassName="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-[#CBCBCB]/80 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800/80 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40 transition-all"
+        />
 
         {/* Role Filter (for Admins) */}
         {isAdmin && (

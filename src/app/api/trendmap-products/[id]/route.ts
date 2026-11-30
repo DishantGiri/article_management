@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { deleteTrendmapFromEs, syncTrendmapToEs } from "@/lib/elasticsearch";
 
 export async function GET(
   req: NextRequest,
@@ -87,6 +88,8 @@ export async function PATCH(
       });
     }
 
+    syncTrendmapToEs(updated.id).catch(() => {});
+
     return NextResponse.json({
       success: true,
       product: updated,
@@ -119,6 +122,8 @@ export async function DELETE(
     await prisma.trendmapProduct.delete({
       where: { id: targetId },
     });
+
+    deleteTrendmapFromEs(targetId).catch(() => {});
 
     return NextResponse.json({
       success: true,

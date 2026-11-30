@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Search, X, Check, Plus, Ban, Building2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { getTopAffiliatePriority, sortAffiliatesWithTopPriority } from "@/lib/utils";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 export interface AffiliateOption {
   id?: number | string;
@@ -229,7 +230,7 @@ export default function AffiliateMultiSelect({
 
   // Filter and sort options based on search query, keeping top affiliates (Smashload/Smashloud, Mediascalers, Smartadv) at top
   const searchLower = search.trim().toLowerCase();
-  const showNoAffiliate = !searchLower || NO_AFFILIATE.toLowerCase().includes(searchLower);
+  const showNoAffiliate = !searchLower || fuzzyMatchAny([NO_AFFILIATE], search);
 
   const sortedAffiliates = useMemo(() => {
     return sortAffiliatesWithTopPriority(affiliates);
@@ -237,8 +238,8 @@ export default function AffiliateMultiSelect({
 
   const filteredAffiliates = useMemo(() => {
     if (!searchLower) return sortedAffiliates;
-    return sortedAffiliates.filter((aff) => aff.name.toLowerCase().includes(searchLower));
-  }, [sortedAffiliates, searchLower]);
+    return sortedAffiliates.filter((aff) => fuzzyMatchAny([aff.name], search));
+  }, [sortedAffiliates, search, searchLower]);
 
   const exactMatchExists =
     affiliates.some((a) => a.name.toLowerCase() === searchLower) ||

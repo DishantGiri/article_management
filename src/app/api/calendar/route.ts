@@ -107,7 +107,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const calendarCacheKey = `calendar:${sessionUserId}:${sessionUserRole || ""}:${targetUserId}:${calendarMode}:${calendarMode === "BS" ? resolvedBsMonthKey : (monthParam || "current")}`;
+    const calendarCacheKey = `calendar:v2:${sessionUserId}:${sessionUserRole || ""}:${targetUserId}:${calendarMode}:${calendarMode === "BS" ? resolvedBsMonthKey : (monthParam || "current")}`;
     const calendarPayload = await cached(calendarCacheKey, 45, async () => {
     // Fetch list of users that the current session user is permitted to select
     let selectableUsers: Array<{ id: string; name: string; email: string; role: string | null }> = [];
@@ -570,10 +570,10 @@ export async function GET(req: NextRequest) {
     const lastDual = adYmdToDual(adYmdList[adYmdList.length - 1]);
     const primaryMonthLabel = bsDetails
       ? bsDetails.bsLabel
-      : formatBsSpanLabel(firstDual, lastDual);
+      : currentMoment.format("MMMM YYYY");
     const secondaryMonthLabel = bsDetails
       ? bsDetails.adRangeLabel
-      : currentMoment.format("MMMM YYYY");
+      : formatBsSpanLabel(firstDual, lastDual);
 
     return {
       targetUser: {

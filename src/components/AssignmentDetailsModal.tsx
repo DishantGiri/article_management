@@ -621,7 +621,12 @@ export default function AssignmentDetailsModal({
       `Product: ${product.name}`,
       log.siteName || product.site?.name ? `Site: ${log.siteName || product.site?.name}` : null,
       selectedGeo
-        ? `Selected Geo: ${selectedGeo} (${COUNTRY_NAMES[selectedGeo.toUpperCase()] || selectedGeo})`
+        ? (() => {
+            const fullName = COUNTRY_NAMES[selectedGeo.toUpperCase()];
+            return fullName && fullName.toUpperCase() !== selectedGeo.toUpperCase()
+              ? `Selected Geo: ${selectedGeo} (${fullName})`
+              : `Selected Geo: ${selectedGeo}`;
+          })()
         : null,
       affName ? `Affiliate Network: ${affName}` : null,
       bridge ? `Bridge Page: ${bridge}` : null,
@@ -841,7 +846,6 @@ export default function AssignmentDetailsModal({
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800/60 shadow-2xs">
                         <span>{getCountryFlag(effectiveCountry)}</span>
                         <span className="uppercase">{effectiveCountry}</span>
-                        <span className="opacity-75 font-medium">({COUNTRY_NAMES[effectiveCountry.toUpperCase()] || effectiveCountry})</span>
                       </span>
                     );
                   })()}
@@ -1721,15 +1725,20 @@ export default function AssignmentDetailsModal({
                         <span>{currentLog.siteName}</span>
                       </span>
                     )}
-                    {selectedGeo && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs">
-                        <span>{getCountryFlag(selectedGeo)}</span>
-                        <span className="uppercase">{selectedGeo}</span>
-                        <span className="text-[10px] font-normal text-indigo-500 dark:text-indigo-400">
-                          ({COUNTRY_NAMES[selectedGeo.toUpperCase()] || selectedGeo})
+                    {selectedGeo && (() => {
+                      const geoFullName = COUNTRY_NAMES[selectedGeo.toUpperCase()];
+                      return (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs">
+                          <span>{getCountryFlag(selectedGeo)}</span>
+                          <span className="uppercase">{selectedGeo}</span>
+                          {geoFullName && geoFullName.toUpperCase() !== selectedGeo.toUpperCase() && (
+                            <span className="text-[10px] font-normal text-indigo-500 dark:text-indigo-400">
+                              ({geoFullName})
+                            </span>
+                          )}
                         </span>
-                      </span>
-                    )}
+                      );
+                    })()}
                     <span
                       className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${LINK_STATUS_STYLES[currentLog.status]?.bg || "bg-blue-50"
                         } ${LINK_STATUS_STYLES[currentLog.status]?.text || "text-blue-700"} ${LINK_STATUS_STYLES[currentLog.status]?.border || "border-blue-200"
@@ -2060,19 +2069,21 @@ export default function AssignmentDetailsModal({
                                   ? "bg-[#6D8196] text-white border-[#6D8196] ring-2 ring-[#6D8196]/30 shadow-xs dark:bg-indigo-600 dark:border-indigo-500"
                                   : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196]/80 hover:bg-slate-50 dark:hover:bg-slate-800/80"
                               }`}
-                              title={`Click to focus ${g.geo} (${countryName}) link${
+                              title={`Click to focus ${g.geo}${countryName.toUpperCase() !== g.geo.toUpperCase() ? ` (${countryName})` : ""} link${
                                 g.affiliateName ? ` • ${g.affiliateName}` : ""
                               }`}
                             >
                               <span className="text-sm leading-none">{flag}</span>
                               <span className="uppercase tracking-wide">{g.geo}</span>
-                              <span
-                                className={`text-[10px] font-normal hidden sm:inline ${
-                                  isSelected ? "text-white/80" : "text-slate-400"
-                                }`}
-                              >
-                                ({countryName})
-                              </span>
+                              {countryName.toUpperCase() !== g.geo.toUpperCase() && (
+                                <span
+                                  className={`text-[10px] font-normal hidden sm:inline ${
+                                    isSelected ? "text-white/80" : "text-slate-400"
+                                  }`}
+                                >
+                                  ({countryName})
+                                </span>
+                              )}
                               {g.affiliateName && (
                                 <span
                                   className={`text-[9px] px-1.5 py-0.2 rounded font-semibold ${

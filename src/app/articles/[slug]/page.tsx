@@ -558,7 +558,6 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                 <span className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-900/60 rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow-2xs">
                   <span>{getCountryFlag(String(article.country || product.country || ""))}</span>
                   <span className="uppercase">{String(article.country || product.country)}</span>
-                  <span className="opacity-75 font-medium">({COUNTRY_NAMES[String(article.country || product.country || "").toUpperCase()] || String(article.country || product.country)})</span>
                 </span>
               )}
             </div>

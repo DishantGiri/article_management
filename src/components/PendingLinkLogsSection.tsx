@@ -16,6 +16,7 @@ import {
   Check,
 } from "lucide-react";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
+import SearchInput from "@/components/SearchInput";
 import { isResearchSite } from "@/lib/researchSiteUtils";
 
 interface PendingProduct {
@@ -713,24 +714,13 @@ export default function PendingLinkLogsSection({
           {/* Filters & Search Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* Search Input */}
-            <div className="relative w-full sm:w-auto min-w-0 sm:min-w-[220px] flex-1 max-w-sm">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search pending products by name..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-1.5 text-xs bg-white dark:bg-slate-800 border border-[#CBCBCB] dark:border-slate-700 rounded-xl text-[#4A4A4A] dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] shadow-2xs transition-all"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search pending products by name..."
+              className="relative w-full sm:w-auto min-w-0 sm:min-w-[220px] flex-1 max-w-sm"
+              inputClassName="w-full pl-9 pr-8 py-1.5 text-xs bg-white dark:bg-slate-800 border border-[#CBCBCB] dark:border-slate-700 rounded-xl text-[#4A4A4A] dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] shadow-2xs transition-all"
+            />
 
             {/* Site Chips / Filter Dropdown */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">

@@ -10,6 +10,7 @@ import { useSession } from "next-auth/react";
 import CustomSelect from "@/components/CustomSelect";
 import { toast } from "react-hot-toast";
 import LoadingScreen from "@/components/LoadingScreen";
+import SearchInput from "@/components/SearchInput";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { formatRemarkDate } from "@/components/FormattedRemarks";
 import AssignmentDetailsModal from "@/components/AssignmentDetailsModal";
@@ -912,32 +913,19 @@ function ArticlesContent() {
       {/* Filters Bar */}
       <div className="flex flex-wrap items-center gap-3 mt-4 mb-3">
         {/* Search */}
-        <div className="relative flex-1 min-w-[200px] max-w-sm bg-white rounded-xl border border-slate-200 shadow-2xs flex items-center">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="w-4 h-4 text-slate-400" />
-          </div>
-          <input
-            type="text"
-            placeholder="Search articles..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setIsExact(false); setCurrentPage(1); }}
-            className="w-full pl-9 pr-8 py-2 border-none text-sm focus:outline-none focus:ring-0 bg-transparent placeholder-slate-400 font-medium text-slate-700"
-          />
-          {search && (
-            <button
-              onClick={() => {
-                setSearch("");
-                setIsExact(false);
-                router.replace("/articles");
-                setCurrentPage(1);
-              }}
-              className="absolute right-2.5 p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition cursor-pointer"
-              title="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={search}
+          onChange={(val) => { setSearch(val); setIsExact(false); setCurrentPage(1); }}
+          onClear={() => {
+            setSearch("");
+            setIsExact(false);
+            router.replace("/articles");
+            setCurrentPage(1);
+          }}
+          placeholder="Search articles..."
+          className="relative flex-1 min-w-[200px] max-w-sm bg-white rounded-xl border border-slate-200 shadow-2xs flex items-center"
+          inputClassName="w-full pl-9 pr-8 py-2 border-none text-sm focus:outline-none focus:ring-0 bg-transparent placeholder-slate-400 font-medium text-slate-700"
+        />
 
         {isExact && search && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs">
@@ -1190,7 +1178,7 @@ function ArticlesContent() {
                             {(a.country || a.product.country) && (
                               <span
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs whitespace-nowrap"
-                                title={`Target Country: ${a.country || a.product.country} (${COUNTRY_NAMES[((a.country || a.product.country) || "").toUpperCase()] || (a.country || a.product.country)})`}
+                                title={`Target Country: ${a.country || a.product.country}${COUNTRY_NAMES[((a.country || a.product.country) || "").toUpperCase()] ? ` (${COUNTRY_NAMES[((a.country || a.product.country) || "").toUpperCase()]})` : ""}`}
                               >
                                 <span>{getCountryFlag(a.country || a.product.country || "")}</span>
                                 <span className="uppercase">{a.country || a.product.country}</span>

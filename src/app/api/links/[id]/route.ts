@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { canUserAddLinkOnSite } from "@/lib/permissions";
 import { isResearchSite } from "@/lib/researchSite";
 import { delByPattern } from "@/lib/redis";
+import { deleteLinkLogFromEs, syncLinkLogToEs } from "@/lib/elasticsearch";
 
 // PATCH /api/links/[id] - update link details / status
 export async function PATCH(
@@ -520,6 +521,8 @@ export async function PATCH(
       delByPattern("dashboard:*"),
     ]);
 
+    syncLinkLogToEs(updated.id).catch(() => {});
+
     return NextResponse.json(updated);
   } catch (err) {
     console.error("[PATCH /api/links/:id]", err);
@@ -564,6 +567,8 @@ export async function DELETE(
       delByPattern("links:*"),
       delByPattern("dashboard:*"),
     ]);
+
+    deleteLinkLogFromEs(id).catch(() => {});
 
     return NextResponse.json({ success: true });
   } catch (err) {

@@ -11,6 +11,7 @@ import CustomSelect from "@/components/CustomSelect";
 import PendingLinkLogsSection from "@/components/PendingLinkLogsSection";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import LoadingScreen from "@/components/LoadingScreen";
+import SearchInput from "@/components/SearchInput";
 
 const SiteProductComparison = dynamic(() => import("@/components/SiteProductComparison"), { ssr: false });
 const UserLinksView = dynamic(() => import("@/components/UserLinksView"), { ssr: false });
@@ -807,27 +808,14 @@ function LinksPageContent() {
       <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs mb-6">
         <div className="flex flex-wrap items-center gap-3">
           {/* Search */}
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-              <Search className="w-4 h-4 text-slate-400" />
-            </div>
-            <input
-              type="text"
-              placeholder="Search link logs, products, networks..."
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setIsExact(false); setShowOnlyDeadLinks(false); setCurrentPage(1); }}
-              className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196] focus:border-transparent bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 transition"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => { setSearch(""); setIsExact(false); router.replace("/links"); setCurrentPage(1); }}
-                className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={search}
+            onChange={(val) => { setSearch(val); setIsExact(false); setShowOnlyDeadLinks(false); setCurrentPage(1); }}
+            onClear={() => { setSearch(""); setDebouncedSearch(""); setIsExact(false); router.replace("/links"); setCurrentPage(1); }}
+            placeholder="Search link logs, products, networks..."
+            className="relative flex-1 min-w-[200px] max-w-sm"
+            inputClassName="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196] focus:border-transparent bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 transition"
+          />
 
           {isExact && search && (
             <div className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs">

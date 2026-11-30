@@ -2061,15 +2061,19 @@ function ProductResearcherHubStudio({
   // Filter products by search and site
   const filteredProducts = useMemo(() => {
     const matched = rawList.filter((p: any) => {
-      const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
-        !q ||
-        (p.name && p.name.toLowerCase().includes(q)) ||
-        (p.slug && p.slug.toLowerCase().includes(q)) ||
-        (p.category?.name && p.category.name.toLowerCase().includes(q)) ||
-        (p.productCategory && p.productCategory.toLowerCase().includes(q)) ||
-        (p.site?.name && p.site.name.toLowerCase().includes(q)) ||
-        (p.addedBy?.name && p.addedBy.name.toLowerCase().includes(q));
+        !searchQuery.trim() ||
+        fuzzyMatchAny(
+          [
+            p.name,
+            p.slug,
+            p.category?.name,
+            p.productCategory,
+            p.site?.name,
+            p.addedBy?.name,
+          ],
+          searchQuery
+        );
 
       const matchesSite =
         selectedSite === "ALL" || p.site?.name === selectedSite;
@@ -3211,7 +3215,6 @@ function WriterActiveFocusWorkspace({
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 flex items-center gap-1 shadow-2xs">
                   <span>{getCountryFlag(selectedCountry)}</span>
                   <span className="uppercase">{selectedCountry}</span>
-                  <span className="opacity-75 font-medium">({COUNTRY_NAMES[selectedCountry.toUpperCase()] || selectedCountry})</span>
                 </span>
               )}
             </div>

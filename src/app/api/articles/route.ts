@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { consolidateLinkLogs } from "@/lib/utils";
 import { cached } from "@/lib/redis";
+import { searchEsIds } from "@/lib/elasticsearch";
 
 // GET /api/articles - list articles with server-side pagination & filtering
 export async function GET(req: NextRequest) {
@@ -126,7 +127,18 @@ export async function GET(req: NextRequest) {
 
   if (search && search.trim()) {
     const q = search.trim();
-    if (exact) {
+    const esIds = await searchEsIds({
+      entity: "articles",
+      query: q,
+      exact,
+      fields: ["productName^3", "productSlug^2", "writerName^2", "siteName"],
+      exactFields: ["productNameExact", "productSlugExact"],
+      size: 2000,
+    });
+
+    if (esIds !== null) {
+      whereConditions.push({ id: { in: esIds } });
+    } else if (exact) {
       whereConditions.push({
         OR: [
           { product: { name: { equals: q } } },

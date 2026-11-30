@@ -16,6 +16,7 @@
     "seed:users": "tsx prisma/seed-users.ts",
     "seed:affiliates": "tsx prisma/seed-affiliates.ts",
     "db:clean": "tsx prisma/clean.ts",
+    "es:reindex": "tsx scripts/reindex-elasticsearch.ts",
     "postinstall": "prisma generate"
   },
   "prisma": {
@@ -23,10 +24,12 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@elastic/elasticsearch": "^9.5.1",
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fuse.js": "^7.5.0",
     "ioredis": "^6.0.0",
     "lucide-react": "^1.23.0",
     "moment": "^2.31.0",

@@ -44,6 +44,7 @@ import CustomSelect from "@/components/CustomSelect";
 import { Toggle } from "@/components/ui/toggle";
 import { toast } from "react-hot-toast";
 import LoadingScreen from "@/components/LoadingScreen";
+import SearchInput from "@/components/SearchInput";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface Site {
@@ -1028,27 +1029,16 @@ export default function UsersPage() {
       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs mb-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Fuzzy Search Input */}
-          <div className="relative flex-1 min-w-[240px] max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Fuzzy search name, email, role, site, TL..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full pl-9 pr-4 py-2 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40"
-            />
-            {search && (
-              <button
-                onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={search}
+            onChange={(val) => {
+              setSearch(val);
+              setCurrentPage(1);
+            }}
+            placeholder="Fuzzy search name, email, role, site, TL..."
+            className="relative flex-1 min-w-[240px] max-w-md"
+            inputClassName="w-full pl-9 pr-8 py-2 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40"
+          />
 
           {/* Quick Filters */}
           <div className="flex flex-wrap items-center gap-2">

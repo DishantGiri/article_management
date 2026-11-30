@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 export async function GET(req: NextRequest) {
   try {
@@ -247,13 +248,9 @@ export async function GET(req: NextRequest) {
       if (group.isSimilar) similarCount++;
       if (group.isDifferent) differentCount++;
 
-      // Filter logic
+      // Filter logic (Fuse.js fuzzy search library)
       if (search) {
-        const matchesName = group.name.toLowerCase().includes(search);
-        const matchesSlug = group.slug ? group.slug.toLowerCase().includes(search) : false;
-        const matchesCat = group.productCategory ? group.productCategory.toLowerCase().includes(search) : false;
-        const matchesAff = group.affiliateName ? group.affiliateName.toLowerCase().includes(search) : false;
-        if (!matchesName && !matchesSlug && !matchesCat && !matchesAff) {
+        if (!fuzzyMatchAny([group.name, group.slug, group.productCategory, group.affiliateName], search)) {
           continue;
         }
       }

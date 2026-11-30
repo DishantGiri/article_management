@@ -10,6 +10,7 @@ import {
   consolidateProductLinkLogs,
   fetchPaginatedConsolidatedLinks,
   getLinkLogsAuthScope,
+  searchLinkLogIdsViaEs,
 } from "@/lib/link-logs-server";
 
 export const dynamic = "force-dynamic";
@@ -43,12 +44,14 @@ export async function GET(req: NextRequest) {
   // ── Mode 1: Paginated links for ONE expanded user ──────────────────────────
   if (targetUserId) {
     if (all) {
+      const esIds = await searchLinkLogIdsViaEs(search, false);
       const where = buildLinkLogWhere({
         allowedSiteIds,
         addedById: targetUserId,
         siteName: site,
         status,
         search,
+        esIds,
       });
       const rawRows = await prisma.linkLog.findMany({
         where,
@@ -145,6 +148,7 @@ export async function GET(req: NextRequest) {
       status,
       addedById: selectedUserId !== "ALL" ? selectedUserId : undefined,
     });
+    const esIdsForSummary = search ? await searchLinkLogIdsViaEs(search, false) : null;
     const searchWhere = search
       ? buildLinkLogWhere({
           allowedSiteIds,
@@ -152,6 +156,7 @@ export async function GET(req: NextRequest) {
           status,
           addedById: selectedUserId !== "ALL" ? selectedUserId : undefined,
           search,
+          esIds: esIdsForSummary,
         })
       : statusWhere;
 

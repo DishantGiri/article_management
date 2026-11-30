@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { canUserReviewOnSite, canUserWriteOnSite } from "@/lib/permissions";
 import { consolidateLinkLogs } from "@/lib/utils";
 import { delByPattern } from "@/lib/redis";
+import { syncArticleToEs } from "@/lib/elasticsearch";
 import { getWriterTeamLeadIds, isWriterAssignedToTlFilter } from "@/lib/team-lead-helpers";
 
 async function notifyWriterTeamLeads(
@@ -597,6 +598,7 @@ export async function PATCH(
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
     ]).catch(() => {});
+    syncArticleToEs(updated.id).catch(() => {});
 
     try {
       const baseUrl = (process.env.NEXTAUTH_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || "3022"}`).replace(/\/$/, "");

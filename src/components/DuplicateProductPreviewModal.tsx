@@ -24,7 +24,9 @@ import {
   Edit3,
 } from "lucide-react";
 import EditProductModal from "@/components/EditProductModal";
+import SearchInput from "@/components/SearchInput";
 import { cleanUrl, getValidLogGeos, isValidLinkLog } from "@/lib/geo-link-parser";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 export interface SiteAvailabilityItem {
   siteId: string;
@@ -268,11 +270,7 @@ export default function DuplicateProductPreviewModal({
       if (filterMode === "missing" && s.isAvailable) return false;
       if (filterMode === "available" && !s.isAvailable) return false;
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          s.siteName.toLowerCase().includes(q) ||
-          (s.siteUrl || "").toLowerCase().includes(q)
-        );
+        return fuzzyMatchAny([s.siteName, s.siteUrl], searchQuery);
       }
       return true;
     });
@@ -602,25 +600,13 @@ export default function DuplicateProductPreviewModal({
                   </button>
                 </div>
 
-                <div className="relative flex-1 sm:max-w-xs">
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Filter websites..."
-                    className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white dark:focus:bg-[#162238] transition"
-                  />
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                <SearchInput
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder="Filter websites..."
+                  className="relative flex-1 sm:max-w-xs"
+                  inputClassName="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white dark:focus:bg-[#162238] transition"
+                />
               </div>
 
               {/* 5. 2-Column Responsive Grid of Website Cards */}

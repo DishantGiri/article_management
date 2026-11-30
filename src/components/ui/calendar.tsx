@@ -171,6 +171,7 @@ function CompactCalendarDay({
 export interface CalendarProps<TDay extends CalendarGridDay = CalendarGridDay> {
   /** Full work-history days array. When omitted, renders a compact current-month preview card. */
   days?: TDay[];
+  calendarMode?: "BS" | "AD";
   monthLabel?: string;
   secondaryMonthLabel?: string;
   subtitle?: string;
@@ -189,6 +190,7 @@ export interface CalendarProps<TDay extends CalendarGridDay = CalendarGridDay> {
  */
 export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
   days,
+  calendarMode = "BS",
   monthLabel,
   secondaryMonthLabel,
   subtitle,
@@ -200,6 +202,8 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
   linkTo,
   className,
 }: CalendarProps<TDay>) {
+  const isAdMode = calendarMode === "AD";
+
   // Interactive Work History Grid Mode
   if (days) {
     const firstDayOfWeek = days.length > 0 ? days[0].dayOfWeek : 0;
@@ -218,12 +222,15 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
               <div>
                 {monthLabel && (
                   <h2 className="text-xl sm:text-2xl font-extrabold text-[#4A4A4A] dark:text-zinc-100 tracking-tight leading-tight">
-                    {monthLabel} <span className="text-xs font-bold text-[#6D8196] uppercase tracking-wider ml-1">BS</span>
+                    {monthLabel}{" "}
+                    <span className="text-xs font-bold text-[#6D8196] uppercase tracking-wider ml-1">
+                      {isAdMode ? "AD" : "BS"}
+                    </span>
                   </h2>
                 )}
                 {secondaryMonthLabel && (
                   <p className="text-xs font-semibold text-slate-400 dark:text-zinc-400 mt-0.5">
-                    {secondaryMonthLabel} AD
+                    {secondaryMonthLabel} {isAdMode ? "BS" : "AD"}
                   </p>
                 )}
               </div>
@@ -282,8 +289,14 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
                 const isWork = day.isWorkingDay;
                 const isPast = day.isPast || day.isToday;
                 const isSaturday = day.dayOfWeek === 6;
-                const bsDisplayDay = day.bsDay ?? day.dayNumber;
-                const adDisplayLabel = day.adShortLabel ?? String(day.dayNumber);
+                const primaryDisplayDay = isAdMode
+                  ? day.dayNumber
+                  : (day.bsDay ?? day.dayNumber);
+                const secondaryDisplayLabel = isAdMode
+                  ? (day.bsDay && day.bsMonthName
+                      ? `${day.bsMonthName} ${day.bsDay}`
+                      : day.bsDate || "")
+                  : (day.adShortLabel ?? String(day.dayNumber));
 
                 return (
                   <button
@@ -305,7 +318,7 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
                               : "bg-white/60 dark:bg-zinc-900/40 border-slate-200/60 dark:border-zinc-800/60 hover:border-[#6D8196]/50"
                     )}
                   >
-                    {/* Day Header Row: Big BS Date + Small AD Date + Status Dot */}
+                    {/* Day Header Row: Big Primary Date + Small Secondary Date + Status Dot */}
                     <div className="flex items-start justify-between gap-1 w-full">
                       <div className="flex flex-col items-start min-w-0">
                         <div className="flex items-baseline gap-1">
@@ -321,9 +334,9 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
                                   : "text-[#4A4A4A] group-hover/day:text-slate-950 dark:text-zinc-100 dark:group-hover/day:text-white"
                             )}
                           >
-                            {bsDisplayDay}
+                            {primaryDisplayDay}
                           </span>
-                          {day.bsDay === 1 && day.bsMonthName && (
+                          {!isAdMode && day.bsDay === 1 && day.bsMonthName && (
                             <span
                               className={cn(
                                 "text-[9px] font-bold uppercase truncate",
@@ -338,13 +351,13 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
                         </div>
                         <span
                           className={cn(
-                            "text-[10px] font-semibold px-1 mt-1 leading-none whitespace-nowrap",
+                            "text-[10px] font-semibold px-1 mt-1 leading-none truncate max-w-full",
                             isSaturday
                               ? "text-red-500/85 dark:text-red-400/85"
                               : "text-slate-400 dark:text-zinc-500"
                           )}
                         >
-                          {adDisplayLabel}
+                          {secondaryDisplayLabel}
                         </span>
                       </div>
 

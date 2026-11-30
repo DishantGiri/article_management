@@ -5,12 +5,14 @@ import { authOptions } from "@/lib/auth";
 import { canUserAddLinkOnSite, isAdmin } from "@/lib/permissions";
 import { isResearchSite } from "@/lib/researchSite";
 import { cached, delByPattern } from "@/lib/redis";
+import { syncLinkLogToEs } from "@/lib/elasticsearch";
 import {
   LINK_LOG_INCLUDE,
   buildLinkLogWhere,
   consolidateProductLinkLogs,
   fetchPaginatedConsolidatedLinks,
   getLinkLogsAuthScope,
+  searchLinkLogIdsViaEs,
 } from "@/lib/link-logs-server";
 
 // GET /api/links?productId=X OR server-paginated ?page=1&limit=10&...
@@ -165,6 +167,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Export or explicit full / single-product fetch
+  const esIds = await searchLinkLogIdsViaEs(search, exact);
   const where = buildLinkLogWhere({
     allowedSiteIds,
     productId,
@@ -178,6 +181,7 @@ export async function GET(req: NextRequest) {
     deadOnly,
     startDate,
     endDate,
+    esIds,
   });
 
   if (exportMode) {
@@ -553,6 +557,8 @@ export async function POST(req: NextRequest) {
       delByPattern("links:*"),
       delByPattern("dashboard:*"),
     ]);
+
+    Promise.all(createdLinks.map((link) => syncLinkLogToEs(link.id))).catch(() => {});
 
     return NextResponse.json(createdLinks.length === 1 ? createdLinks[0] : createdLinks, { status: 201 });
   } catch (err: any) {

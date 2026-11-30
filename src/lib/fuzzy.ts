@@ -1,5 +1,7 @@
+import Fuse from "fuse.js";
+
 /**
- * High-performance Fuzzy Search Utility for Product & Entity Search Boxes
+ * Search & Fuzzy Matching Library powered by `fuse.js` + normalized prefix precision.
  *
  * Supports:
  * 1. Exact match (100)
@@ -7,12 +9,7 @@
  * 3. Word-level prefix match (e.g. "whey" matches "Alpha Whey Protein") (85-90)
  * 4. Multi-token out-of-order matching (e.g. "protein alpha" matches "Alpha Whey Protein") (80)
  * 5. Acronym / initials matching for multi-word targets (e.g. "awp" matches "Alpha Whey Protein") (70-75)
- * 6. Substring & typo tolerance ONLY for longer queries (5+ chars) (65-75)
- *
- * Short Query Rule (1-4 chars):
- * Queries with 1-4 characters require exact match, whole-string prefix, or word-boundary prefix.
- * Arbitrary middle-of-word substrings and typo-edit distances are disabled to prevent
- * massive false positive explosions (e.g. "hi" matching "v", "health", "Shiridhar", "Dolphin").
+ * 6. Fuse.js fuzzy scoring & typo tolerance for longer queries (5+ chars)
  */
 
 /**
@@ -31,9 +28,9 @@ export function levenshteinDistance(a: string, b: string): number {
     for (let j = 0; j < b.length; j++) {
       const cost = a[i] === b[j] ? 0 : 1;
       currRow[j + 1] = Math.min(
-        currRow[j] + 1, // insertion
-        prevRow[j + 1] + 1, // deletion
-        prevRow[j] + cost // substitution
+        currRow[j] + 1,
+        prevRow[j + 1] + 1,
+        prevRow[j] + cost
       );
     }
     const temp = prevRow;
@@ -51,11 +48,11 @@ function normalize(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // remove accents
-    .replace(/([a-z])([A-Z])/g, "$1 $2") // split camelCase e.g. UltraHi -> Ultra Hi
-    .replace(/([a-zA-Z])(\d)/g, "$1 $2") // split letter-number e.g. Whey1 -> Whey 1
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/([a-zA-Z])(\d)/g, "$1 $2")
     .replace(/(\d)([a-zA-Z])/g, "$1 $2")
-    .replace(/[_\-\\/.,+&()|[\]{}:;!?'"`~*^%$#@]/g, " ") // replace delimiters with spaces
+    .replace(/[_\-\\/.,+&()|[\]{}:;!?'"`~*^%$#@]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -73,10 +70,7 @@ export function fuzzyScore(rawTarget: string | null | undefined, rawQuery: strin
 
   if (!target || !query) return 0;
 
-  // 1. Exact match
   if (target === query) return 100;
-
-  // 2. Exact prefix
   if (target.startsWith(query)) return 95;
 
   const queryTokens = query.split(" ").filter(Boolean);
@@ -86,69 +80,67 @@ export function fuzzyScore(rawTarget: string | null | undefined, rawQuery: strin
 
   const isShortQuery = query.length <= 4;
 
-  // 3. Multi-token query (e.g. "whey pro" or "alpha whey")
+  // Multi-token query
   if (queryTokens.length > 1) {
     const allTokensMatch = queryTokens.every((qTok) =>
       targetTokens.some((tTok) => {
         if (qTok.length <= 4) {
           return tTok.startsWith(qTok);
-        } else {
-          return (
-            tTok.includes(qTok) ||
-            (Math.abs(tTok.length - qTok.length) <= 1 && levenshteinDistance(tTok, qTok) <= 1)
-          );
         }
+        return (
+          tTok.includes(qTok) ||
+          (Math.abs(tTok.length - qTok.length) <= 1 && levenshteinDistance(tTok, qTok) <= 1)
+        );
       })
     );
     if (allTokensMatch) return 85;
+    if (isShortQuery) return 0;
+
+    // Fallback to Fuse.js for longer multi-word queries
+    const fuse = new Fuse([target], {
+      includeScore: true,
+      ignoreLocation: true,
+      threshold: 0.35,
+    });
+    const res = fuse.search(query);
+    if (res.length > 0 && res[0].score !== undefined) {
+      return Math.max(45, Math.round((1 - res[0].score) * 80));
+    }
     return 0;
   }
 
   const qTok = queryTokens[0];
 
-  // 4. Word-prefix match (any word in target starts with the query token)
-  // e.g. "hi" in "Alpha High" or "Hi-Tech", "whey" in "Alpha Whey Protein"
-  const hasWordPrefix = targetTokens.some((tTok) => tTok.startsWith(qTok));
-  if (hasWordPrefix) {
-    // If one of the words is exactly the query token, score higher
-    if (targetTokens.some((tTok) => tTok === qTok)) {
-      return 90;
-    }
-    return 85;
+  // Word-prefix match
+  if (targetTokens.some((tTok) => tTok.startsWith(qTok))) {
+    return targetTokens.some((tTok) => tTok === qTok) ? 90 : 85;
   }
 
-  // 5. Acronym / Initials match for multi-word targets (e.g. "awp" in "Alpha Whey Protein")
+  // Acronym / initials match
   if (targetTokens.length >= 2 && qTok.length >= 2 && qTok.length <= targetTokens.length) {
     const initials = targetTokens.map((t) => t[0]).join("");
-    if (initials === qTok) {
-      return 75;
-    }
-    if (initials.startsWith(qTok)) {
-      return 70;
-    }
+    if (initials === qTok) return 75;
+    if (initials.startsWith(qTok)) return 70;
   }
 
-  // FOR SHORT QUERIES (1-4 chars): STOP HERE!
-  // Do NOT allow middle-of-word substrings (e.g. "hi" in "Shiridhar" or "Dolphin")
-  // Do NOT allow typo edit distance (e.g. "hi" matching "ti", "fi", "he")
+  // Short queries (1-4 chars): stop here to prevent false positives
   if (isShortQuery) {
     return 0;
   }
 
-  // 6. Substring match for longer queries (5+ characters)
-  // e.g. query "protein" inside "UltraProteinPlus"
+  // Substring match for 5+ chars
   if (target.includes(qTok)) return 75;
 
-  // 7. Typo-tolerant match for longer single-word queries (5+ characters)
-  // e.g. query "protien" (7 chars) for "protein" (dist 1)
-  const maxAllowedDistance = qTok.length <= 6 ? 1 : 2;
-  for (const tTok of targetTokens) {
-    if (Math.abs(tTok.length - qTok.length) <= maxAllowedDistance) {
-      const dist = levenshteinDistance(tTok, qTok);
-      if (dist <= maxAllowedDistance) {
-        return 70 - dist * 5;
-      }
-    }
+  // Fuse.js typo-tolerant match for longer queries (5+ chars)
+  const fuse = new Fuse(targetTokens, {
+    includeScore: true,
+    ignoreLocation: true,
+    threshold: qTok.length <= 6 ? 0.3 : 0.35,
+    minMatchCharLength: 3,
+  });
+  const fuseRes = fuse.search(qTok);
+  if (fuseRes.length > 0 && fuseRes[0].score !== undefined && fuseRes[0].score <= 0.35) {
+    return Math.max(45, Math.round((1 - fuseRes[0].score) * 75));
   }
 
   return 0;
@@ -176,8 +168,6 @@ export function fuzzyMatchAny(
   const isShort = qLower.length <= 4;
 
   if (isShort) {
-    // For short queries (1-4 characters):
-    // Require word-prefix, exact match, or initials match via fuzzyScore
     for (const field of fields) {
       if (field && fuzzyScore(field, query) >= minScore) {
         return true;
@@ -186,27 +176,31 @@ export function fuzzyMatchAny(
     return false;
   }
 
-  // For longer queries (5+ characters):
-  // Fast path: direct includes check
   for (const field of fields) {
     if (field && field.toLowerCase().includes(qLower)) {
       return true;
     }
   }
 
-  for (const field of fields) {
-    if (field && fuzzyScore(field, query) >= minScore) {
-      return true;
-    }
+  const cleanFields = fields.filter((f): f is string => Boolean(f && f.trim()));
+  if (cleanFields.length === 0) return false;
+
+  const fuse = new Fuse(cleanFields, {
+    includeScore: true,
+    ignoreLocation: true,
+    threshold: 0.35,
+    minMatchCharLength: 3,
+  });
+  if (fuse.search(qLower).length > 0) {
+    return true;
   }
 
-  // Combined text check for multi-word queries across fields (e.g. "Alpha NutraVital")
-  const combined = fields.filter(Boolean).join(" ");
+  const combined = cleanFields.join(" ");
   return fuzzyScore(combined, query) >= minScore;
 }
 
 /**
- * Fuzzy filters and sorts a list of items based on their match score against a query.
+ * Fuzzy filters and sorts a list of items using Fuse.js + normalized prefix scoring.
  */
 export function fuzzyFilter<T>(
   items: T[],
@@ -216,33 +210,67 @@ export function fuzzyFilter<T>(
 ): T[] {
   if (!query || !query.trim()) return items;
 
-  const scored: { item: T; score: number }[] = [];
+  const trimmed = query.trim();
+  const isShort = trimmed.length <= 4;
 
-  for (const item of items) {
-    const fields = getFields(item);
-    let bestScore = 0;
+  // Build searchable records once for Fuse.js indexing
+  const indexed = items.map((item) => {
+    const fields = getFields(item).filter((f): f is string => Boolean(f && f.trim()));
+    return { item, fields, combined: fields.join(" ") };
+  });
 
-    for (const field of fields) {
-      if (field) {
-        const s = fuzzyScore(field, query);
+  if (isShort) {
+    const scored: { item: T; score: number }[] = [];
+    for (const entry of indexed) {
+      let bestScore = 0;
+      for (const field of entry.fields) {
+        const s = fuzzyScore(field, trimmed);
         if (s > bestScore) bestScore = s;
       }
+      if (bestScore >= minScore) {
+        scored.push({ item: entry.item, score: bestScore });
+      }
     }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.map((s) => s.item);
+  }
 
-    // Check combined text only for longer queries (5+ chars)
-    if (query.trim().length >= 5) {
-      const combined = fields.filter(Boolean).join(" ");
-      const combinedScore = fuzzyScore(combined, query);
-      if (combinedScore > bestScore) bestScore = combinedScore;
-    }
+  const fuse = new Fuse(indexed, {
+    keys: ["fields", "combined"],
+    includeScore: true,
+    ignoreLocation: true,
+    threshold: 0.35,
+    minMatchCharLength: 3,
+  });
 
-    if (bestScore >= minScore) {
-      scored.push({ item, score: bestScore });
+  const fuseResults = fuse.search(trimmed);
+  const seen = new Set<T>();
+  const scored: { item: T; score: number }[] = [];
+
+  for (const r of fuseResults) {
+    const s = r.score !== undefined ? Math.round((1 - r.score) * 90) : 60;
+    if (s >= minScore && !seen.has(r.item.item)) {
+      seen.add(r.item.item);
+      scored.push({ item: r.item.item, score: s });
     }
   }
 
-  // Sort descending by score to bring highest-quality matches to the top
-  scored.sort((a, b) => b.score - a.score);
+  // Also check exact/substring matches that Fuse location weighting might rank lower
+  const qLower = trimmed.toLowerCase();
+  for (const entry of indexed) {
+    if (seen.has(entry.item)) continue;
+    let bestScore = 0;
+    for (const f of entry.fields) {
+      if (f.toLowerCase().includes(qLower)) {
+        bestScore = Math.max(bestScore, fuzzyScore(f, trimmed));
+      }
+    }
+    if (bestScore >= minScore) {
+      seen.add(entry.item);
+      scored.push({ item: entry.item, score: bestScore });
+    }
+  }
 
+  scored.sort((a, b) => b.score - a.score);
   return scored.map((s) => s.item);
 }

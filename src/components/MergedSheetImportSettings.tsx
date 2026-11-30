@@ -25,6 +25,8 @@ import { cleanUrl, extractGeoLinksFromRow, isNullOrPlaceholder } from "@/lib/geo
 import { extractThreeDatesFromRow, formatNoonUtcYmd, isDateColumnKey } from "@/lib/sheet-dates";
 import { resolveAffiliateName } from "@/lib/import-resolvers";
 import { useImport } from "@/context/ImportContext";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 const EXPECTED_HEADERS = [
   "Product Name",
@@ -545,12 +547,10 @@ export default function MergedSheetImportSettings() {
         return false;
       }
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchProd = (row["Product Name"] || "").toLowerCase().includes(q);
-        const matchSite = (row["Site Name"] || "").toLowerCase().includes(q);
-        const matchLinker = (row["Linker Name"] || "").toLowerCase().includes(q);
-        const matchWriter = (row["Writer Name"] || "").toLowerCase().includes(q);
-        return matchProd || matchSite || matchLinker || matchWriter;
+        return fuzzyMatchAny(
+          [row["Product Name"], row["Site Name"], row["Linker Name"], row["Writer Name"]],
+          searchQuery
+        );
       }
       return true;
     });
@@ -953,12 +953,12 @@ export default function MergedSheetImportSettings() {
                   </button>
                 </div>
 
-                <input
-                  type="text"
+                <SearchInput
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={setSearchQuery}
                   placeholder="Search products, sites, writers..."
-                  className="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 sm:w-64"
+                  className="relative sm:w-64"
+                  inputClassName="w-full pl-9 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 />
               </div>
             </div>

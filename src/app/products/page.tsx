@@ -16,6 +16,7 @@ const AssignmentDetailsModal = dynamic(() => import("@/components/AssignmentDeta
 import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
 import LoadingScreen from "@/components/LoadingScreen";
+import SearchInput from "@/components/SearchInput";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import TopHeader from "@/components/TopHeader";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
@@ -1202,27 +1203,14 @@ function ProductsPageContent() {
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto sm:ml-auto">
           {/* Search */}
-          <div className="relative w-full sm:w-60 min-w-0">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="w-4 h-4 text-slate-400" />
-            </div>
-            <input
-              type="text"
-              placeholder="Search"
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setIsExact(false); setCurrentPage(1); }}
-              className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 bg-white dark:bg-slate-900 shadow-2xs transition"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => { setSearch(""); setIsExact(false); router.replace("/products"); setCurrentPage(1); }}
-                className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={search}
+            onChange={(val) => { setSearch(val); setIsExact(false); setCurrentPage(1); }}
+            onClear={() => { setSearch(""); setIsExact(false); router.replace("/products"); setCurrentPage(1); }}
+            placeholder="Search"
+            className="relative w-full sm:w-60 min-w-0"
+            inputClassName="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 bg-white dark:bg-slate-900 shadow-2xs transition"
+          />
 
           {isExact && search && (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs animate-fadeIn">
@@ -1345,7 +1333,7 @@ function ProductsPageContent() {
                             {(p.country || p.article?.country) && (
                               <span
                                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 shadow-2xs"
-                                title={`Target Country: ${p.country || p.article?.country} (${COUNTRY_NAMES[((p.country || p.article?.country) || "").toUpperCase()] || (p.country || p.article?.country)})`}
+                                title={`Target Country: ${p.country || p.article?.country}${COUNTRY_NAMES[((p.country || p.article?.country) || "").toUpperCase()] ? ` (${COUNTRY_NAMES[((p.country || p.article?.country) || "").toUpperCase()]})` : ""}`}
                               >
                                 <span>{getCountryFlag(p.country || p.article?.country || "")}</span>
                                 <span className="uppercase">{p.country || p.article?.country}</span>

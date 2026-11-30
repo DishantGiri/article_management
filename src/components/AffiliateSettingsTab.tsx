@@ -28,6 +28,8 @@ import { toast } from "react-hot-toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CustomDatePicker from "@/components/CustomDatePicker";
 import CustomMonthPicker from "@/components/CustomMonthPicker";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 type TimePeriod = "all" | "today" | "yesterday" | "this_week" | "this_month" | "last_month" | "custom";
 
@@ -418,16 +420,12 @@ export default function AffiliateSettingsTab() {
   };
 
   const filteredAffiliates = useMemo(() => {
-    return affiliates.filter((a) =>
-      a.name.toLowerCase().includes(search.toLowerCase())
-    );
+    return affiliates.filter((a) => fuzzyMatchAny([a.name], search));
   }, [affiliates, search]);
 
   const filteredAnalyticsAffiliates = useMemo(() => {
-    return analyticsAffiliates.filter(
-      (a) =>
-        a.name.toLowerCase().includes(search.toLowerCase()) ||
-        a.linkers.some((l) => l.userName.toLowerCase().includes(search.toLowerCase()))
+    return analyticsAffiliates.filter((a) =>
+      fuzzyMatchAny([a.name, ...a.linkers.map((l) => l.userName)], search)
     );
   }, [analyticsAffiliates, search]);
 
@@ -741,28 +739,18 @@ export default function AffiliateSettingsTab() {
       )}
 
       {/* Search Bar */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={
-            subTab === "analytics"
-              ? "Search affiliate networks, linkers..."
-              : "Search affiliate names..."
-          }
-          className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs"
-        />
-        {search && (
-          <button
-            onClick={() => setSearch("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder={
+          subTab === "analytics"
+            ? "Search affiliate networks, linkers..."
+            : "Search affiliate names..."
+        }
+        className="relative"
+        iconClassName="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+        inputClassName="w-full pl-9 pr-8 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-2xs"
+      />
 
       {/* SUBTAB 1: ANALYTICS & PRODUCT VOLUMES */}
       {subTab === "analytics" && (
@@ -1052,9 +1040,7 @@ export default function AffiliateSettingsTab() {
               <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {inspectModal.products
                   .filter((p) =>
-                    p.name.toLowerCase().includes(inspectSearch.toLowerCase()) ||
-                    p.addedByName.toLowerCase().includes(inspectSearch.toLowerCase()) ||
-                    (p.updatedByName && p.updatedByName.toLowerCase().includes(inspectSearch.toLowerCase()))
+                    fuzzyMatchAny([p.name, p.addedByName, p.updatedByName], inspectSearch)
                   )
                   .map((p) => (
                     <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">

@@ -29,6 +29,8 @@ import SiteLogo from "@/components/SiteLogo";
 import LoadingScreen from "@/components/LoadingScreen";
 import DateRangePicker from "@/components/DateRangePicker";
 import CustomSelect from "@/components/CustomSelect";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { useSession } from "next-auth/react";
 
 interface SiteCategory {
@@ -271,14 +273,14 @@ export default function SiteDetailPage() {
           }
         }
 
-        // Search query
+        // Search query (Fuse.js fuzzy search library)
         if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchName = art.articleName.toLowerCase().includes(q);
-          const matchWriter = art.writer?.name?.toLowerCase().includes(q);
-          const matchCategory = art.productCategory.toLowerCase().includes(q);
-          const matchLink = art.articleLink?.toLowerCase().includes(q);
-          if (!matchName && !matchWriter && !matchCategory && !matchLink) {
+          if (
+            !fuzzyMatchAny(
+              [art.articleName, art.writer?.name, art.productCategory, art.articleLink],
+              searchQuery
+            )
+          ) {
             return false;
           }
         }
@@ -598,16 +600,14 @@ export default function SiteDetailPage() {
         {/* Row 1: Search & Sort */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search */}
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737373] dark:text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search articles by name, writer, or link..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-[#CBCBCB]/80 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800/80 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40 transition"
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search articles by name, writer, or link..."
+            className="relative flex-1"
+            iconClassName="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737373] dark:text-slate-400 pointer-events-none"
+            inputClassName="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-[#CBCBCB]/80 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800/80 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40 transition"
+          />
 
           {/* Sort selector */}
           <div className="flex items-center gap-2">
