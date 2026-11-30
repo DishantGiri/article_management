@@ -236,18 +236,18 @@ export default function TopHeader({
         </div>
 
         {/* Right Side: Search, Theme Toggle, Bell, Plus, Profile Avatar */}
-        <div className="flex items-center gap-2.5 self-start md:self-center flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2 sm:gap-2.5 w-full md:w-auto flex-wrap sm:flex-nowrap">
           {extraActions}
 
           {/* Search Pill Input */}
-          <form onSubmit={handleSearchSubmit} className="relative">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[140px] sm:flex-initial">
             <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={activeQuery}
               onChange={(e) => handleQueryChange(e.target.value)}
               placeholder={searchPlaceholder || "Search anything..."}
-              className="w-44 sm:w-60 pl-9.5 pr-8 py-2 text-xs font-medium bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white focus:border-zinc-900 dark:focus:border-white transition shadow-2xs"
+              className="w-full sm:w-56 md:w-60 pl-9.5 pr-8 py-2 text-xs font-medium bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white focus:border-zinc-900 dark:focus:border-white transition shadow-2xs"
             />
             {activeQuery && (
               <button
@@ -295,7 +295,7 @@ export default function TopHeader({
 
             {/* Notifications Dropdown */}
             {showBellMenu && (
-              <div className="absolute right-0 mt-2.5 w-80 sm:w-96 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 p-4 space-y-3 animate-scaleIn">
+              <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-20 sm:top-auto sm:mt-2.5 w-auto sm:w-96 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 p-4 space-y-3 animate-scaleIn">
                 <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-2.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider">
@@ -394,7 +394,7 @@ export default function TopHeader({
 
             {/* Quick Create Menu */}
             {showQuickCreate && (
-              <div className="absolute right-0 mt-2.5 w-56 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 p-2 space-y-1 animate-scaleIn">
+              <div className="fixed sm:absolute right-3 sm:right-0 top-20 sm:top-auto sm:mt-2.5 w-[min(14rem,calc(100vw-1.5rem))] sm:w-56 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 p-2 space-y-1 animate-scaleIn">
                 <div className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
                   Quick Actions
                 </div>
@@ -485,7 +485,7 @@ export default function TopHeader({
 
             {/* ─── USER PROFILE DROPDOWN ─── */}
             {showProfileMenu && (
-              <div className="absolute right-0 mt-2.5 w-72 sm:w-80 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 p-4 space-y-3 animate-scaleIn text-left">
+              <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-20 sm:top-auto sm:mt-2.5 w-auto sm:w-80 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 p-4 space-y-3 animate-scaleIn text-left">
                 {/* Header: Avatar, Name, Email */}
                 <div className="flex items-center gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
                   <div className="relative shrink-0">

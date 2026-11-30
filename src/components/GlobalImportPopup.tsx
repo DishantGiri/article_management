@@ -183,7 +183,7 @@ export default function GlobalImportPopup() {
         )}
 
         {stats && (
-          <div className={`grid ${stats.skippedProducts > 0 ? "grid-cols-4" : "grid-cols-3"} gap-2 text-center`}>
+          <div className={`grid grid-cols-2 ${stats.skippedProducts > 0 ? "sm:grid-cols-4" : "sm:grid-cols-3"} gap-2 text-center`}>
             <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700">
               <span className="text-[10px] font-bold uppercase text-slate-400 block">New</span>
               <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
@@ -264,7 +264,7 @@ export default function GlobalImportPopup() {
               Imported <strong>{res.importedCount}</strong> new products
               {res.skippedCount ? ` (${res.skippedCount} existing skipped)` : ""}.
             </p>
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
               <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700">
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Imported</span>
                 <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">

@@ -74,9 +74,10 @@ export default function CustomSelect({
     // Show above if there isn't enough room below for the estimated height AND there is more space above
     const showAbove = spaceBelow < Math.max(140, estimatedHeight) && spaceAbove > spaceBelow;
 
-    // Ensure dropdown popup has a comfortable minimum readable width (at least 160px or trigger width)
+    // Ensure dropdown popup has a comfortable minimum readable width while never exceeding mobile viewport
     const effectiveMinWidth = minWidth || 160;
-    const targetWidth = Math.max(rect.width, effectiveMinWidth);
+    const maxViewportWidth = Math.max(180, window.innerWidth - 24);
+    const targetWidth = Math.min(Math.max(rect.width, effectiveMinWidth), maxViewportWidth);
 
     // Prevent horizontal overflow
     let left = rect.left;

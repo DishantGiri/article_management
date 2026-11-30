@@ -257,26 +257,28 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
         {/* Double-Framed Inset Calendar Shell */}
         <div className="rounded-[24px] border border-slate-200/90 dark:border-zinc-800 p-2 transition-colors duration-200 hover:border-[#6D8196]/50">
           <div
-            className="rounded-2xl border-2 border-[#6D8196]/15 dark:border-zinc-800 bg-[#FAF9F5]/70 dark:bg-zinc-900/50 p-3 sm:p-4"
+            className="rounded-2xl border-2 border-[#6D8196]/15 dark:border-zinc-800 bg-[#FAF9F5]/70 dark:bg-zinc-900/50 p-2.5 sm:p-4"
             style={{ boxShadow: "0px 2px 1.5px 0px rgba(109, 129, 150, 0.22) inset" }}
           >
-            {/* Weekday Headers */}
-            <div className="grid grid-cols-7 gap-2 pb-3 text-center text-[11px] font-bold tracking-wider text-slate-500 dark:text-zinc-400">
-              {DAY_NAMES.map((d) => (
-                <div
-                  key={d}
-                  className={cn(
-                    "py-1",
-                    d === "SAT" && "text-red-600 dark:text-red-400"
-                  )}
-                >
-                  {d}
+            <div className="overflow-x-auto pb-1">
+              <div className="min-w-[640px] md:min-w-0">
+                {/* Weekday Headers */}
+                <div className="grid grid-cols-7 gap-2 pb-3 text-center text-[11px] font-bold tracking-wider text-slate-500 dark:text-zinc-400">
+                  {DAY_NAMES.map((d) => (
+                    <div
+                      key={d}
+                      className={cn(
+                        "py-1",
+                        d === "SAT" && "text-red-600 dark:text-red-400"
+                      )}
+                    >
+                      {d}
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
 
-            {/* Day Tiles Grid */}
-            <div className="grid grid-cols-7 auto-rows-fr gap-2 sm:gap-2.5">
+                {/* Day Tiles Grid */}
+                <div className="grid grid-cols-7 auto-rows-fr gap-2 sm:gap-2.5">
               {paddingDays.map((_, i) => (
                 <div
                   key={`pad-${i}`}
@@ -437,6 +439,8 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
                   </button>
                 );
               })}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -491,36 +495,38 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
                   </p>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-7 gap-2 px-1 sm:px-3">
-                {DAY_NAMES.map((day) => (
-                  <CompactCalendarDay
-                    key={`header-${day}`}
-                    label={day}
-                    isHeader
-                    isSaturday={day === "SAT"}
-                  />
-                ))}
-                {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-                  <div
-                    key={`empty-start-${i}`}
-                    className="col-span-1 row-span-1 h-11 w-10"
-                  />
-                ))}
-                {bsMonthDetails.days.map((d) => {
-                  const isToday = d.adYmd === todayDual.adYmd;
-                  const isPastOrToday = d.adYmd <= todayDual.adYmd;
-                  const isActive = isPastOrToday && d.bsDay % 3 !== 0;
-                  return (
+              <div className="mt-4 overflow-x-auto pb-1">
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-2 px-0.5 sm:px-3 min-w-[290px] sm:min-w-0">
+                  {DAY_NAMES.map((day) => (
                     <CompactCalendarDay
-                      key={d.bsDateStr}
-                      bsDay={d.bsDay}
-                      adDay={d.adDay}
-                      isToday={isToday}
-                      isActive={isActive}
-                      isSaturday={d.dayOfWeek === 6}
+                      key={`header-${day}`}
+                      label={day}
+                      isHeader
+                      isSaturday={day === "SAT"}
                     />
-                  );
-                })}
+                  ))}
+                  {Array.from({ length: firstDayOfWeek }).map((_, i) => (
+                    <div
+                      key={`empty-start-${i}`}
+                      className="col-span-1 row-span-1 h-10 sm:h-11 w-full"
+                    />
+                  ))}
+                  {bsMonthDetails.days.map((d) => {
+                    const isToday = d.adYmd === todayDual.adYmd;
+                    const isPastOrToday = d.adYmd <= todayDual.adYmd;
+                    const isActive = isPastOrToday && d.bsDay % 3 !== 0;
+                    return (
+                      <CompactCalendarDay
+                        key={d.bsDateStr}
+                        bsDay={d.bsDay}
+                        adDay={d.adDay}
+                        isToday={isToday}
+                        isActive={isActive}
+                        isSaturday={d.dayOfWeek === 6}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>

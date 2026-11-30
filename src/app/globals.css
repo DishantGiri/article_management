@@ -9,6 +9,7 @@ html, body {
   background-color: var(--background);
   color: var(--foreground);
   color-scheme: light;
+  overflow-x: clip;
 }
 
 .dark html, .dark body, html.dark, html.dark body {
@@ -23,7 +24,7 @@ body {
 .brand-logo-text {
   font-family: var(--font-great-vibes), "Great Vibes", "Segoe Script", cursive;
   font-weight: 400;
-  font-size: 76px;
+  font-size: clamp(32px, 5.5vw, 76px);
 }
 
 /* Custom minimal scrollbar */

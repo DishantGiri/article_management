@@ -443,9 +443,11 @@ export default function CustomDatePicker({
       {/* Custom Calendar Dropdown Popup */}
       {isOpen && (
         <div
-          className={`absolute z-50 mt-1.5 ${
-            dropdownAlign === "right" ? "right-0" : "left-0"
-          } w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 animate-fadeIn select-none`}
+          className={`z-50 mt-1.5 ${
+            dropdownAlign === "right"
+              ? "max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-24 sm:absolute sm:right-0"
+              : "max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-24 sm:absolute sm:left-0"
+          } w-auto sm:w-80 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 animate-fadeIn select-none`}
         >
           {/* Quick Preset Buttons */}
           <div className="grid grid-cols-5 gap-1 mb-3 pb-2.5 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold">

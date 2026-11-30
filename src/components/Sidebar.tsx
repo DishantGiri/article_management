@@ -551,29 +551,30 @@ export default function Sidebar() {
   return (
     <>
       {/* Mobile Top Header */}
-      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 bg-white dark:bg-slate-900 border-b border-[#CBCBCB]/40 dark:border-slate-700 px-4 py-3 flex items-center justify-between shadow-xs" suppressHydrationWarning>
-        <div className="flex items-center gap-3">
+      <header className="lg:hidden fixed top-0 left-0 right-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-[#CBCBCB]/40 dark:border-slate-700 px-3 sm:px-4 flex items-center justify-between gap-2 shadow-xs" suppressHydrationWarning>
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={() => setIsMobileOpen(true)}
-            className="p-2 -ml-2 rounded-lg text-[#4A4A4A] hover:text-slate-900 hover:bg-[#FAF9F5] transition-colors cursor-pointer"
+            className="p-2 -ml-1 rounded-lg text-[#4A4A4A] dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-[#FAF9F5] dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             aria-label="Open navigation menu"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <Link href="/" className="flex items-center">
-            <BrandLogo className="h-11 w-auto" />
+          <Link href="/" className="flex items-center min-w-0">
+            <BrandLogo className="h-10 w-auto max-w-full" />
           </Link>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-            className="p-2 rounded-lg text-[#4A4A4A] hover:bg-[#FAF9F5] transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-[#4A4A4A] dark:text-slate-200 hover:bg-[#FAF9F5] dark:hover:bg-slate-800 transition-colors cursor-pointer"
             title={`Switch to ${resolvedTheme === "dark" ? "Light" : "Dark"} mode`}
+            aria-label={`Switch to ${resolvedTheme === "dark" ? "Light" : "Dark"} mode`}
           >
             {resolvedTheme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
           </button>
-          <Link href="/notifications" className="relative p-2 rounded-lg text-[#4A4A4A] hover:bg-[#FAF9F5] transition-colors">
+          <Link href="/notifications" className="relative p-2 rounded-lg text-[#4A4A4A] dark:text-slate-200 hover:bg-[#FAF9F5] dark:hover:bg-slate-800 transition-colors" aria-label="Notifications">
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
               <span className="absolute top-1 right-1 bg-rose-500 text-white font-bold text-[9px] min-w-[14px] h-[14px] px-1 rounded-full flex items-center justify-center animate-pulse">
@@ -582,7 +583,7 @@ export default function Sidebar() {
             )}
           </Link>
           {currentUser && (
-            <div className="w-7 h-7 rounded-full bg-[#6D8196]/15 text-[#3D4F61] flex items-center justify-center text-xs font-bold border border-[#6D8196]/30">
+            <div className="w-7 h-7 rounded-full bg-[#6D8196]/15 dark:bg-slate-800 text-[#3D4F61] dark:text-slate-200 flex items-center justify-center text-xs font-bold border border-[#6D8196]/30 dark:border-slate-700 shrink-0">
               {currentUser.name.charAt(0)}
             </div>
           )}

@@ -187,9 +187,11 @@ export default function CustomMonthPicker({
       {/* Month Dropdown Popup */}
       {isOpen && (
         <div
-          className={`absolute z-50 mt-1.5 ${
-            dropdownAlign === "right" ? "right-0" : "left-0"
-          } w-64 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 animate-fadeIn select-none`}
+          className={`z-50 mt-1.5 ${
+            dropdownAlign === "right"
+              ? "max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-24 sm:absolute sm:right-0"
+              : "max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-24 sm:absolute sm:left-0"
+          } w-auto sm:w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 animate-fadeIn select-none`}
         >
           {/* Header Year Navigator */}
           <div className="flex items-center justify-between mb-3 px-1">

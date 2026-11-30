@@ -456,8 +456,8 @@ export default function ImportProductModal({ isOpen, onClose, onSuccess, userId 
               {parsedData.length > 0 && (
                 <div>
                   <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Parsed Preview ({parsedData.length} entries)</h3>
-                  <div className="border border-slate-100 rounded-xl overflow-hidden max-h-[280px] overflow-y-auto">
-                    <table className="w-full text-left text-xs">
+                  <div className="border border-slate-100 rounded-xl overflow-auto max-h-[280px]">
+                    <table className="w-full text-left text-xs min-w-[600px]">
                       <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
                         <tr>
                           <th className="px-3 py-2 font-bold text-slate-500">Name</th>
