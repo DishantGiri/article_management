@@ -29,6 +29,7 @@
     "@prisma/client": "^7.10.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "double-metaphone": "^2.0.1",
     "fuse.js": "^7.5.0",
     "ioredis": "^6.0.0",
     "lucide-react": "^1.23.0",

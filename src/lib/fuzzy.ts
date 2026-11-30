@@ -1,15 +1,17 @@
 import Fuse from "fuse.js";
+import { getTextPhoneticCodes, getWordPhonetics, phoneticScore } from "@/lib/phonetic";
 
 /**
- * Search & Fuzzy Matching Library powered by `fuse.js` + normalized prefix precision.
+ * Search & Fuzzy + Phonic Matching Library powered by `fuse.js`, `double-metaphone`, & prefix precision.
  *
  * Supports:
  * 1. Exact match (100)
  * 2. Prefix match (95)
  * 3. Word-level prefix match (e.g. "whey" matches "Alpha Whey Protein") (85-90)
- * 4. Multi-token out-of-order matching (e.g. "protein alpha" matches "Alpha Whey Protein") (80)
+ * 4. Multi-token out-of-order matching (e.g. "protein alpha" matches "Alpha Whey Protein") (80-85)
  * 5. Acronym / initials matching for multi-word targets (e.g. "awp" matches "Alpha Whey Protein") (70-75)
- * 6. Fuse.js fuzzy scoring & typo tolerance for longer queries (5+ chars)
+ * 6. Phonic / Phonetic matching via Double Metaphone (e.g. "phitspresso" matches "Fitspresso", "fone" matches "Phone") (56-68)
+ * 7. Fuse.js fuzzy scoring & typo tolerance for longer queries (5+ chars) (45-80)
  */
 
 /**
@@ -94,7 +96,23 @@ export function fuzzyScore(rawTarget: string | null | undefined, rawQuery: strin
       })
     );
     if (allTokensMatch) return 85;
+
+    // Multi-token phonic fallback (checks Double Metaphone across words + compound words)
+    const phScore = phoneticScore(rawTarget, rawQuery);
+    if (phScore > 0) return phScore;
+
     if (isShortQuery) return 0;
+
+    // Also allow mixed token match (prefix/typo OR phonetic per token)
+    const targetPhonetics = getTextPhoneticCodes(rawTarget);
+    const mixedMatch = queryTokens.every((qTok) => {
+      if (targetTokens.some((tTok) => tTok.startsWith(qTok) || (qTok.length >= 4 && levenshteinDistance(tTok, qTok) <= 1))) {
+        return true;
+      }
+      const qCodes = getWordPhonetics(qTok);
+      return qCodes.some((qc) => targetPhonetics.includes(qc));
+    });
+    if (mixedMatch) return 65;
 
     // Fallback to Fuse.js for longer multi-word queries
     const fuse = new Fuse([target], {
@@ -123,13 +141,17 @@ export function fuzzyScore(rawTarget: string | null | undefined, rawQuery: strin
     if (initials.startsWith(qTok)) return 70;
   }
 
-  // Short queries (1-4 chars): stop here to prevent false positives
+  // Substring match for 5+ chars
+  if (!isShortQuery && target.includes(qTok)) return 75;
+
+  // Phonic / sounds-like match via Double Metaphone (requires >= 3 alpha chars in query word)
+  const phScore = phoneticScore(rawTarget, rawQuery);
+  if (phScore > 0) return phScore;
+
+  // Short queries (1-4 chars): stop here to prevent non-phonetic false positives
   if (isShortQuery) {
     return 0;
   }
-
-  // Substring match for 5+ chars
-  if (target.includes(qTok)) return 75;
 
   // Fuse.js typo-tolerant match for longer queries (5+ chars)
   const fuse = new Fuse(targetTokens, {
@@ -195,6 +217,7 @@ export function fuzzyMatchAny(
     return true;
   }
 
+  // Check substring, Fuse.js fuzzy match, and Double Metaphone phonic match
   const combined = cleanFields.join(" ");
   return fuzzyScore(combined, query) >= minScore;
 }
@@ -255,7 +278,7 @@ export function fuzzyFilter<T>(
     }
   }
 
-  // Also check exact/substring matches that Fuse location weighting might rank lower
+  // Also check substring and Double Metaphone phonic matches that Fuse.js edit distance alone can miss
   const qLower = trimmed.toLowerCase();
   for (const entry of indexed) {
     if (seen.has(entry.item)) continue;
@@ -263,7 +286,12 @@ export function fuzzyFilter<T>(
     for (const f of entry.fields) {
       if (f.toLowerCase().includes(qLower)) {
         bestScore = Math.max(bestScore, fuzzyScore(f, trimmed));
+      } else {
+        bestScore = Math.max(bestScore, phoneticScore(f, trimmed));
       }
+    }
+    if (bestScore === 0) {
+      bestScore = phoneticScore(entry.combined, trimmed);
     }
     if (bestScore >= minScore) {
       seen.add(entry.item);

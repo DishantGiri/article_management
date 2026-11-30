@@ -7,6 +7,7 @@ import { getUserAuthorizedSiteIds, isAdmin } from "@/lib/permissions";
 import { getOrCreateResearchSite } from "@/lib/researchSite";
 import { cached, delByPattern } from "@/lib/redis";
 import { searchEsIds, syncProductToEs } from "@/lib/elasticsearch";
+import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
 
 function isValidUrl(url?: string | null): boolean {
   if (!url || typeof url !== "string") return false;
@@ -812,6 +813,7 @@ export async function GET(req: NextRequest) {
           ],
         });
       } else {
+        const phoneticIds = await findPhoneticFallbackIds("products", q, 500);
         andConditions.push({
           OR: [
             { name: { contains: q } },
@@ -822,6 +824,7 @@ export async function GET(req: NextRequest) {
             { source: { contains: q } },
             { affiliateName: { contains: q } },
             { addedBy: { name: { contains: q } } },
+            ...(phoneticIds.length > 0 ? [{ id: { in: phoneticIds } }] : []),
           ],
         });
       }

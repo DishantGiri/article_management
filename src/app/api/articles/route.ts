@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { consolidateLinkLogs } from "@/lib/utils";
 import { cached } from "@/lib/redis";
 import { searchEsIds } from "@/lib/elasticsearch";
+import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
 
 // GET /api/articles - list articles with server-side pagination & filtering
 export async function GET(req: NextRequest) {

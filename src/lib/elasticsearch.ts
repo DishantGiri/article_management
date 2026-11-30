@@ -1,5 +1,6 @@
 import { Client } from "@elastic/elasticsearch";
 import { prisma } from "@/lib/prisma";
+import { buildPhoneticKeyString } from "@/lib/phonetic";
 
 export type EsEntityType = "products" | "articles" | "links" | "trendmap_products";
 
@@ -93,6 +94,7 @@ const INDEX_MAPPINGS: Record<EsEntityType, Record<string, any>> = {
       source: { type: "text" },
       affiliateName: { type: "text" },
       addedByName: { type: "text" },
+      phoneticKeys: { type: "text" },
       addedAt: { type: "date" },
     },
   },
@@ -108,6 +110,7 @@ const INDEX_MAPPINGS: Record<EsEntityType, Record<string, any>> = {
       siteName: { type: "text" },
       writerId: { type: "keyword" },
       writerName: { type: "text" },
+      phoneticKeys: { type: "text" },
       status: { type: "keyword" },
       updatedAt: { type: "date" },
     },
@@ -128,6 +131,7 @@ const INDEX_MAPPINGS: Record<EsEntityType, Record<string, any>> = {
       linkerRemarks: { type: "text" },
       addedById: { type: "keyword" },
       addedByName: { type: "text" },
+      phoneticKeys: { type: "text" },
       status: { type: "keyword" },
       addedAt: { type: "date" },
     },
@@ -140,6 +144,7 @@ const INDEX_MAPPINGS: Record<EsEntityType, Record<string, any>> = {
       category: { type: "text" },
       productUrl: { type: "text" },
       researchedBy: { type: "text" },
+      phoneticKeys: { type: "text" },
       createdAt: { type: "date" },
     },
   },
@@ -162,6 +167,14 @@ export async function ensureEsIndex(entity: EsEntityType): Promise<boolean> {
         index,
         mappings: INDEX_MAPPINGS[entity] as any,
       });
+    } else {
+      // Ensure phoneticKeys mapping is present on pre-existing indices
+      await client.indices
+        .putMapping({
+          index,
+          properties: { phoneticKeys: { type: "text" } },
+        })
+        .catch(() => {});
     }
     globalForEs.esInitializedIndices.add(index);
     return true;
@@ -257,6 +270,62 @@ export async function searchEsIds(options: {
 
     const useFuzziness = q.length > 4 ? "AUTO" : "0";
     const escapedForWildcard = q.toLowerCase().replace(/[\\*?]/g, "\\$&");
+    const queryPhonetic = buildPhoneticKeyString([q]);
+    const phoneticTokens = queryPhonetic ? queryPhonetic.split(" ").filter(Boolean) : [];
+
+    const shouldClauses: any[] = [
+      {
+        multi_match: {
+          query: q,
+          fields: options.fields,
+          type: "best_fields",
+          operator: "and",
+          fuzziness: useFuzziness,
+          prefix_length: 1,
+          boost: 3,
+        },
+      },
+      {
+        multi_match: {
+          query: q,
+          fields: options.fields,
+          type: "bool_prefix",
+          boost: 2,
+        },
+      },
+      {
+        query_string: {
+          query: `*${escapedForWildcard}*`,
+          fields: options.fields,
+          analyze_wildcard: true,
+          default_operator: "AND",
+        },
+      },
+    ];
+
+    if (phoneticTokens.length > 0) {
+      shouldClauses.push({
+        match: {
+          phoneticKeys: {
+            query: queryPhonetic,
+            operator: "or",
+            minimum_should_match: phoneticTokens.length > 1 ? "75%" : "1",
+            boost: 1.5,
+          },
+        },
+      });
+
+      if (phoneticTokens[0].length >= 3 && q.length >= 4) {
+        shouldClauses.push({
+          prefix: {
+            phoneticKeys: {
+              value: phoneticTokens[0].toLowerCase(),
+              boost: 1.1,
+            },
+          },
+        });
+      }
+    }
 
     const res = await client.search({
       index,
@@ -264,35 +333,7 @@ export async function searchEsIds(options: {
       _source: false,
       query: {
         bool: {
-          should: [
-            {
-              multi_match: {
-                query: q,
-                fields: options.fields,
-                type: "best_fields",
-                operator: "and",
-                fuzziness: useFuzziness,
-                prefix_length: 1,
-                boost: 3,
-              },
-            },
-            {
-              multi_match: {
-                query: q,
-                fields: options.fields,
-                type: "bool_prefix",
-                boost: 2,
-              },
-            },
-            {
-              query_string: {
-                query: `*${escapedForWildcard}*`,
-                fields: options.fields,
-                analyze_wildcard: true,
-                default_operator: "AND",
-              },
-            },
-          ],
+          should: shouldClauses,
           minimum_should_match: 1,
         },
       },
@@ -321,6 +362,16 @@ function toProductDoc(p: any) {
     source: p.source || "",
     affiliateName: p.affiliateName || "",
     addedByName: p.addedBy?.name || "",
+    phoneticKeys: buildPhoneticKeyString([
+      p.name,
+      p.slug,
+      p.site?.name,
+      p.category?.name,
+      p.productCategory,
+      p.source,
+      p.affiliateName,
+      p.addedBy?.name,
+    ]),
     addedAt: p.addedAt ? new Date(p.addedAt).toISOString() : new Date().toISOString(),
   };
 }
@@ -337,12 +388,19 @@ function toArticleDoc(a: any) {
     siteName: a.product?.site?.name || "",
     writerId: a.writerId || "",
     writerName: a.writer?.name || "",
+    phoneticKeys: buildPhoneticKeyString([
+      a.product?.name,
+      a.product?.slug,
+      a.product?.site?.name,
+      a.writer?.name,
+    ]),
     status: a.status || "",
     updatedAt: a.updatedAt ? new Date(a.updatedAt).toISOString() : new Date().toISOString(),
   };
 }
 
 function toLinkLogDoc(l: any) {
+  const geoAffiliateNames = (l.geos || []).map((g: any) => g.affiliateName).filter(Boolean).join(" ");
   return {
     id: l.id,
     productId: l.productId,
@@ -353,11 +411,20 @@ function toLinkLogDoc(l: any) {
     siteId: l.product?.siteId || "",
     siteName: l.product?.site?.name || "",
     affiliateName: l.affiliateName || "",
-    geoAffiliateNames: (l.geos || []).map((g: any) => g.affiliateName).filter(Boolean).join(" "),
+    geoAffiliateNames,
     geos: (l.geos || []).map((g: any) => g.geo).filter(Boolean).join(" "),
     linkerRemarks: l.linkerRemarks || "",
     addedById: l.addedById || "",
     addedByName: l.addedBy?.name || "",
+    phoneticKeys: buildPhoneticKeyString([
+      l.product?.name,
+      l.product?.slug,
+      l.product?.site?.name,
+      l.affiliateName,
+      geoAffiliateNames,
+      l.addedBy?.name,
+      l.linkerRemarks,
+    ]),
     status: l.status || "",
     addedAt: l.addedAt ? new Date(l.addedAt).toISOString() : new Date().toISOString(),
   };
@@ -371,6 +438,7 @@ function toTrendmapDoc(t: any) {
     category: t.category || "",
     productUrl: t.productUrl || "",
     researchedBy: t.researchedBy || "",
+    phoneticKeys: buildPhoneticKeyString([t.name, t.competitor, t.category, t.researchedBy]),
     createdAt: t.createdAt ? new Date(t.createdAt).toISOString() : new Date().toISOString(),
   };
 }
