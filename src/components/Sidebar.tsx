@@ -927,9 +927,9 @@ export default function Sidebar() {
         </div>
       </aside>
 
-      {/* Real-time category-styled 3D Horn notification popup */}
+      {/* Real-time compact notification banner */}
       {toast && (
-        <div className="fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-6 sm:right-6 z-[99999] animate-bouncePop max-w-[340px] xs:max-w-[380px] sm:max-w-[400px] mx-auto sm:mx-0 w-auto flex justify-center">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:bottom-5 sm:right-5 z-[99999] animate-fadeIn max-w-[380px] mx-auto sm:mx-0 w-auto flex justify-end">
           <ArchedNotificationCard
             category={toast.category}
             type={toast.type}
