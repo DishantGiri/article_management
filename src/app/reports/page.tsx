@@ -99,6 +99,10 @@ export default function ReportsPage() {
         if (start) params.set("startDate", start);
         if (end) params.set("endDate", end);
         if (uId) params.set("userId", uId);
+        if (!uId && typeof window !== "undefined") {
+          const activeRole = localStorage.getItem("active_workspace_role");
+          if (activeRole) params.set("role", activeRole);
+        }
 
         const res = await fetch(`/api/reports?${params.toString()}`);
         if (!res.ok) {
@@ -165,10 +169,11 @@ export default function ReportsPage() {
   const selectableUsers = reportData.selectableUsers || [];
 
   // Determine active view mode based on target user role
-  const targetRole = targetUser?.role || "WRITER";
+  const targetRole = (targetUser?.role || "WRITER").toUpperCase();
   const isWriter = targetRole === "WRITER";
   const isTeamLead = targetRole === "TEAM_LEAD";
   const isLinker = targetRole === "LINKER";
+  const isProductResearcher = targetRole === "PRODUCT_RESEARCHER";
   const isAdminTarget = targetRole === "ADMIN" || targetRole === "SUPER_ADMIN";
 
   // ─────────────────────────────────────────────
@@ -186,7 +191,7 @@ export default function ReportsPage() {
 
     let text = `Work Report - ${targetUser?.name || "User"} (${(targetRole || "USER").replace("_", " ")})\nPeriod: ${periodLabel}\n\n`;
 
-    if (isWriter || (isAdminTarget && reports.writer?.newArticles.length > 0)) {
+    if (isWriter || (isAdminTarget && (reports.writer?.newArticles.length > 0 || reports.writer?.updates.length > 0 || reports.writer?.fixes.length > 0))) {
       text += `NEW ARTICLES (${reports.writer.newArticles.length}):\n`;
       if (reports.writer.newArticles.length === 0) {
         text += `  (No new articles)\n`;
@@ -214,58 +219,70 @@ export default function ReportsPage() {
           text += `  - ${f.productName} (${f.siteName}): ${f.articleLink || "No Link"} - ${f.notes}\n`;
         });
       }
+      text += `\n`;
     }
 
-    if (isTeamLead) {
-      text += `NEW ARTICLES (${reports.teamLead.newArticles.length}):\n`;
-      if (reports.teamLead.newArticles.length === 0) {
-        text += `  (No new articles written)\n`;
-      } else {
-        reports.teamLead.newArticles.forEach((a: any) => {
-          text += `  - ${a.productName} (${a.siteName}): ${a.articleLink || "No Link"}\n`;
-        });
-      }
-
-      text += `\nREVIEWS CONDUCTED (${reports.teamLead.reviews.length}):\n`;
+    if (isTeamLead || (isAdminTarget && (reports.teamLead?.reviews.length > 0 || reports.teamLead?.specialApprovals?.length > 0))) {
+      text += `CHECKED ARTICLES (${reports.teamLead.reviews.length}):\n`;
       if (reports.teamLead.reviews.length === 0) {
-        text += `  (No reviews conducted)\n`;
+        text += `  (No articles checked)\n`;
       } else {
         reports.teamLead.reviews.forEach((r: any) => {
-          text += `  - [${r.verdict}] ${r.productName} (${r.writerName}): ${r.articleLink || "No Link"} - Remarks: ${r.suggestion}\n`;
+          text += `  - [${r.verdict}] ${r.productName} (${r.siteName}) · Writer: ${r.writerName}${r.articleLink ? ` | ${r.articleLink}` : ""} - Remarks: ${r.suggestion}\n`;
         });
       }
+
+      if (reports.teamLead.specialApprovals?.length > 0) {
+        text += `\nSPECIAL APPROVALS (${reports.teamLead.specialApprovals.length}):\n`;
+        reports.teamLead.specialApprovals.forEach((sa: any) => {
+          text += `  - ${sa.productName} (${sa.siteName}) · Writer: ${sa.writerName} - ${sa.reason}\n`;
+        });
+      }
+      text += `\n`;
     }
 
-    if (isLinker) {
-      text += `PRODUCTS ADDED (${reports.linker.productsAdded.length}):\n`;
-      if (reports.linker.productsAdded.length === 0) {
-        text += `  (No products added)\n`;
-      } else {
-        reports.linker.productsAdded.forEach((p: any) => {
-          text += `  - ${p.name} (${p.siteName} / ${p.categoryName})\n`;
-        });
-      }
-
-      text += `\nADDED LINKS ON PRODUCTS (${reports.linker.linksAdded.length}):\n`;
+    if (isLinker || (isAdminTarget && (reports.linker?.linksAdded.length > 0 || reports.linker?.linksUpdated.length > 0 || reports.linker?.redirectedProducts.length > 0))) {
+      text += `LINKS ADDED (${reports.linker.linksAdded.length}):\n`;
       if (reports.linker.linksAdded.length === 0) {
-        text += `  (No links configured)\n`;
+        text += `  (No links added)\n`;
       } else {
         reports.linker.linksAdded.forEach((l: any) => {
           text += `  - ${l.productName} (${l.siteName}): Bridge: ${l.bridgePageLink || "-"} | Buy: ${l.buyLink || "-"} | Affiliate: ${l.affiliateName} [${l.status}]\n`;
         });
       }
 
-      text += `\nOTHER WORK & MODIFICATIONS (${reports.linker.otherWork.length}):\n`;
-      if (reports.linker.otherWork.length === 0) {
-        text += `  (No modifications)\n`;
+      text += `\nLINKS UPDATED (${reports.linker.linksUpdated.length}):\n`;
+      if (reports.linker.linksUpdated.length === 0) {
+        text += `  (No links updated)\n`;
       } else {
-        reports.linker.otherWork.forEach((o: any) => {
-          text += `  - ${o.productName} (${o.siteName}): ${o.notes}\n`;
+        reports.linker.linksUpdated.forEach((u: any) => {
+          text += `  - ${u.productName} (${u.siteName}): ${u.notes}\n`;
+        });
+      }
+
+      text += `\nREDIRECTED PRODUCTS (${reports.linker.redirectedProducts.length}):\n`;
+      if (reports.linker.redirectedProducts.length === 0) {
+        text += `  (No redirected products)\n`;
+      } else {
+        reports.linker.redirectedProducts.forEach((r: any) => {
+          text += `  - ${r.productName} (${r.siteName})${r.affiliateName ? ` [${r.affiliateName}]` : ""}: ${r.notes}\n`;
+        });
+      }
+      text += `\n`;
+    }
+
+    if (isProductResearcher && reports.researcher) {
+      text += `PRODUCTS RESEARCHED (${reports.researcher.productsAdded.length}):\n`;
+      if (reports.researcher.productsAdded.length === 0) {
+        text += `  (No products researched)\n`;
+      } else {
+        reports.researcher.productsAdded.forEach((p: any) => {
+          text += `  - ${p.name} (${p.siteName} / ${p.categoryName}) [${p.trendLevel || "STANDARD"}]\n`;
         });
       }
     }
 
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(text.trim());
     setCopied(true);
     toast.success("Work report copied to clipboard!");
     setTimeout(() => setCopied(false), 2500);
@@ -299,23 +316,45 @@ export default function ReportsPage() {
         rows.push(row);
       });
     } else if (isTeamLead) {
-      headers = ["Type", "Product", "Site", "Writer", "Verdict", "Article Link", "Feedback", "Date"];
-      (reports.teamLead.newArticles || []).forEach((a: any) => {
-        rows.push(["New Article", a.productName, a.siteName, targetUser.name, a.status, a.articleLink || "", "", new Date(a.date).toLocaleDateString()]);
-      });
+      headers = ["Type", "Product", "Site", "Writer", "Verdict", "Article Link", "Remarks / Reason", "Date"];
       (reports.teamLead.reviews || []).forEach((r: any) => {
-        rows.push(["Review", r.productName, r.siteName, r.writerName, r.verdict, r.articleLink || "", r.suggestion, new Date(r.reviewedAt).toLocaleDateString()]);
+        rows.push(["Checked Article", r.productName, r.siteName, r.writerName, r.verdict, r.articleLink || "", r.suggestion, new Date(r.reviewedAt).toLocaleDateString()]);
+      });
+      (reports.teamLead.specialApprovals || []).forEach((sa: any) => {
+        rows.push(["Special Approval", sa.productName, sa.siteName || "", sa.writerName, "Approved", "", sa.reason, new Date(sa.approvedAt).toLocaleDateString()]);
       });
     } else if (isLinker) {
-      headers = ["Type", "Product / Name", "Site", "Affiliate / Category", "Bridge Page Link", "Buy Link", "Status / Notes", "Date"];
-      (reports.linker.productsAdded || []).forEach((p: any) => {
-        rows.push(["Product Added", p.name, p.siteName, p.categoryName, "", "", "Created", new Date(p.createdAt).toLocaleDateString()]);
-      });
+      headers = ["Type", "Product", "Site", "Affiliate", "Bridge Page Link", "Buy Link", "Status / Notes", "Date"];
       (reports.linker.linksAdded || []).forEach((l: any) => {
-        rows.push(["Add Link on Product", l.productName, l.siteName, l.affiliateName, l.bridgePageLink || "", l.buyLink || "", l.status, new Date(l.addedAt).toLocaleDateString()]);
+        rows.push(["Add Link", l.productName, l.siteName, l.affiliateName, l.bridgePageLink || "", l.buyLink || "", l.status, new Date(l.addedAt).toLocaleDateString()]);
       });
-      (reports.linker.otherWork || []).forEach((o: any) => {
-        rows.push(["Link Update", o.productName, o.siteName, "", o.newBridgeLink || "", "", o.notes, new Date(o.updatedAt).toLocaleDateString()]);
+      (reports.linker.linksUpdated || []).forEach((u: any) => {
+        rows.push(["Update Link", u.productName, u.siteName, u.affiliateName || "", u.newBridgeLink || "", u.newBuyLink || "", u.notes, new Date(u.updatedAt).toLocaleDateString()]);
+      });
+      (reports.linker.redirectedProducts || []).forEach((r: any) => {
+        rows.push(["Redirect Product", r.productName, r.siteName, r.affiliateName || "", r.bridgePageLink || "", "", r.notes, new Date(r.redirectedAt).toLocaleDateString()]);
+      });
+    } else if (isProductResearcher && reports.researcher) {
+      headers = ["Type", "Product Name", "Site", "Category", "Trend Level", "Date"];
+      (reports.researcher.productsAdded || []).forEach((p: any) => {
+        rows.push(["Product Researched", p.name, p.siteName, p.categoryName, p.trendLevel || "STANDARD", new Date(p.createdAt).toLocaleDateString()]);
+      });
+    } else {
+      headers = ["Section", "Product", "Site", "Details", "Date"];
+      (reports.writer?.newArticles || []).forEach((a: any) => {
+        rows.push(["New Article", a.productName, a.siteName, `${a.status} ${a.articleLink || ""}`.trim(), new Date(a.date).toLocaleDateString()]);
+      });
+      (reports.teamLead?.reviews || []).forEach((r: any) => {
+        rows.push(["Checked Article", r.productName, r.siteName, `${r.verdict} (${r.writerName})`, new Date(r.reviewedAt).toLocaleDateString()]);
+      });
+      (reports.linker?.linksAdded || []).forEach((l: any) => {
+        rows.push(["Add Link", l.productName, l.siteName, `${l.affiliateName} [${l.status}]`, new Date(l.addedAt).toLocaleDateString()]);
+      });
+      (reports.linker?.linksUpdated || []).forEach((u: any) => {
+        rows.push(["Update Link", u.productName, u.siteName, u.notes, new Date(u.updatedAt).toLocaleDateString()]);
+      });
+      (reports.linker?.redirectedProducts || []).forEach((r: any) => {
+        rows.push(["Redirect Product", r.productName, r.siteName, r.notes, new Date(r.redirectedAt).toLocaleDateString()]);
       });
     }
 
@@ -460,7 +499,7 @@ export default function ReportsPage() {
       {/* ───────────────────────────────────────────────────────────────── */}
       {/* 1. WRITER WORK REPORT SECTION */}
       {/* ───────────────────────────────────────────────────────────────── */}
-      {(isWriter || (isAdminTarget && reports.writer)) && (
+      {(isWriter || (isAdminTarget && reports.writer && (reports.writer.newArticles.length > 0 || reports.writer.updates.length > 0 || reports.writer.fixes.length > 0))) && (
         <div className="space-y-6 sm:space-y-8 animate-fadeIn">
           {/* Summary Metric Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -701,29 +740,19 @@ export default function ReportsPage() {
       )}
 
       {/* ───────────────────────────────────────────────────────────────── */}
-      {/* 2. TEAM LEAD WORK REPORT SECTION */}
+      {/* 2. TEAM LEAD WORK REPORT SECTION (Check Article) */}
       {/* ───────────────────────────────────────────────────────────────── */}
-      {isTeamLead && reports.teamLead && (
+      {(isTeamLead || (isAdminTarget && reports.teamLead && (reports.teamLead.reviews.length > 0 || reports.teamLead.specialApprovals?.length > 0))) && (
         <div className="space-y-6 sm:space-y-8 animate-fadeIn">
           {/* Summary Metric Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-50 flex items-center justify-center mb-2 sm:mb-3">
-                <FileText className="w-4 h-4 text-indigo-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.teamLead.metrics.totalNewArticles}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Articles Written</p>
-              </div>
-            </div>
-
             <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 flex items-center justify-center mb-2 sm:mb-3">
                 <ShieldCheck className="w-4 h-4 text-sky-600" />
               </div>
               <div>
                 <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.teamLead.metrics.totalReviews}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Reviews Conducted</p>
+                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Articles Checked</p>
               </div>
             </div>
 
@@ -746,6 +775,16 @@ export default function ReportsPage() {
                 <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Redos Requested</p>
               </div>
             </div>
+
+            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 flex items-center justify-center mb-2 sm:mb-3">
+                <Clock className="w-4 h-4 text-amber-600" />
+              </div>
+              <div>
+                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.teamLead.metrics.totalSpecialApprovals || 0}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Special Approvals</p>
+              </div>
+            </div>
           </div>
 
           {/* Visual Analytics Graphs */}
@@ -753,86 +792,37 @@ export default function ReportsPage() {
             <div className="min-h-[380px] flex flex-col">
               <ChartPieInteractive
                 data={reports.teamLead.statusDistribution || []}
-                title="Review Decision Distribution"
-                description="Approval and redo request breakdown for reviewed articles"
-                centerLabel="Reviews"
+                title="Check Article Decision Breakdown"
+                description="Approved, redo requested, and special approval checks"
+                centerLabel="Checks"
               />
             </div>
             <div className="min-h-[380px] flex flex-col">
               <ChartLineLabelCustom
                 data={reports.teamLead.monthlyTrend || []}
-                title="Review Activity Trend"
-                description="Reviews conducted over the last 6 months"
+                title="Article Check Trend"
+                description="Articles checked over the last 6 months"
               />
             </div>
           </div>
 
-          {/* Section A: New Articles Written by TL */}
-          {reports.teamLead.newArticles.length > 0 && (
-            <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-              <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold">
-                    <FileText className="w-4 h-4" />
-                  </div>
-                  <h2 className="text-sm font-bold text-[#4A4A4A]">New Articles Written</h2>
-                  <span className="px-2 py-0.5 text-xs font-extrabold bg-indigo-100/60 text-indigo-700 rounded-full">
-                    {reports.teamLead.newArticles.length}
-                  </span>
-                </div>
-              </div>
-
-              <div className="divide-y divide-slate-100">
-                {reports.teamLead.newArticles.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#737373]">Date: {new Date(item.date).toLocaleDateString()}</p>
-                    </div>
-
-                    <div className="w-full sm:w-auto">
-                      {item.articleLink ? (
-                        <a
-                          href={item.articleLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-3.5 py-2 sm:py-1.5 rounded-xl bg-white border border-[#CBCBCB] hover:border-[#6D8196] hover:bg-[#FAF9F5] text-xs font-bold text-[#4A4A4A] shadow-2xs transition cursor-pointer"
-                        >
-                          <span>Article Link</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-[#6D8196]" />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic block sm:inline text-center sm:text-left">No link</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Section B: Reviewed Articles */}
+          {/* Section A: Checked Articles */}
           <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
             <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
               <div className="flex items-center gap-2 sm:gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 font-bold">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Reviewed Articles</h2>
+                <h2 className="text-sm font-bold text-[#4A4A4A]">Checked Articles</h2>
                 <span className="px-2 py-0.5 text-xs font-extrabold bg-sky-100/60 text-sky-700 rounded-full">
                   {reports.teamLead.reviews.length}
                 </span>
               </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Articles inspected and evaluated</span>
+              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Articles reviewed, approved, or sent for redo</span>
             </div>
 
             {reports.teamLead.reviews.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No reviews conducted in this period.</div>
+              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No articles checked in this period.</div>
             ) : (
               <div className="divide-y divide-slate-100">
                 {reports.teamLead.reviews.map((item: any) => (
@@ -854,7 +844,7 @@ export default function ReportsPage() {
                         </span>
                       </div>
                       <p className="text-xs text-[#737373] line-clamp-2">Remarks: {item.suggestion}</p>
-                      <p className="text-[11px] text-slate-400">Reviewed on {new Date(item.reviewedAt).toLocaleDateString()}</p>
+                      <p className="text-[11px] text-slate-400">Checked on {new Date(item.reviewedAt).toLocaleDateString()}</p>
                     </div>
 
                     <div className="w-full sm:w-auto">
@@ -877,33 +867,85 @@ export default function ReportsPage() {
               </div>
             )}
           </div>
+
+          {/* Section B: Special Approvals Granted */}
+          {(reports.teamLead.specialApprovals?.length > 0 || isTeamLead) && (
+            <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
+              <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 font-bold">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <h2 className="text-sm font-bold text-[#4A4A4A]">Special Approvals</h2>
+                  <span className="px-2 py-0.5 text-xs font-extrabold bg-amber-100/60 text-amber-700 rounded-full">
+                    {reports.teamLead.specialApprovals?.length || 0}
+                  </span>
+                </div>
+                <span className="text-xs text-[#737373] font-medium hidden sm:inline">Pause-to-Pending &amp; edit requests approved</span>
+              </div>
+
+              {!reports.teamLead.specialApprovals?.length ? (
+                <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No special approvals granted in this period.</div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {reports.teamLead.specialApprovals.map((sa: any) => (
+                    <div key={sa.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#FAF9F5] transition-colors">
+                      <div className="space-y-1 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-[#4A4A4A] break-words">{sa.productName}</span>
+                          {sa.siteName && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
+                              {sa.siteName}
+                            </span>
+                          )}
+                          <span className="text-xs text-[#737373]">Writer: <strong className="text-[#4A4A4A]">{sa.writerName}</strong></span>
+                        </div>
+                        <p className="text-xs text-[#737373] break-words">Reason: {sa.reason}</p>
+                        <p className="text-[11px] text-slate-400">Approved on {new Date(sa.approvedAt).toLocaleDateString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* ───────────────────────────────────────────────────────────────── */}
-      {/* 3. LINKER WORK REPORT SECTION */}
+      {/* 3. LINKER WORK REPORT SECTION (Only Add Link, Update Link, Redirect Product) */}
       {/* ───────────────────────────────────────────────────────────────── */}
-      {isLinker && reports.linker && (
+      {(isLinker || (isAdminTarget && reports.linker && (reports.linker.linksAdded.length > 0 || reports.linker.linksUpdated.length > 0 || reports.linker.redirectedProducts.length > 0))) && (
         <div className="space-y-6 sm:space-y-8 animate-fadeIn">
           {/* Summary Metric Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-50 flex items-center justify-center mb-2 sm:mb-3">
-                <Package className="w-4 h-4 text-indigo-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalProductsAdded}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Products Added</p>
-              </div>
-            </div>
-
             <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-50 flex items-center justify-center mb-2 sm:mb-3">
                 <Link2 className="w-4 h-4 text-purple-600" />
               </div>
               <div>
                 <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalLinksAdded}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Links Configured</p>
+                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Links Added</p>
+              </div>
+            </div>
+
+            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 flex items-center justify-center mb-2 sm:mb-3">
+                <RefreshCw className="w-4 h-4 text-sky-600" />
+              </div>
+              <div>
+                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalLinksUpdated}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Links Updated</p>
+              </div>
+            </div>
+
+            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 flex items-center justify-center mb-2 sm:mb-3">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+              </div>
+              <div>
+                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalRedirected}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Redirected Products</p>
               </div>
             </div>
 
@@ -916,16 +958,6 @@ export default function ReportsPage() {
                 <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Accepted Links</p>
               </div>
             </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 flex items-center justify-center mb-2 sm:mb-3">
-                <Layers className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalUpdates}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Other Updates</p>
-              </div>
-            </div>
           </div>
 
           {/* Visual Analytics Graphs */}
@@ -934,71 +966,32 @@ export default function ReportsPage() {
               <ChartPieInteractive
                 data={reports.linker.statusDistribution || []}
                 title="Link Operations Distribution"
-                description="Verification states across configured product links"
-                centerLabel="Links"
+                description="Breakdown of added links, updated links, and redirected products"
+                centerLabel="Actions"
               />
             </div>
             <div className="min-h-[380px] flex flex-col">
               <ChartLineLabelCustom
                 data={reports.linker.monthlyTrend || []}
-                title="Link Configuration Trend"
-                description="Links configured over the last 6 months"
+                title="Link Activity Trend"
+                description="Add, update, and redirect operations over the last 6 months"
               />
             </div>
           </div>
 
-          {/* Section A: Products Added */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold">
-                  <Package className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Products Added</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-indigo-100/60 text-indigo-700 rounded-full">
-                  {reports.linker.productsAdded.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">New products registered in the pipeline</span>
-            </div>
-
-            {reports.linker.productsAdded.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No products added in this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.linker.productsAdded.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.name}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
-                          {item.categoryName}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400">Added on {new Date(item.createdAt).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section B: Links Added on Products */}
+          {/* Section A: Links Added */}
           <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
             <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
               <div className="flex items-center gap-2 sm:gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600 font-bold">
-                  <Link2 className="w-4 h-4" />
+                  <PlusCircle className="w-4 h-4" />
                 </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Links Added on Products</h2>
+                <h2 className="text-sm font-bold text-[#4A4A4A]">Add Link</h2>
                 <span className="px-2 py-0.5 text-xs font-extrabold bg-purple-100/60 text-purple-700 rounded-full">
                   {reports.linker.linksAdded.length}
                 </span>
               </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Affiliate & bridge links configured</span>
+              <span className="text-xs text-[#737373] font-medium hidden sm:inline">New affiliate &amp; bridge links added</span>
             </div>
 
             {reports.linker.linksAdded.length === 0 ? (
@@ -1038,23 +1031,26 @@ export default function ReportsPage() {
             )}
           </div>
 
-          {/* Section C: Other Work */}
-          {reports.linker.otherWork.length > 0 && (
-            <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-              <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 font-bold">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <h2 className="text-sm font-bold text-[#4A4A4A]">Other Work & Modifications</h2>
-                  <span className="px-2 py-0.5 text-xs font-extrabold bg-sky-100/60 text-sky-700 rounded-full">
-                    {reports.linker.otherWork.length}
-                  </span>
+          {/* Section B: Links Updated */}
+          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
+            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 font-bold">
+                  <RefreshCw className="w-4 h-4" />
                 </div>
+                <h2 className="text-sm font-bold text-[#4A4A4A]">Update Link</h2>
+                <span className="px-2 py-0.5 text-xs font-extrabold bg-sky-100/60 text-sky-700 rounded-full">
+                  {reports.linker.linksUpdated.length}
+                </span>
               </div>
+              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Existing links, statuses, or GEOs updated</span>
+            </div>
 
+            {reports.linker.linksUpdated.length === 0 ? (
+              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No link updates recorded in this period.</div>
+            ) : (
               <div className="divide-y divide-slate-100">
-                {reports.linker.otherWork.map((item: any) => (
+                {reports.linker.linksUpdated.map((item: any) => (
                   <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
                     <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1062,17 +1058,169 @@ export default function ReportsPage() {
                         <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
                           {item.siteName}
                         </span>
+                        {item.affiliateName && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                            {item.affiliateName}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-[#737373] break-words">{item.notes}</p>
-                      <p className="text-[11px] text-slate-400">Date: {new Date(item.updatedAt).toLocaleDateString()}</p>
+                      <p className="text-[11px] text-slate-400">Updated on {new Date(item.updatedAt).toLocaleDateString()}</p>
                     </div>
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+
+          {/* Section C: Redirected Products */}
+          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
+            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 font-bold">
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <h2 className="text-sm font-bold text-[#4A4A4A]">Redirect Product</h2>
+                <span className="px-2 py-0.5 text-xs font-extrabold bg-amber-100/60 text-amber-700 rounded-full">
+                  {reports.linker.redirectedProducts.length}
+                </span>
+              </div>
+              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Products &amp; links marked as REDIRECTED</span>
             </div>
-          )}
+
+            {reports.linker.redirectedProducts.length === 0 ? (
+              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No redirected products recorded in this period.</div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {reports.linker.redirectedProducts.map((item: any) => (
+                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
+                          {item.siteName}
+                        </span>
+                        {item.affiliateName && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                            {item.affiliateName}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          REDIRECTED
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#737373] break-words">{item.notes}</p>
+                      <p className="text-[11px] text-slate-400">Redirected on {new Date(item.redirectedAt).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
+
+      {/* ───────────────────────────────────────────────────────────────── */}
+      {/* 4. PRODUCT RESEARCHER WORK REPORT SECTION */}
+      {/* ───────────────────────────────────────────────────────────────── */}
+      {isProductResearcher && reports.researcher && (
+        <div className="space-y-6 sm:space-y-8 animate-fadeIn">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-50 flex items-center justify-center mb-2 sm:mb-3">
+                <Package className="w-4 h-4 text-indigo-600" />
+              </div>
+              <div>
+                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.researcher.metrics.totalProductsAdded}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Products Researched</p>
+              </div>
+            </div>
+
+            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 flex items-center justify-center mb-2 sm:mb-3">
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.researcher.metrics.highTrendCount}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">High Trend Picks</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            <div className="min-h-[380px] flex flex-col">
+              <ChartPieInteractive
+                data={reports.researcher.statusDistribution || []}
+                title="Research Trend Breakdown"
+                description="High-trend vs standard product discoveries"
+                centerLabel="Products"
+              />
+            </div>
+            <div className="min-h-[380px] flex flex-col">
+              <ChartLineLabelCustom
+                data={reports.researcher.monthlyTrend || []}
+                title="Product Research Trend"
+                description="Products researched over the last 6 months"
+              />
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
+            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold">
+                  <Package className="w-4 h-4" />
+                </div>
+                <h2 className="text-sm font-bold text-[#4A4A4A]">Researched Products</h2>
+                <span className="px-2 py-0.5 text-xs font-extrabold bg-indigo-100/60 text-indigo-700 rounded-full">
+                  {reports.researcher.productsAdded.length}
+                </span>
+              </div>
+            </div>
+
+            {reports.researcher.productsAdded.length === 0 ? (
+              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No products researched in this period.</div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {reports.researcher.productsAdded.map((item: any) => (
+                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.name}</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
+                          {item.siteName}
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
+                          {item.categoryName}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400">Added on {new Date(item.createdAt).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {isAdminTarget &&
+        !reports.writer?.newArticles?.length &&
+        !reports.writer?.updates?.length &&
+        !reports.writer?.fixes?.length &&
+        !reports.teamLead?.reviews?.length &&
+        !reports.teamLead?.specialApprovals?.length &&
+        !reports.linker?.linksAdded?.length &&
+        !reports.linker?.linksUpdated?.length &&
+        !reports.linker?.redirectedProducts?.length && (
+          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 p-10 text-center space-y-2 shadow-2xs">
+            <FileText className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-sm font-bold text-[#4A4A4A]">No work entries in this period</p>
+            <p className="text-xs text-[#737373]">
+              Select a specific team member above or expand the date period to inspect Writer, Team Lead, or Linker reports.
+            </p>
+          </div>
+        )}
     </div>
   );
 }
