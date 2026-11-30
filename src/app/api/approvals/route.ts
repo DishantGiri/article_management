@@ -5,7 +5,31 @@ import { sendRealtimeNotification } from "@/lib/notifier";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { delByPattern } from "@/lib/redis";
+import { syncArticleToEs } from "@/lib/elasticsearch";
 import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
+
+function broadcastArticleStatusUpdate(updated: unknown, id: string) {
+  try {
+    const baseUrl = (process.env.NEXTAUTH_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || "3022"}`).replace(/\/$/, "");
+    const secret = process.env.NEXTAUTH_SECRET;
+    fetch(`${baseUrl}/notify`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${secret}`,
+      },
+      body: JSON.stringify({
+        broadcast: true,
+        type: "ARTICLE_STATUS_UPDATED",
+        id,
+        createdAt: new Date().toISOString(),
+        data: updated,
+      }),
+    }).catch(() => {});
+  } catch {
+    // Ignore broadcast errors
+  }
+}
 
 // POST /api/approvals - Team Lead approves/rejects edit request on an approved article
 export async function POST(req: NextRequest) {
@@ -54,14 +78,19 @@ export async function POST(req: NextRequest) {
 
     const approverRole = userRole === "SUPER_ADMIN" ? "Super Admin" : userRole === "ADMIN" ? "Admin" : "Team Lead";
     const approverName = session.user.name || approverRole;
+    const isPauseToPendingRequest = article.status === "IN_PROGRESS" || article.status === "REDO";
 
-    // ─── ACTION: REJECT UPDATE REQUEST ─────────────────────────────
+    // ─── ACTION: REJECT REQUEST ────────────────────────────────────
     if (action === "REJECT") {
-      await prisma.article.update({
+      const updated = await prisma.article.update({
         where: { id: targetArticleId },
         data: {
           specialApprovalRequested: false,
           specialApprovalRequestReason: null,
+        },
+        include: {
+          product: { select: { name: true } },
+          writer: { select: { id: true, name: true } },
         },
       });
 
@@ -72,9 +101,14 @@ export async function POST(req: NextRequest) {
           updatedById: approvedById,
           oldStatus: article.status,
           newStatus: article.status,
-          notes: `Update request rejected by ${approverRole} ${approverName}. Note: ${reason || "Declined"}`,
+          notes: `${isPauseToPendingRequest ? "Special approval pause request" : "Update request"} rejected by ${approverRole} ${approverName}. Note: ${reason || "Declined"}`,
         },
       });
+
+      Promise.all([
+        delByPattern("dashboard:*"),
+        delByPattern("articles:*"),
+      ]).catch(() => {});
 
       // Notify the writer
       if (article.writer?.id) {
@@ -83,16 +117,26 @@ export async function POST(req: NextRequest) {
             recipientId: article.writer.id,
             senderId: approvedById,
             type: "ARTICLE_SUGGESTION",
-            message: `Your request to update the article for "${article.product.name}" was DECLINED by ${approverRole} ${approverName}. Reason: ${reason || "No reason provided"}`,
+            message: isPauseToPendingRequest
+              ? `Your special approval request to move "${article.product.name}" to Pending was DECLINED by ${approverRole} ${approverName}. Reason: ${reason || "No reason provided"}`
+              : `Your request to update the article for "${article.product.name}" was DECLINED by ${approverRole} ${approverName}. Reason: ${reason || "No reason provided"}`,
           },
         });
         await sendRealtimeNotification(article.writer.id, notif);
       }
 
+      broadcastArticleStatusUpdate(updated, updated.id);
       return NextResponse.json({ success: true, rejected: true }, { status: 200 });
     }
 
-    // ─── ACTION: APPROVE UPDATE REQUEST (Reopen Article) ───────────
+    // ─── ACTION: APPROVE REQUEST ───────────────────────────────────
+    const approvalReason =
+      reason ||
+      article.specialApprovalRequestReason ||
+      (isPauseToPendingRequest
+        ? "Approved to pause as Pending (cannot complete right now)"
+        : "Approved for update and revisions");
+
     const approval = await prisma.specialApproval.upsert({
       where: { articleId: targetArticleId },
       create: {
@@ -100,25 +144,39 @@ export async function POST(req: NextRequest) {
         approvedById: approvedById,
         writerName: article.writer?.name || "Unknown",
         productName: article.product.name,
-        reason: reason || "Approved for update and revisions",
+        reason: approvalReason,
       },
       update: {
         approvedById: approvedById,
         writerName: article.writer?.name || "Unknown",
         productName: article.product.name,
-        reason: reason || "Approved for update and revisions",
+        reason: approvalReason,
         approvedAt: new Date(),
       },
     });
 
-    // Reopen article to IN_PROGRESS so the writer can now edit and resubmit
+    // Calculate elapsed time if pausing an active in-progress/revision article so progress isn't lost
+    let pauseTimeData: { writingTimeMin?: number; updateTimeMin?: number } = {};
+    if (isPauseToPendingRequest && article.startedAt) {
+      const elapsedMin = Math.max(0, Math.round((Date.now() - article.startedAt.getTime()) / 60000));
+      if (article.status === "REDO") {
+        pauseTimeData = { updateTimeMin: (article.updateTimeMin || 0) + elapsedMin };
+      } else {
+        pauseTimeData = { writingTimeMin: (article.writingTimeMin || 0) + elapsedMin };
+      }
+    }
+
+    // For IN_PROGRESS/REDO (writer cannot complete now): move to PENDING and keep writerId so writer can continue anytime.
+    // For APPROVED (writer requested edit): unlock back to IN_PROGRESS.
+    const nextStatus = isPauseToPendingRequest ? "PENDING" : "IN_PROGRESS";
     const updated = await prisma.article.update({
       where: { id: targetArticleId },
       data: {
-        status: "IN_PROGRESS",
-        startedAt: new Date(),
+        status: nextStatus,
+        startedAt: isPauseToPendingRequest ? null : new Date(),
         specialApprovalRequested: false,
         specialApprovalRequestReason: null,
+        ...pauseTimeData,
       },
       include: {
         product: { select: { name: true } },
@@ -132,15 +190,19 @@ export async function POST(req: NextRequest) {
         articleId: targetArticleId,
         updatedById: approvedById,
         oldStatus: article.status,
-        newStatus: "IN_PROGRESS",
-        notes: `Update request approved by ${approverRole} ${approverName}. Article unlocked for writer ${article.writer?.name || ""}. Reason: ${reason || "Approved for revisions"}`,
+        newStatus: nextStatus,
+        notes: isPauseToPendingRequest
+          ? `Special approval granted by ${approverRole} ${approverName}. Article moved to Pending so writer ${article.writer?.name || ""} can continue anytime. Reason: ${approvalReason}`
+          : `Update request approved by ${approverRole} ${approverName}. Article unlocked for writer ${article.writer?.name || ""}. Reason: ${approvalReason}`,
       },
     });
 
     Promise.all([
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
+      delByPattern("calendar:*"),
     ]).catch(() => {});
+    syncArticleToEs(updated.id).catch(() => {});
 
     // Notify the writer
     if (article.writer?.id) {
@@ -149,35 +211,17 @@ export async function POST(req: NextRequest) {
           recipientId: article.writer.id,
           senderId: approvedById,
           type: "APPROVAL_GRANTED",
-          message: `Your request to update the approved article for "${article.product.name}" was APPROVED by ${approverRole} ${approverName}. The article is now unlocked for you to edit.`,
+          message: isPauseToPendingRequest
+            ? `Your special approval request for "${article.product.name}" was APPROVED by ${approverRole} ${approverName}. The article is now Pending and you can continue it anytime.`
+            : `Your request to update the approved article for "${article.product.name}" was APPROVED by ${approverRole} ${approverName}. The article is now unlocked for you to edit.`,
         },
       });
       await sendRealtimeNotification(article.writer.id, notif);
     }
 
-    // Broadcast status change to connected clients
-    try {
-      const baseUrl = (process.env.NEXTAUTH_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || "3022"}`).replace(/\/$/, "");
-      const secret = process.env.NEXTAUTH_SECRET;
-      fetch(`${baseUrl}/notify`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${secret}`,
-        },
-        body: JSON.stringify({
-          broadcast: true,
-          type: "ARTICLE_STATUS_UPDATED",
-          id: updated.id,
-          createdAt: new Date().toISOString(),
-          data: updated,
-        }),
-      }).catch(() => { });
-    } catch {
-      // Ignore broadcast errors
-    }
+    broadcastArticleStatusUpdate(updated, updated.id);
 
-    return NextResponse.json(approval, { status: 200 });
+    return NextResponse.json({ ...approval, newStatus: nextStatus }, { status: 200 });
   } catch (err) {
     console.error("[POST /api/approvals]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

@@ -108,14 +108,29 @@ export async function GET(req: NextRequest) {
           })
         : Promise.resolve([]),
 
-      // WRITER & TEAM_LEAD: Pending articles on their assigned sites
+      // WRITER & TEAM_LEAD: Pending articles (including writer's paused PENDING articles ready to continue anytime)
       role === "WRITER" || role === "TEAM_LEAD"
         ? prisma.article.findMany({
           where: {
             status: "PENDING",
-            ...(role === "WRITER" || role === "TEAM_LEAD" ? { product: { siteId: { in: allowedSiteIds } } } : {}),
+            ...(role === "WRITER"
+              ? {
+                  OR: [
+                    { writerId: userId },
+                    { writerId: null, product: { siteId: { in: allowedSiteIds } } },
+                  ],
+                }
+              : { product: { siteId: { in: allowedSiteIds } } }),
           },
           include: {
+            writer: { select: { id: true, name: true } },
+            specialApproval: {
+              select: {
+                reason: true,
+                approvedAt: true,
+                approvedBy: { select: { name: true } },
+              },
+            },
             product: {
               include: {
                 site: { select: { id: true, name: true } },
@@ -124,7 +139,11 @@ export async function GET(req: NextRequest) {
               },
             },
           },
-          take: 50,
+          orderBy: [
+            { writerId: "desc" },
+            { updatedAt: "desc" },
+          ],
+          take: 60,
         })
         : Promise.resolve([]),
 

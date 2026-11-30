@@ -220,13 +220,18 @@ export async function PATCH(
       }
     }
 
-    // Prevent writer from editing someone else's active article (allow if PENDING so writer can pick it up)
-    if (activeUserRole === "WRITER" && existing.writerId && existing.writerId !== activeUserId && existing.status !== "PENDING") {
+    // Prevent writer from modifying or claiming someone else's assigned/active article
+    if (activeUserRole === "WRITER" && existing.writerId && existing.writerId !== activeUserId) {
       const siteSuffix = existing.product?.site?.name ? ` on site ${existing.product.site.name}` : "";
       const activeWriterName = existing.writer?.name;
       const writerDesc = activeWriterName ? `writer ${activeWriterName}` : "another writer";
 
-      if (existing.status === "IN_PROGRESS") {
+      if (existing.status === "PENDING") {
+        return NextResponse.json(
+          { error: `This pending article is reserved for ${writerDesc}${siteSuffix}.` },
+          { status: 403 }
+        );
+      } else if (existing.status === "IN_PROGRESS") {
         return NextResponse.json(
           { error: `This product is currently being written by ${writerDesc}${siteSuffix}.` },
           { status: 403 }
@@ -374,13 +379,18 @@ export async function PATCH(
         );
       }
 
-      // If this specific article already has another writer assigned and is not PENDING:
-      if (existing.writerId && existing.writerId !== String(writerId) && existing.status !== "PENDING") {
+      // If this specific article already has another writer assigned (even if paused as PENDING):
+      if (existing.writerId && existing.writerId !== String(writerId)) {
         const siteSuffix = existing.product?.site?.name ? ` on site ${existing.product.site.name}` : "";
         const activeWriterName = existing.writer?.name;
         const writerDesc = activeWriterName ? `writer ${activeWriterName}` : "another writer";
 
-        if (existing.status === "IN_PROGRESS") {
+        if (existing.status === "PENDING") {
+          return NextResponse.json(
+            { error: `This pending article is assigned to ${writerDesc}${siteSuffix}.` },
+            { status: 400 }
+          );
+        } else if (existing.status === "IN_PROGRESS") {
           return NextResponse.json(
             { error: `This product is currently being written by ${writerDesc}${siteSuffix}.` },
             { status: 400 }
@@ -536,7 +546,7 @@ export async function PATCH(
       if (existing.status === "REDO") {
         updateTimeMin = (existing.updateTimeMin || 0) + elapsedMin;
       } else {
-        writingTimeMin = elapsedMin;
+        writingTimeMin = (existing.writingTimeMin || 0) + elapsedMin;
       }
       productCreatedAt = completedAt;
     }
@@ -693,28 +703,53 @@ export async function PATCH(
       }
     }
 
-    // Notify Admins and Super Admins if Special Approval / Article Update Approval is requested
-    if (specialApprovalRequested && !existing.specialApprovalRequested) {
+    // Notify Admins, Super Admins, and assigned Team Leads if Special Approval is requested (once per recipient)
+    if (specialApprovalRequested === true && !existing.specialApprovalRequested) {
       try {
-        const admins = await prisma.user.findMany({
-          where: { role: { in: ["ADMIN", "SUPER_ADMIN", "TEAM_LEAD"] } },
-          select: { id: true },
-        });
         const writerName = updated.writer?.name || session.user.name || "A writer";
         const reasonText = specialApprovalRequestReason || "No reason provided";
-        for (const admin of admins) {
-          const notif = await prisma.notification.create({
-            data: {
-              recipientId: admin.id,
-              senderId: activeUserId,
-              type: "ARTICLE_SUGGESTION",
-              message: `${writerName} requested article update approval for "${updated.product.name}". Reason: ${reasonText}`,
+        const isPauseRequest = existing.status === "IN_PROGRESS" || existing.status === "REDO";
+        const notifMessage = isPauseRequest
+          ? `${writerName} requested Special Approval to move "${updated.product.name}" to Pending (cannot complete right now). Reason: ${reasonText}`
+          : `${writerName} requested article update approval for "${updated.product.name}". Reason: ${reasonText}`;
+
+        const writerIdToQuery = updated.writerId || existing.writerId || activeUserId;
+        const notifiedIds = new Set<string>();
+
+        if (writerIdToQuery) {
+          const writer = await prisma.user.findUnique({
+            where: { id: writerIdToQuery },
+            select: {
+              teamLeadId: true,
+              writerTeamLeads: { select: { teamLeadId: true } },
             },
           });
-          await sendRealtimeNotification(admin.id, notif);
+          for (const tlId of getWriterTeamLeadIds(writer)) {
+            if (tlId !== activeUserId) notifiedIds.add(tlId);
+          }
+        }
+
+        const admins = await prisma.user.findMany({
+          where: { role: { in: ["ADMIN", "SUPER_ADMIN"] } },
+          select: { id: true },
+        });
+        for (const admin of admins) {
+          if (admin.id !== activeUserId) notifiedIds.add(admin.id);
+        }
+
+        for (const recipientId of notifiedIds) {
+          const notif = await prisma.notification.create({
+            data: {
+              recipientId,
+              senderId: activeUserId,
+              type: "ARTICLE_SUGGESTION",
+              message: notifMessage,
+            },
+          });
+          await sendRealtimeNotification(recipientId, notif);
         }
       } catch (notifErr) {
-        console.error("Failed to notify Admins for approval request:", notifErr);
+        console.error("Failed to notify Admins/Team Leads for special approval request:", notifErr);
       }
     }
 
@@ -736,25 +771,6 @@ export async function PATCH(
         }
       } catch (notifErr) {
         console.error("Failed to notify Team Lead on article start:", notifErr);
-      }
-    }
-
-    // Notify Team Lead if Writer requested permission to update an approved/old article
-    if (specialApprovalRequested === true && !existing.specialApprovalRequested) {
-      try {
-        const writerIdToQuery = updated.writerId || existing.writerId || activeUserId;
-        if (writerIdToQuery) {
-          const reasonText = specialApprovalRequestReason || "Requested edit permission on approved article";
-          await notifyWriterTeamLeads(
-            writerIdToQuery,
-            activeUserId,
-            updated.writer?.name || session.user.name || "A writer",
-            (writerName) =>
-              `Update Request: Writer ${writerName} requested permission to edit approved article "${updated.product.name}". Reason: ${reasonText}`
-          );
-        }
-      } catch (notifErr) {
-        console.error("Failed to notify Team Lead on update request:", notifErr);
       }
     }
 
@@ -900,7 +916,16 @@ export async function PATCH(
         changeNotes.push(`Priority changed from ${existing.priority} to ${updated.priority}`);
       }
       if (existing.specialApprovalRequested !== updated.specialApprovalRequested) {
-        changeNotes.push(updated.specialApprovalRequested ? "Requested special approval" : "Cleared special approval request");
+        if (updated.specialApprovalRequested) {
+          const isPauseHold = existing.status === "IN_PROGRESS" || existing.status === "REDO";
+          changeNotes.push(
+            isPauseHold
+              ? `Requested special approval to move to Pending (${updated.specialApprovalRequestReason || "no reason"})`
+              : "Requested special approval"
+          );
+        } else {
+          changeNotes.push("Cleared special approval request");
+        }
       }
       if (status === "REDO" && suggestion) {
         changeNotes.push(`Feedback: ${suggestion}`);

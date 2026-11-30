@@ -131,6 +131,17 @@ export function getNotificationTargetUrl(
     return buildTargetUrl("/articles", primaryItem, { status: "COMPLETED" });
   }
 
+  // 6b. ARTICLE: SPECIAL APPROVAL GRANTED TO PAUSE AS PENDING
+  if (
+    lowerMsg.includes("now pending") ||
+    lowerMsg.includes("continue it anytime")
+  ) {
+    if (role === "LINKER") {
+      return buildTargetUrl("/links", primaryItem);
+    }
+    return buildTargetUrl("/articles", primaryItem, { status: "PENDING" });
+  }
+
   // 7. ARTICLE: APPROVED (Initial article approval)
   if (
     lowerMsg.includes("was approved") ||

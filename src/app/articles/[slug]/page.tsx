@@ -458,6 +458,96 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
   const writerRemarks = writerRemarkHistoryItem?.notes?.split("Writer remarks:")?.[1]?.trim() || "";
   const writerRemarksDate = writerRemarkHistoryItem?.updatedAt || article.updatedAt;
 
+  const handleSpecialApprovalDecision = async (action: "APPROVE" | "REJECT", isPauseMode: boolean) => {
+    try {
+      const res = await fetch("/api/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          articleId: article.id,
+          reason:
+            action === "APPROVE"
+              ? article.specialApprovalRequestReason || (isPauseMode ? "Approved to pause as Pending" : "Approved edit request")
+              : "Declined by Team Lead",
+          action,
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to process approval request");
+      }
+      if (action === "APPROVE") {
+        toast.success(
+          isPauseMode
+            ? "Approved! Article moved to Pending so the writer can continue anytime."
+            : "Article unlocked! Reopened for writer to edit."
+        );
+      } else {
+        toast.success("Special approval request declined.");
+      }
+      const refreshRes = await fetch(`/api/articles/${article.id}?userId=${currentUserId}`);
+      const freshData = await refreshRes.json();
+      if (!freshData.error) setArticle(freshData);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to process approval request");
+    }
+  };
+
+  const renderSpecialApprovalRequestCard = (mode: "PAUSE" | "EDIT") => {
+    const isPauseMode = mode === "PAUSE";
+    return (
+      <div className="p-5 bg-amber-50/90 dark:bg-slate-850 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-3.5 shadow-2xs">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-400 font-bold text-xs">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            <span>
+              {isPauseMode
+                ? "Writer Requested Special Approval (Move to Pending)"
+                : "Writer Requested Permission to Edit Approved Article"}
+            </span>
+          </div>
+          <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60">
+            Pending Decision
+          </span>
+        </div>
+
+        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+          Writer <strong className="text-slate-900 dark:text-white">{article.writer?.name || "Assigned Writer"}</strong>{" "}
+          {isPauseMode
+            ? "cannot complete this article right now and is requesting Special Approval to move it to Pending so they can pick up other tasks and continue anytime."
+            : "is requesting permission from the Team Lead to reopen and make modifications to this finalized article."}
+        </p>
+
+        <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-amber-200/80 dark:border-amber-800/60 text-xs font-medium space-y-1">
+          <span className="font-bold block text-amber-800 dark:text-amber-400 text-[10px] uppercase tracking-wider">
+            Writer&apos;s Explanation / Reason:
+          </span>
+          <p className="italic text-slate-800 dark:text-slate-100 font-semibold">
+            &quot;{article.specialApprovalRequestReason || "No specific reason provided"}&quot;
+          </p>
+        </div>
+
+        {isManager && (
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <button
+              onClick={() => handleSpecialApprovalDecision("APPROVE", isPauseMode)}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <Check className="w-3.5 h-3.5 stroke-[3]" />
+              {isPauseMode ? "Approve & Move to Pending" : "Approve & Unlock Article for Writer"}
+            </button>
+            <button
+              onClick={() => handleSpecialApprovalDecision("REJECT", isPauseMode)}
+              className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+            >
+              Decline Request
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1500px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950 text-[#4A4A4A] dark:text-slate-100 space-y-6">
       {/* ─── TOP ACTION BAR ────────────────────────────────────────── */}
@@ -978,6 +1068,8 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                     <Lock className="w-3.5 h-3.5 text-slate-400" />
                     <span>Review commands locked. Unlocks automatically when writer submits their revised draft.</span>
                   </div>
+
+                  {article.specialApprovalRequested && renderSpecialApprovalRequestCard("PAUSE")}
                 </div>
               )}
 
@@ -986,24 +1078,34 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                 <div className="p-4 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl space-y-2">
                   <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-xs">
                     <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                    <span>Article Pending Assignment</span>
+                    <span>
+                      {article.writer?.name
+                        ? `Pending (Paused / Assigned to ${article.writer.name})`
+                        : "Article Pending Assignment"}
+                    </span>
                   </div>
                   <p className="text-xs text-amber-900 dark:text-amber-100 font-medium leading-relaxed">
-                    This article has not been claimed or written yet. Review controls will become available once an eligible writer claims the assignment and submits their completed article document.
+                    {article.writer?.name
+                      ? `This article is currently Pending and assigned to ${article.writer.name}. They can continue writing it anytime from their workspace or the Articles page.`
+                      : "This article has not been claimed or written yet. Review controls will become available once an eligible writer claims the assignment and submits their completed article document."}
                   </p>
                 </div>
               )}
 
               {/* STATE 4: IN PROGRESS */}
               {article.status === "IN_PROGRESS" && (
-                <div className="p-4 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 rounded-2xl space-y-2">
-                  <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-bold text-xs">
-                    <PenTool className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span>Drafting in Progress</span>
+                <div className="space-y-4">
+                  <div className="p-4 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 rounded-2xl space-y-2">
+                    <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300 font-bold text-xs">
+                      <PenTool className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <span>Drafting in Progress</span>
+                    </div>
+                    <p className="text-xs text-blue-900 dark:text-blue-100 font-medium leading-relaxed">
+                      Writer <strong className="text-slate-900 dark:text-white">{article.writer?.name || "Assigned Writer"}</strong> is actively working on this article. {isManager ? "The live stopwatch is running. Review controls will unlock as soon as the article is submitted." : "Review controls will unlock as soon as the article is submitted."}
+                    </p>
                   </div>
-                  <p className="text-xs text-blue-900 dark:text-blue-100 font-medium leading-relaxed">
-                    Writer <strong className="text-slate-900 dark:text-white">{article.writer?.name || "Assigned Writer"}</strong> is actively working on this article. {isManager ? "The live stopwatch is running. Review controls will unlock as soon as the article is submitted." : "Review controls will unlock as soon as the article is submitted."}
-                  </p>
+
+                  {article.specialApprovalRequested && renderSpecialApprovalRequestCard("PAUSE")}
                 </div>
               )}
 
@@ -1011,82 +1113,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
               {article.status === "APPROVED" && (
                 <div className="space-y-4">
                   {article.specialApprovalRequested ? (
-                    <div className="p-5 bg-amber-50/90 dark:bg-slate-850 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-3.5 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-amber-800 dark:text-amber-400 font-bold text-xs">
-                          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
-                          <span>Writer Requested Permission to Edit Approved Article</span>
-                        </div>
-                        <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/60">
-                          Pending Decision
-                        </span>
-                      </div>
-
-                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
-                        Writer <strong className="text-slate-900 dark:text-white">{article.writer?.name || "Assigned Writer"}</strong> is requesting permission from the Team Lead to reopen and make modifications to this finalized article.
-                      </p>
-
-                      <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-amber-200/80 dark:border-amber-800/60 text-xs font-medium space-y-1">
-                        <span className="font-bold block text-amber-800 dark:text-amber-400 text-[10px] uppercase tracking-wider">Writer&apos;s Explanation / Reason:</span>
-                        <p className="italic text-slate-800 dark:text-slate-100 font-semibold">&quot;{article.specialApprovalRequestReason || "No specific reason provided"}&quot;</p>
-                      </div>
-
-                      {isManager && (
-                        <div className="flex flex-wrap gap-2.5 pt-1">
-                          <button
-                            onClick={async () => {
-                              try {
-                                const res = await fetch("/api/approvals", {
-                                  method: "POST",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({
-                                    articleId: article.id,
-                                    reason: article.specialApprovalRequestReason || "Approved edit request",
-                                    action: "APPROVE",
-                                  }),
-                                });
-                                if (!res.ok) throw new Error("Failed to approve update request");
-                                toast.success("Article unlocked! Reopened for writer to edit.");
-                                const refreshRes = await fetch(`/api/articles/${article.id}?userId=${currentUserId}`);
-                                const freshData = await refreshRes.json();
-                                setArticle(freshData);
-                              } catch (e: any) {
-                                toast.error(e.message || "Failed to approve update");
-                              }
-                            }}
-                            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            Approve & Unlock Article for Writer
-                          </button>
-                          <button
-                            onClick={async () => {
-                              try {
-                                const res = await fetch("/api/approvals", {
-                                  method: "POST",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({
-                                    articleId: article.id,
-                                    reason: "Declined by Team Lead",
-                                    action: "REJECT",
-                                  }),
-                                });
-                                if (!res.ok) throw new Error("Failed to decline request");
-                                toast.success("Update request declined.");
-                                const refreshRes = await fetch(`/api/articles/${article.id}?userId=${currentUserId}`);
-                                const freshData = await refreshRes.json();
-                                setArticle(freshData);
-                              } catch (e: any) {
-                                toast.error(e.message || "Failed to decline update");
-                              }
-                            }}
-                            className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
-                          >
-                            Decline Request
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    renderSpecialApprovalRequestCard("EDIT")
                   ) : (
                     <div className="p-4 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 rounded-2xl space-y-3">
                       <div className="flex items-center justify-between">
@@ -1322,12 +1349,16 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
               )}
 
               {/* Special Approval Pending */}
-              {article.specialApprovalRequested && !article.specialApproval && (
+              {article.specialApprovalRequested && (
                 <div className="p-4 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl space-y-2 shadow-2xs">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-xs">
                       <Flag className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                      <span>Special Approval Requested (No-Link Exemption)</span>
+                      <span>
+                        {article.status === "IN_PROGRESS" || article.status === "REDO"
+                          ? "Special Approval Requested (Pause to Pending)"
+                          : "Special Approval Requested"}
+                      </span>
                     </div>
                     <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold border border-amber-300 dark:border-amber-800">
                       Awaiting Team Lead

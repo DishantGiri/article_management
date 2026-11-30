@@ -1440,13 +1440,20 @@ function ArticlesContent() {
                                     toast.error("Failed to start writing");
                                   }
                                 }}
+                                title={
+                                  hasActiveAssignment
+                                    ? "Complete or pause your active article before continuing another"
+                                    : a.writer?.id === currentUserId
+                                      ? "Continue writing this pending article"
+                                      : "Claim and start writing"
+                                }
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${!hasActiveAssignment
                                     ? "bg-[#6D8196] text-white hover:bg-[#5A6D81] cursor-pointer shadow-xs"
                                     : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
                                   }`}
                               >
                                 <PlayCircle className="w-3.5 h-3.5" />
-                                Write
+                                {a.writer?.id === currentUserId ? "Continue" : "Write"}
                               </button>
                             )}
 
@@ -1456,28 +1463,39 @@ function ArticlesContent() {
                                 {a.specialApprovalRequested && (
                                   <button
                                     onClick={async () => {
+                                      const isPauseHold = status === "IN_PROGRESS" || status === "REDO";
                                       try {
                                         const res = await fetch("/api/approvals", {
                                           method: "POST",
                                           headers: { "Content-Type": "application/json" },
                                           body: JSON.stringify({
                                             articleId: a.id,
-                                            reason: a.specialApprovalRequestReason || "Approved edit request",
+                                            reason: a.specialApprovalRequestReason || (isPauseHold ? "Approved to pause as Pending" : "Approved edit request"),
                                             action: "APPROVE",
                                           }),
                                         });
-                                        if (!res.ok) throw new Error("Failed to approve update request");
-                                        toast.success(`Unlocked article for ${a.writer?.name || "writer"} to edit!`);
+                                        if (!res.ok) throw new Error("Failed to approve request");
+                                        toast.success(
+                                          isPauseHold
+                                            ? `Approved! "${a.product?.name}" moved to Pending so ${a.writer?.name || "the writer"} can continue anytime.`
+                                            : `Unlocked article for ${a.writer?.name || "writer"} to edit!`
+                                        );
                                         fetchArticlesList();
                                       } catch (e: any) {
-                                        toast.error(e.message || "Failed to approve update");
+                                        toast.error(e.message || "Failed to approve request");
                                       }
                                     }}
                                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all text-[11px] font-bold whitespace-nowrap cursor-pointer shadow-2xs shrink-0"
-                                    title={a.specialApprovalRequestReason ? `Writer note: "${a.specialApprovalRequestReason}"` : "Approve writer's edit request"}
+                                    title={
+                                      a.specialApprovalRequestReason
+                                        ? `Writer note: "${a.specialApprovalRequestReason}"`
+                                        : status === "IN_PROGRESS" || status === "REDO"
+                                          ? "Approve special approval & move to Pending"
+                                          : "Approve writer's edit request"
+                                    }
                                   >
                                     <Check className="w-3 h-3 stroke-[3]" />
-                                    Approve Edit
+                                    {status === "IN_PROGRESS" || status === "REDO" ? "Approve Pending" : "Approve Edit"}
                                   </button>
                                 )}
 
