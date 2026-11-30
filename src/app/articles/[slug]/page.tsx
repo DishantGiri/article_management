@@ -39,10 +39,11 @@ import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
 import FormattedRemarks, { formatRemarkDate } from "@/components/FormattedRemarks";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
+import { normalizeArticleStatus } from "@/lib/article-status";
 
 interface Article {
   id: string;
-  status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO";
+  status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO" | "REDIRECTED" | "UPDATED";
   articleLink?: string;
   country?: string;
   startedAt?: string;
@@ -656,40 +657,51 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
 
         <div className="flex items-center gap-3">
           {/* Status Badge */}
-          <span
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs border ${article.status === "IN_PROGRESS"
-                ? "bg-blue-50 text-blue-700 border-blue-200"
-                : article.status === "REDO"
-                  ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
-                  : article.status === "APPROVED"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : article.status === "COMPLETED"
-                      ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                      : "bg-amber-50 text-amber-700 border-amber-200"
-              }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${article.status === "IN_PROGRESS"
-                  ? "bg-blue-500 animate-pulse"
-                  : article.status === "REDO"
-                    ? "bg-rose-500 animate-ping"
-                    : article.status === "APPROVED"
-                      ? "bg-emerald-500"
-                      : article.status === "COMPLETED"
-                        ? "bg-indigo-500"
-                        : "bg-amber-500"
-                }`}
-            />
-            {article.status === "IN_PROGRESS"
-              ? "In Progress"
-              : article.status === "REDO"
-                ? "Needs Changes / Redo"
-                : article.status === "COMPLETED"
-                  ? "Completed (Awaiting Review)"
-                  : article.status === "APPROVED"
-                    ? "Approved"
-                    : "Pending Writer"}
-          </span>
+          {(() => {
+            const displayStatus = normalizeArticleStatus(article.status, article.articleLink);
+            return (
+              <span
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs border ${displayStatus === "IN_PROGRESS"
+                    ? "bg-blue-50 text-blue-700 border-blue-200"
+                    : displayStatus === "REDO"
+                      ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
+                      : displayStatus === "APPROVED"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : displayStatus === "COMPLETED"
+                          ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                          : displayStatus === "UPDATED"
+                            ? "bg-cyan-50 text-cyan-700 border-cyan-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                  }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${displayStatus === "IN_PROGRESS"
+                      ? "bg-blue-500 animate-pulse"
+                      : displayStatus === "REDO"
+                        ? "bg-rose-500 animate-ping"
+                        : displayStatus === "APPROVED"
+                          ? "bg-emerald-500"
+                          : displayStatus === "COMPLETED"
+                            ? "bg-indigo-500"
+                            : displayStatus === "UPDATED"
+                              ? "bg-cyan-500"
+                              : "bg-amber-500"
+                    }`}
+                />
+                {displayStatus === "IN_PROGRESS"
+                  ? "In Progress"
+                  : displayStatus === "REDO"
+                    ? "Needs Changes / Redo"
+                    : displayStatus === "COMPLETED"
+                      ? "Completed (Awaiting Review)"
+                      : displayStatus === "APPROVED"
+                        ? "Approved"
+                        : displayStatus === "UPDATED"
+                          ? "Updated"
+                          : "Pending Writer"}
+              </span>
+            );
+          })()}
         </div>
       </div>
 
@@ -1061,12 +1073,13 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                 </div>
 
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg">
-                  {article.status}
+                  {normalizeArticleStatus(article.status, article.articleLink)}
                 </span>
               </div>
 
-              {/* STATE 1: READY FOR REVIEW (COMPLETED) */}
-              {article.status === "COMPLETED" && (
+              {/* STATE 1: READY FOR REVIEW (COMPLETED OR UPDATED) */}
+              {(normalizeArticleStatus(article.status, article.articleLink) === "COMPLETED" ||
+                normalizeArticleStatus(article.status, article.articleLink) === "UPDATED") && (
                 <div className="space-y-4">
                   <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 rounded-xl flex items-center gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
@@ -1191,7 +1204,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
               )}
 
               {/* STATE 3: PENDING WRITER */}
-              {article.status === "PENDING" && (
+              {normalizeArticleStatus(article.status, article.articleLink) === "PENDING" && (
                 <div className="p-4 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 rounded-2xl space-y-2">
                   <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-xs">
                     <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />

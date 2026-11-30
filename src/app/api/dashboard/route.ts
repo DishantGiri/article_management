@@ -113,6 +113,7 @@ export async function GET(req: NextRequest) {
         ? prisma.article.findMany({
           where: {
             status: "PENDING",
+            AND: [{ OR: [{ articleLink: null }, { articleLink: "" }] }],
             ...(role === "WRITER"
               ? {
                   OR: [

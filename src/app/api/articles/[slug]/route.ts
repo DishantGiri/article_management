@@ -8,6 +8,7 @@ import { consolidateLinkLogs } from "@/lib/utils";
 import { delByPattern } from "@/lib/redis";
 import { syncArticleToEs } from "@/lib/elasticsearch";
 import { getWriterTeamLeadIds, isWriterAssignedToTlFilter } from "@/lib/team-lead-helpers";
+import { normalizeArticleStatus } from "@/lib/article-status";
 
 async function notifyWriterTeamLeads(
   writerId: string,
@@ -160,6 +161,7 @@ export async function GET(
     if (article?.product?.linkLogs) {
       (article.product as any).linkLogs = consolidateLinkLogs(article.product.linkLogs);
     }
+    (article as any).status = normalizeArticleStatus(article.status, article.articleLink);
 
     return NextResponse.json(article);
   } catch (err: any) {
@@ -582,10 +584,21 @@ export async function PATCH(
       });
     }
 
+    // Convert PENDING -> UPDATED only when the article has a non-empty articleLink
+    const resultingArticleLink = articleLink !== undefined ? articleLink : existing.articleLink;
+    const hasNonEmptyArticleLink = Boolean(resultingArticleLink && String(resultingArticleLink).trim().length > 0);
+    let effectiveStatus = status;
+    if (
+      hasNonEmptyArticleLink &&
+      (effectiveStatus === "PENDING" || (!effectiveStatus && existing.status === "PENDING"))
+    ) {
+      effectiveStatus = "UPDATED";
+    }
+
     const updated = await prisma.article.update({
       where: { id },
       data: {
-        ...(status ? { status } : {}),
+        ...(effectiveStatus ? { status: effectiveStatus } : {}),
         ...(writerId !== undefined ? { writerId: writerId ? String(writerId) : null } : {}),
         ...(country !== undefined ? { country: country && country.trim() ? country.trim().toUpperCase() : null } : {}),
         ...(articleLink !== undefined ? { articleLink } : {}),
@@ -1066,6 +1079,7 @@ export async function PATCH(
     if (updated?.product?.linkLogs) {
       (updated.product as any).linkLogs = consolidateLinkLogs(updated.product.linkLogs);
     }
+    (updated as any).status = normalizeArticleStatus(updated.status, updated.articleLink);
 
     return NextResponse.json(updated);
   } catch (err) {

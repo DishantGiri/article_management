@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { normalizeArticleStatus, formatArticleStatusLabel } from "@/lib/article-status";
 import {
   X,
   ExternalLink,
@@ -192,6 +193,7 @@ const ARTICLE_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
   APPROVED: { bg: "bg-emerald-100 dark:bg-emerald-950/60", text: "text-emerald-800 dark:text-emerald-300" },
   REDO: { bg: "bg-rose-100 dark:bg-rose-950/60", text: "text-rose-800 dark:text-rose-300" },
   REDIRECTED: { bg: "bg-amber-100 dark:bg-amber-950/60", text: "text-amber-800 dark:text-amber-300" },
+  UPDATED: { bg: "bg-cyan-100 dark:bg-cyan-950/60", text: "text-cyan-800 dark:text-cyan-300" },
 };
 
 const ensureExternalUrl = (url: string | null | undefined) => {
@@ -1048,12 +1050,17 @@ export default function AssignmentDetailsModal({
                       <span className="font-bold text-slate-900 dark:text-slate-100">
                         {product.article.writer?.name || "Unassigned Writer"}
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${ARTICLE_STATUS_STYLES[product.article.status]?.bg || "bg-slate-100"
-                          } ${ARTICLE_STATUS_STYLES[product.article.status]?.text || "text-slate-700"}`}
-                      >
-                        {product.article.status}
-                      </span>
+                      {(() => {
+                        const modalStatus = normalizeArticleStatus(product.article.status, product.article.articleLink);
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${ARTICLE_STATUS_STYLES[modalStatus]?.bg || "bg-slate-100"
+                              } ${ARTICLE_STATUS_STYLES[modalStatus]?.text || "text-slate-700"}`}
+                          >
+                            {formatArticleStatusLabel(modalStatus)}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       Article ID #{product.article.id} • Assigned for content creation

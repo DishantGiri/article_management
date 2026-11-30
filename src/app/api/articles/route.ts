@@ -6,6 +6,7 @@ import { consolidateLinkLogs } from "@/lib/utils";
 import { cached } from "@/lib/redis";
 import { searchEsIds } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
+import { normalizeArticleStatus } from "@/lib/article-status";
 
 // GET /api/articles - list articles with server-side pagination & filtering
 export async function GET(req: NextRequest) {
@@ -121,7 +122,25 @@ export async function GET(req: NextRequest) {
           },
         },
       });
-    } else if (["PENDING", "IN_PROGRESS", "COMPLETED", "APPROVED", "REDO", "REDIRECTED"].includes(cleanStatus)) {
+    } else if (cleanStatus === "UPDATED") {
+      whereConditions.push({
+        OR: [
+          { status: "UPDATED" as any },
+          {
+            status: "PENDING",
+            AND: [
+              { articleLink: { not: null } },
+              { articleLink: { not: "" } },
+            ],
+          },
+        ],
+      });
+    } else if (cleanStatus === "PENDING") {
+      whereConditions.push({
+        status: "PENDING",
+        OR: [{ articleLink: null }, { articleLink: "" }],
+      });
+    } else if (["IN_PROGRESS", "COMPLETED", "APPROVED", "REDO", "REDIRECTED"].includes(cleanStatus)) {
       whereConditions.push({ status: cleanStatus });
     }
   }
@@ -205,6 +224,7 @@ export async function GET(req: NextRequest) {
       ]);
 
       for (const a of list) {
+        (a as any).status = normalizeArticleStatus(a.status, a.articleLink);
         if (a.product?.linkLogs) {
           (a.product as any).linkLogs = consolidateLinkLogs(a.product.linkLogs);
         }
@@ -227,6 +247,7 @@ export async function GET(req: NextRequest) {
       });
 
       for (const a of list) {
+        (a as any).status = normalizeArticleStatus(a.status, a.articleLink);
         if (a.product?.linkLogs) {
           (a.product as any).linkLogs = consolidateLinkLogs(a.product.linkLogs);
         }

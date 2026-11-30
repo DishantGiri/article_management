@@ -6,6 +6,7 @@ import { sendRealtimeNotification } from "@/lib/notifier";
 import { isResearchSite } from "@/lib/researchSite";
 import { cleanUrl, getValidLogGeos, isValidLinkLog } from "@/lib/geo-link-parser";
 import { delByPattern } from "@/lib/redis";
+import { normalizeArticleStatus } from "@/lib/article-status";
 
 // GET /api/products/[id]/site-availability
 // Returns all sites and indicates which ones have this product available
@@ -193,7 +194,7 @@ export async function GET(
               article: match.article
                 ? {
                     id: match.article.id,
-                    status: match.article.status,
+                    status: normalizeArticleStatus(match.article.status, match.article.articleLink),
                     writerName: match.article.writer?.name || "Unassigned",
                     writerId: match.article.writer?.id || null,
                     articleLink: match.article.articleLink || null,
@@ -205,6 +206,7 @@ export async function GET(
                       match.article.status === "APPROVED" ||
                       match.article.status === "IN_PROGRESS" ||
                       match.article.status === "REDO" ||
+                      match.article.status === "UPDATED" ||
                       match.article.articleLink ||
                       match.article.completedAt ||
                       match.article.writerId

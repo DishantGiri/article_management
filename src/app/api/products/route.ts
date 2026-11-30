@@ -8,6 +8,7 @@ import { getOrCreateResearchSite } from "@/lib/researchSite";
 import { cached, delByPattern } from "@/lib/redis";
 import { searchEsIds, syncProductToEs } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
+import { normalizeArticleStatus } from "@/lib/article-status";
 
 function isValidUrl(url?: string | null): boolean {
   if (!url || typeof url !== "string") return false;
@@ -754,12 +755,37 @@ export async function GET(req: NextRequest) {
             { linkLogs: { some: { status: "REDIRECTED" } } },
           ],
         });
+      } else if (cleanStatus === "UPDATED") {
+        andConditions.push({
+          article: {
+            OR: [
+              { status: "UPDATED" as any },
+              {
+                status: "PENDING",
+                AND: [
+                  { articleLink: { not: null } },
+                  { articleLink: { not: "" } },
+                ],
+              },
+            ],
+          },
+        });
       } else if (cleanStatus === "PENDING") {
         andConditions.push({
           OR: [
             { article: null },
-            { article: { status: "PENDING" } },
-            { article: { writerId: null } },
+            {
+              article: {
+                status: "PENDING",
+                OR: [{ articleLink: null }, { articleLink: "" }],
+              },
+            },
+            {
+              article: {
+                writerId: null,
+                OR: [{ articleLink: null }, { articleLink: "" }],
+              },
+            },
           ],
         });
       } else if (["IN_PROGRESS", "COMPLETED", "APPROVED"].includes(cleanStatus)) {
@@ -1034,6 +1060,12 @@ export async function GET(req: NextRequest) {
 
       return {
         ...p,
+        article: p.article
+          ? {
+              ...p.article,
+              status: normalizeArticleStatus(p.article.status, p.article.articleLink),
+            }
+          : null,
         isResearchSite,
         availableCount,
         missingCount,

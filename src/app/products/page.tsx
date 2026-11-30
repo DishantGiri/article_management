@@ -23,6 +23,7 @@ import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
 import { cleanOptionalText, getValidLogGeos, isValidLinkLog } from "@/lib/geo-link-parser";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { useImport } from "@/context/ImportContext";
+import { normalizeArticleStatus, formatArticleStatusLabel } from "@/lib/article-status";
 
 interface Category {
   id: string;
@@ -67,6 +68,7 @@ const STATUS_COLORS: Record<string, string> = {
   APPROVED: "bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60",
   REDO: "bg-rose-50 text-rose-700 border border-rose-200/60 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60",
   REDIRECTED: "bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60",
+  UPDATED: "bg-cyan-50 text-cyan-700 border border-cyan-200/60 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800/60",
 };
 
 function ProductsPageContent() {
@@ -547,7 +549,7 @@ function ProductsPageContent() {
       // Status Filter
       let matchStatus = true;
       const hasWriter = Boolean(p.article?.writer?.id || p.article?.writer?.name);
-      const rawStatus = p.article?.status || "PENDING";
+      const rawStatus = normalizeArticleStatus(p.article?.status, p.article?.articleLink);
       const isRedirected = Boolean(rawStatus === "REDIRECTED" || (p.linkLogs && p.linkLogs.length > 0 && p.linkLogs.some((l: any) => l.status === "REDIRECTED")));
       const currentStatus = isRedirected
         ? "REDIRECTED"
@@ -1124,6 +1126,7 @@ function ProductsPageContent() {
               { value: "PENDING", label: "Pending" },
               { value: "IN_PROGRESS", label: "In Progress" },
               { value: "COMPLETED", label: "Completed" },
+              { value: "UPDATED", label: "Updated" },
               { value: "APPROVED", label: "Approved" },
               { value: "REDO", label: "Redo / Changes" },
               { value: "REDIRECTED", label: "Redirected" },
@@ -1278,7 +1281,7 @@ function ProductsPageContent() {
                 <tbody className="divide-y divide-slate-100/70 dark:divide-slate-800/60">
                   {paginated.map((p: any) => {
                     const hasWriter = Boolean(p.article?.writer?.id || p.article?.writer?.name);
-                    const rawStatus = p.article?.status || "PENDING";
+                    const rawStatus = normalizeArticleStatus(p.article?.status, p.article?.articleLink);
                     const isRedirected = rawStatus === "REDIRECTED" || (p.linkLogs && p.linkLogs.length > 0 && p.linkLogs.some((l: any) => l.status === "REDIRECTED"));
                     const status = isRedirected
                       ? "REDIRECTED"
@@ -1698,9 +1701,14 @@ function ProductsPageContent() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5">
-                          <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${STATUS_COLORS[status] || STATUS_COLORS.PENDING}`}>
-                            {status === "IN_PROGRESS" ? "In Progress" : status.charAt(0) + status.slice(1).toLowerCase()}
-                          </span>
+                          {(() => {
+                            const normalizedMyStatus = normalizeArticleStatus(a.status || status, a.articleLink);
+                            return (
+                              <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${STATUS_COLORS[normalizedMyStatus] || STATUS_COLORS.PENDING}`}>
+                                {formatArticleStatusLabel(normalizedMyStatus)}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="px-4 py-3.5">
                           {a.articleLink ? (

@@ -16,10 +16,11 @@ import { formatRemarkDate } from "@/components/FormattedRemarks";
 import AssignmentDetailsModal from "@/components/AssignmentDetailsModal";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
 import { getActiveWorkspace } from "@/lib/workspace";
+import { normalizeArticleStatus, formatArticleStatusLabel } from "@/lib/article-status";
 
 interface Article {
   id: string;
-  status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO";
+  status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO" | "REDIRECTED" | "UPDATED";
   priority: "LOW" | "MEDIUM" | "HIGH";
   country?: string | null;
   updatedAt: string;
@@ -62,6 +63,7 @@ const STATUS_COLORS: Record<string, string> = {
   APPROVED: "bg-emerald-50 text-emerald-700 border border-emerald-200/50 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60",
   REDO: "bg-rose-50 text-rose-700 border border-rose-200/50 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60",
   REDIRECTED: "bg-amber-50 text-amber-700 border border-amber-200/50 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60",
+  UPDATED: "bg-cyan-50 text-cyan-700 border border-cyan-200/60 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800/60",
 };
 
 const generateSlug = (productName: string) => {
@@ -934,6 +936,19 @@ function ArticlesContent() {
 
         <button
           onClick={() => {
+            setStatusFilter("UPDATED");
+            setCurrentPage(1);
+          }}
+          className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all cursor-pointer ${statusFilter === "UPDATED"
+              ? "border-cyan-600 text-cyan-600 font-bold"
+              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+            }`}
+        >
+          Updated
+        </button>
+
+        <button
+          onClick={() => {
             setStatusFilter("REDO");
             setCurrentPage(1);
           }}
@@ -988,6 +1003,7 @@ function ArticlesContent() {
             { value: "PENDING", label: "Pending" },
             { value: "IN_PROGRESS", label: "In Progress" },
             { value: "COMPLETED", label: "Completed" },
+            { value: "UPDATED", label: "Updated" },
             { value: "APPROVED", label: "Approved" },
             { value: "REDO", label: "Redo / Needs Changes" },
             { value: "REDIRECTED", label: "Redirected" },
@@ -1123,7 +1139,7 @@ function ArticlesContent() {
               </thead>
               <tbody className="divide-y divide-slate-50 dark:divide-slate-800/60">
                 {paginated.map((a: any) => {
-                  const status = a.status || "PENDING";
+                  const status = normalizeArticleStatus(a.status, a.articleLink);
                   const statusColor = STATUS_COLORS[status] || STATUS_COLORS.PENDING;
                   const writerRemarks = getWriterRemarks(a);
                   const linkerRemarks = getLinkerRemarks(a);
@@ -1134,7 +1150,7 @@ function ArticlesContent() {
                       a.product?.slug?.toLowerCase().trim() === search.toLowerCase().trim())
                   );
 
-                  const isPublished = Boolean(a.articleLink || a.status === "APPROVED" || a.status === "COMPLETED");
+                  const isPublished = Boolean(a.articleLink || status === "APPROVED" || status === "COMPLETED" || status === "UPDATED");
                   const hasLinks = a.product?.linkLogs && a.product.linkLogs.length > 0 && a.product.linkLogs.some((l: any) => l.affiliateLink || (l.geos && l.geos.length > 0));
                   const isPublishedWithoutLinks = isPublished && !hasLinks;
 
@@ -1197,6 +1213,7 @@ function ArticlesContent() {
                                     id: a.id,
                                     status: a.status,
                                     priority: a.priority,
+                                    articleLink: a.articleLink,
                                     country: a.country || a.product.country || null,
                                     writer: a.writer,
                                   },
@@ -1257,7 +1274,7 @@ function ArticlesContent() {
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap">
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold ${statusColor}`}>
-                          {status === "IN_PROGRESS" ? "In Progress" : status.charAt(0) + status.slice(1).toLowerCase()}
+                          {formatArticleStatusLabel(status)}
                         </span>
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap text-[12px] font-medium text-slate-500 dark:text-slate-400">
@@ -1413,8 +1430,8 @@ function ArticlesContent() {
                                   </>
                                 )}
 
-                                {/* After COMPLETED: show the Update option so writer can update the completed article link */}
-                                {status === "COMPLETED" && (
+                                {/* After COMPLETED or UPDATED: show the Update option so writer can update the article link */}
+                                {(status === "COMPLETED" || status === "UPDATED") && (
                                   <button
                                     onClick={() => {
                                       setUpdatingArticle(a);

@@ -72,10 +72,11 @@ function parseExcelDate(val: any): Date | null {
   return parseSheetDate(val);
 }
 
-function mapArticleStatus(rawStatus?: string): "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO" | "REDIRECTED" {
+function mapArticleStatus(rawStatus?: string): "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO" | "REDIRECTED" | "UPDATED" {
   if (!rawStatus) return "PENDING";
   const s = String(rawStatus).trim().toLowerCase();
   if (s.includes("redirect")) return "REDIRECTED";
+  if (s.includes("updat")) return "UPDATED";
   if (s.includes("redo") || s.includes("revis") || s.includes("reject")) return "REDO";
   if (s.includes("not approv") || s.includes("unapprov")) return "PENDING";
   if (s.includes("approv") || s.includes("live") || s.includes("publish")) return "APPROVED";
@@ -562,7 +563,11 @@ export async function POST(req: NextRequest) {
 
         const hasArticleStatusCol = hasColumn(lookup, "Article Status", "Status");
         const rawArticleStatus = getCellString(lookup, "Article Status", "Status");
-        const mappedArticleStatus = mapArticleStatus(rawArticleStatus);
+        const parsedArticleStatus = mapArticleStatus(rawArticleStatus);
+        const mappedArticleStatus =
+          parsedArticleStatus === "PENDING" && articleLink && String(articleLink).trim().length > 0
+            ? "UPDATED"
+            : parsedArticleStatus;
 
         const hasLinkStatusCol = hasColumn(lookup, "Link Status");
         const rawLinkStatus = getCellString(lookup, "Link Status");
@@ -640,12 +645,24 @@ export async function POST(req: NextRequest) {
             : product.article.writerId;
 
           const effectiveCompletedAt = explicitPublishDate || null;
+          const resultingArticleLink =
+            hasArticleLinkCol && (!isArticleRepeatedInBatch || articleLink)
+              ? articleLink
+              : product.article.articleLink;
+          const shouldSetMappedStatus =
+            hasArticleStatusCol && (!isArticleRepeatedInBatch || (rawArticleStatus && !isPlaceholderName(rawArticleStatus)));
+          const shouldPromotePendingToUpdated =
+            !shouldSetMappedStatus &&
+            product.article.status === "PENDING" &&
+            Boolean(resultingArticleLink && String(resultingArticleLink).trim().length > 0);
 
           const articleUpdateData: Record<string, any> = {
             writerId: nextWriterId,
             ...(hasArticleLinkCol && (!isArticleRepeatedInBatch || articleLink) ? { articleLink } : {}),
-            ...(hasArticleStatusCol && (!isArticleRepeatedInBatch || (rawArticleStatus && !isPlaceholderName(rawArticleStatus)))
+            ...(shouldSetMappedStatus
               ? { status: mappedArticleStatus }
+              : shouldPromotePendingToUpdated
+              ? { status: "UPDATED" }
               : {}),
           };
 

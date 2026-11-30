@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { getActiveWorkspace, setActiveWorkspace } from "@/lib/workspace";
+import { normalizeArticleStatus } from "@/lib/article-status";
 import {
   Package,
   Clock,
@@ -2224,12 +2225,20 @@ function ProductResearcherHubStudio({
         </span>
       );
     }
-    const status = article.status;
+    const status = normalizeArticleStatus(article.status, article.articleLink);
     if (status === "REDIRECTED") {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
           <Share2 className="w-3 h-3" />
           Redirected
+        </span>
+      );
+    }
+    if (status === "UPDATED") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
+          <Check className="w-3 h-3" />
+          Updated
         </span>
       );
     }

@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (article.status === "PENDING") {
+    if (article.status === "PENDING" && !(article.articleLink && article.articleLink.trim().length > 0)) {
       return NextResponse.json(
         { error: "Cannot review an article that has not been started yet." },
         { status: 400 }

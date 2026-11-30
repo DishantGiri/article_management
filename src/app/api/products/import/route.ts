@@ -46,10 +46,11 @@ function mapImportedLinkStatus(rawStatus?: string): "REQUESTED" | "ACCEPTED" | "
   return null;
 }
 
-function mapImportedArticleStatus(rawStatus?: string): "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO" | "REDIRECTED" {
+function mapImportedArticleStatus(rawStatus?: string): "PENDING" | "IN_PROGRESS" | "COMPLETED" | "APPROVED" | "REDO" | "REDIRECTED" | "UPDATED" {
   if (!rawStatus || isNullOrPlaceholder(rawStatus)) return "PENDING";
   const s = String(rawStatus).trim().toLowerCase();
   if (s.includes("redirect")) return "REDIRECTED";
+  if (s.includes("updat")) return "UPDATED";
   if (s.includes("redo") || s.includes("revis") || s.includes("reject")) return "REDO";
   if (s.includes("approv") || s.includes("done") || s.includes("publish")) return "APPROVED";
   if (s.includes("complet")) return "COMPLETED";
@@ -440,11 +441,15 @@ export async function POST(req: NextRequest) {
         publishDate: explicitPublishDate,
       } = extractThreeDatesFromRow(row);
       const addedAt = explicitAddedDate || explicitWriteDate || explicitPublishDate || new Date();
-      const effectiveArticleStatus = rawArticleStatus
+      const parsedArticleStatus = rawArticleStatus
         ? mapImportedArticleStatus(rawArticleStatus)
         : explicitPublishDate
         ? "COMPLETED"
         : "PENDING";
+      const effectiveArticleStatus =
+        parsedArticleStatus === "PENDING" && articleLink && String(articleLink).trim().length > 0
+          ? "UPDATED"
+          : parsedArticleStatus;
 
       // Determine Target Sites for this product
       const targetSites: typeof allDbSites = [];
