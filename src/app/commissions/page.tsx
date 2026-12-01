@@ -47,6 +47,7 @@ import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton, FilterSegmentedTabs } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 // Flat Commission Sale for the Commission List view
@@ -1334,7 +1335,78 @@ export default function CommissionsPage() {
       </div>
 
       {/* ─── SEARCH & FILTER TOOLBAR ─────────────────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 border border-[#CBCBCB]/60 dark:border-slate-800 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <SearchFilterBar
+        secondaryRow={
+          <div className="flex flex-wrap items-center gap-2 w-full">
+            {/* Sale Type Filter (for Commission List view) */}
+            {activeViewTab === "LIST" && (
+              <FilterSegmentedTabs
+                value={saleTypeFilter}
+                onChange={setSaleTypeFilter}
+                options={[
+                  { key: "ALL", label: "All Sales" },
+                  { key: "FIRST_SALE", label: "1st Sales" },
+                  { key: "RESALE", label: "Resales" },
+                  { key: "REDIRECT", label: "Redirect Sales" },
+                ]}
+              />
+            )}
+
+            {/* Payment Status Filter */}
+            <FilterSegmentedTabs
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { key: "ALL", label: "All Status" },
+                { key: "PAID", label: "Paid" },
+                { key: "PENDING", label: "Unpaid / Pending" },
+              ]}
+            />
+
+            {/* Writer Assignment Filter */}
+            <FilterSegmentedTabs
+              value={assignmentFilter}
+              onChange={setAssignmentFilter}
+              options={[
+                { key: "ALL", label: "All Writers" },
+                { key: "ASSIGNED", label: "Assigned" },
+                { key: "UNASSIGNED", label: "Unassigned" },
+              ]}
+            />
+
+            {/* Category Filter */}
+            <FilterSegmentedTabs
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              options={[
+                { key: "ALL", label: "All Types" },
+                { key: "NUTRA", label: "NUTRA" },
+                { key: "ECOM", label: "ECOM" },
+              ]}
+            />
+
+            {(search ||
+              startDate ||
+              endDate ||
+              statusFilter !== "ALL" ||
+              assignmentFilter !== (activeViewTab === "PRODUCTS" ? "ASSIGNED" : "ALL") ||
+              categoryFilter !== "ALL" ||
+              saleTypeFilter !== "ALL") && (
+              <FilterResetButton
+                onClick={() => {
+                  setSearch("");
+                  setStartDate("");
+                  setEndDate("");
+                  setStatusFilter("ALL");
+                  setAssignmentFilter(activeViewTab === "PRODUCTS" ? "ASSIGNED" : "ALL");
+                  setCategoryFilter("ALL");
+                  setSaleTypeFilter("ALL");
+                }}
+              />
+            )}
+          </div>
+        }
+      >
         <SearchInput
           value={search}
           onChange={setSearch}
@@ -1344,11 +1416,10 @@ export default function CommissionsPage() {
               ? "Search product, writer, linker, notes..."
               : "Search product catalog..."
           }
-          className="relative w-full lg:w-72 shrink-0"
-          inputClassName="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40"
+          className="w-full lg:flex-1 lg:max-w-md"
         />
 
-        <div className="flex items-center gap-2 self-stretch lg:self-auto flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Date Range Filter */}
           <DateRangePicker
             startDate={startDate}
@@ -1360,96 +1431,15 @@ export default function CommissionsPage() {
             placeholder="Filter by Range"
             align="right"
             disableFutureDates={true}
+            className="w-full sm:w-auto"
           />
-
-          {/* Sale Type Filter (for Commission List view) */}
-          {activeViewTab === "LIST" && (
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-xs font-bold">
-              {[
-                { key: "ALL", label: "All Sales" },
-                { key: "FIRST_SALE", label: "1st Sales" },
-                { key: "RESALE", label: "Resales" },
-                { key: "REDIRECT", label: "Redirect Sales" },
-              ].map((t) => (
-                <button
-                  type="button"
-                  key={t.key}
-                  onClick={() => setSaleTypeFilter(t.key)}
-                  className={`px-3 py-1 rounded-lg transition cursor-pointer text-[11px] ${saleTypeFilter === t.key
-                      ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
-                      : "text-slate-500 dark:text-slate-400 hover:text-[#4A4A4A]"
-                    }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Payment Status Filter */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-xs font-bold">
-            {[
-              { key: "ALL", label: "All Status" },
-              { key: "PAID", label: "Paid" },
-              { key: "PENDING", label: "Unpaid / Pending" },
-            ].map((st) => (
-              <button
-                type="button"
-                key={st.key}
-                onClick={() => setStatusFilter(st.key)}
-                className={`px-3 py-1 rounded-lg transition cursor-pointer text-[11px] ${statusFilter === st.key
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
-                    : "text-slate-500 dark:text-slate-400 hover:text-[#4A4A4A]"
-                  }`}
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Writer Assignment Filter */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-xs font-bold">
-            {[
-              { key: "ALL", label: "All Writers" },
-              { key: "ASSIGNED", label: "Assigned" },
-              { key: "UNASSIGNED", label: "Unassigned" },
-            ].map((item) => (
-              <button
-                type="button"
-                key={item.key}
-                onClick={() => setAssignmentFilter(item.key)}
-                className={`px-3 py-1 rounded-lg transition cursor-pointer text-[11px] ${assignmentFilter === item.key
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
-                    : "text-slate-500 dark:text-slate-400 hover:text-[#4A4A4A]"
-                  }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Category Filter */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-xs font-bold">
-            {["ALL", "NUTRA", "ECOM"].map((cat) => (
-              <button
-                type="button"
-                key={cat}
-                onClick={() => setCategoryFilter(cat)}
-                className={`px-3 py-1 rounded-lg transition cursor-pointer text-[11px] ${categoryFilter === cat
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
-                    : "text-slate-500 dark:text-slate-400 hover:text-[#4A4A4A]"
-                  }`}
-              >
-                {cat === "ALL" ? "All Types" : cat}
-              </button>
-            ))}
-          </div>
 
           {/* Sort By for By Products view */}
           {activeViewTab === "PRODUCTS" && (
             <CustomSelect
               value={productSortBy}
               onChange={(val) => setProductSortBy(val)}
+              highlightActive={false}
               options={[
                 { value: "salesDesc", label: "Sales: Most Sales First" },
                 { value: "commissionDesc", label: "Commission: Highest First" },
@@ -1458,8 +1448,7 @@ export default function CommissionsPage() {
                 { value: "dateDesc", label: "Date: Most Recent" },
                 { value: "nameAsc", label: "Product Name (A-Z)" },
               ]}
-              className="w-auto"
-              triggerClassName="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-[170px]"
+              className="w-full sm:w-52 shrink-0"
             />
           )}
 
@@ -1468,6 +1457,7 @@ export default function CommissionsPage() {
             <CustomSelect
               value={sortBy}
               onChange={(val) => setSortBy(val)}
+              highlightActive={false}
               options={[
                 { value: "dateDesc", label: "Date: Newest First" },
                 { value: "dateAsc", label: "Date: Oldest First" },
@@ -1476,36 +1466,11 @@ export default function CommissionsPage() {
                 { value: "seoDesc", label: "SEO Pool: Highest" },
                 { value: "partyDesc", label: "Party Fund: Highest" },
               ]}
-              className="w-auto"
-              triggerClassName="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-[170px]"
+              className="w-full sm:w-48 shrink-0"
             />
           )}
-
-          {(search ||
-            startDate ||
-            endDate ||
-            statusFilter !== "ALL" ||
-            assignmentFilter !== (activeViewTab === "PRODUCTS" ? "ASSIGNED" : "ALL") ||
-            categoryFilter !== "ALL" ||
-            saleTypeFilter !== "ALL") && (
-              <button
-                onClick={() => {
-                  setSearch("");
-                  setStartDate("");
-                  setEndDate("");
-                  setStatusFilter("ALL");
-                  setAssignmentFilter(activeViewTab === "PRODUCTS" ? "ASSIGNED" : "ALL");
-                  setCategoryFilter("ALL");
-                  setSaleTypeFilter("ALL");
-                }}
-                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer flex items-center gap-1"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Reset</span>
-              </button>
-            )}
         </div>
-      </div>
+      </SearchFilterBar>
 
       {/* ─── MAIN VIEW 1: COMMISSION LIST TABLE (Default) ───────────── */}
       {activeViewTab === "LIST" ? (

@@ -68,6 +68,7 @@ import PendingLinkLogsSection from "@/components/PendingLinkLogsSection";
 import LoadingScreen from "@/components/LoadingScreen";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import CustomSelect from "@/components/CustomSelect";
+import SearchInput from "@/components/SearchInput";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
 import TopHeader from "@/components/TopHeader";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
@@ -1587,7 +1588,7 @@ function LinkerOperationsStudio({
     return rawPending.filter((p: any) => {
       const matchesSearch =
         !searchPending.trim() ||
-        p.name.toLowerCase().includes(searchPending.toLowerCase().trim());
+        fuzzyMatchAny([p.name, p.category?.name, p.site?.name, p.slug], searchPending);
       const matchesSite =
         selectedSite === "ALL" || p.site?.name === selectedSite;
       return matchesSearch && matchesSite;
@@ -1823,41 +1824,37 @@ function LinkerOperationsStudio({
           </div>
 
           {/* Filters Bar */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="relative w-48 sm:w-56">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search"
-                value={searchPending}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                className="w-full pl-8 pr-8 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-500 shadow-2xs"
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <SearchInput
+              value={searchPending}
+              onChange={handleSearchChange}
+              placeholder="Search products, categories, sites..."
+              className="w-full sm:w-64"
+            />
+
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <CustomSelect
+                value={selectedSite}
+                onChange={setSelectedSite}
+                placeholder="All Sites"
+                className="w-full sm:w-40 shrink-0"
+                options={[
+                  { value: "ALL", label: "All Sites" },
+                  ...sites.map((s) => ({ value: s, label: s })),
+                ]}
               />
-              {searchPending && (
+              {(searchPending || selectedSite !== "ALL") && (
                 <button
                   type="button"
-                  onClick={() => handleSearchChange("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  onClick={() => {
+                    handleSearchChange("");
+                    setSelectedSite("ALL");
+                  }}
+                  className="h-9 px-3 rounded-xl border border-rose-200/80 dark:border-rose-800/70 bg-rose-50/90 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold transition cursor-pointer shrink-0"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  Reset
                 </button>
               )}
-            </div>
-
-            <div className="relative">
-              <select
-                value={selectedSite}
-                onChange={(e) => setSelectedSite(e.target.value)}
-                className="appearance-none bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg pl-3 pr-7 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer shadow-2xs"
-              >
-                <option value="ALL">All Sites</option>
-                {sites.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
 
@@ -2474,38 +2471,25 @@ function ProductResearcherHubStudio({
               </div>
 
               {/* Search & Site Filter */}
-              <div className="flex flex-col sm:flex-row items-center gap-3">
-                <div className="relative flex-1 w-full">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                    placeholder="Search product name, category, website..."
-                    className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A389]/20 focus:border-[#00A389]"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => handleSearchChange("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <SearchInput
+                  value={searchQuery}
+                  onChange={handleSearchChange}
+                  placeholder="Search product name, category, website..."
+                  className="flex-1 w-full"
+                />
 
                 {siteOptions.length > 0 && (
-                  <select
+                  <CustomSelect
                     value={selectedSite}
-                    onChange={(e) => setSelectedSite(e.target.value)}
-                    className="w-full sm:w-44 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-[#00A389]/20"
-                  >
-                    <option value="ALL">All Websites</option>
-                    {siteOptions.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
+                    onChange={setSelectedSite}
+                    placeholder="All Websites"
+                    className="w-full sm:w-44 shrink-0"
+                    options={[
+                      { value: "ALL", label: "All Websites" },
+                      ...siteOptions.map((s) => ({ value: s, label: s })),
+                    ]}
+                  />
                 )}
               </div>
             </div>
@@ -4406,24 +4390,12 @@ function WriterAvailableAssignments({
             {/* Filter inputs row */}
             <div className="flex items-center gap-2 flex-wrap">
               {/* Search Input */}
-              <div className="relative min-w-[200px] flex-1 sm:flex-initial">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search name, slug, site..."
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  className="w-full pl-8 pr-7 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-[#6D8196] text-slate-800 dark:text-slate-200"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => handleSearchChange("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              <SearchInput
+                value={searchQuery}
+                onChange={handleSearchChange}
+                placeholder="Search name, slug, site..."
+                className="min-w-[200px] flex-1 sm:w-60 sm:flex-initial"
+              />
 
               {/* Site Filter */}
               {sites.length > 1 && (
@@ -4435,7 +4407,6 @@ function WriterAvailableAssignments({
                     ...sites.map((site) => ({ value: site, label: site })),
                   ]}
                   className="w-36"
-                  triggerClassName="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#6D8196] rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
                   portal={true}
                 />
               )}
@@ -4450,7 +4421,6 @@ function WriterAvailableAssignments({
                     ...categories.map((cat) => ({ value: cat, label: cat })),
                   ]}
                   className="w-36"
-                  triggerClassName="px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-[#6D8196] rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
                   portal={true}
                 />
               )}
@@ -4458,6 +4428,7 @@ function WriterAvailableAssignments({
               {/* Reset Filters */}
               {(searchQuery || siteFilter !== "ALL" || categoryFilter !== "ALL" || quickFilter !== "ALL" || sortBy !== "DEFAULT") && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchQuery("");
                     setSiteFilter("ALL");
@@ -4465,7 +4436,7 @@ function WriterAvailableAssignments({
                     setQuickFilter("ALL");
                     setSortBy("DEFAULT");
                   }}
-                  className="px-2.5 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition cursor-pointer"
+                  className="h-9 px-3 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50/90 hover:bg-rose-100 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/70 rounded-xl transition cursor-pointer"
                 >
                   Reset
                 </button>

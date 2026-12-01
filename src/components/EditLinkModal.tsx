@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import FormattedRemarks from "@/components/FormattedRemarks";
 import CustomSelect from "@/components/CustomSelect";
+import SearchInput from "@/components/SearchInput";
 import {
   Link2,
   Building2,
@@ -26,6 +27,7 @@ import {
   getCountryFlag,
 } from "@/lib/geo-constants";
 import { isResearchSite } from "@/lib/researchSiteUtils";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { toast } from "react-hot-toast";
 
 
@@ -1146,12 +1148,13 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
                 {/* Filter bar & Add country link */}
                 <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                   {countryLinks.length > 4 && (
-                    <input
-                      type="text"
+                    <SearchInput
                       value={countrySearchQuery}
-                      onChange={(e) => setCountrySearchQuery(e.target.value)}
+                      onChange={setCountrySearchQuery}
                       placeholder="Filter country in list (e.g. Mexico, Brazil, US)..."
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 w-64 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                      className="relative w-full sm:w-64"
+                      iconClassName="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      inputClassName="w-full pl-8 pr-8 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                     />
                   )}
 
@@ -1205,9 +1208,8 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
                     {countryLinks
                       .filter((item) => {
                         if (!countrySearchQuery.trim()) return true;
-                        const q = countrySearchQuery.trim().toLowerCase();
-                        const name = (COUNTRY_NAMES[item.geo.toUpperCase()] || "").toLowerCase();
-                        return item.geo.toLowerCase().includes(q) || name.includes(q);
+                        const name = COUNTRY_NAMES[item.geo.toUpperCase()] || "";
+                        return fuzzyMatchAny([item.geo, name], countrySearchQuery);
                       })
                       .map((item) => {
                         const countryName = COUNTRY_NAMES[item.geo.toUpperCase()];

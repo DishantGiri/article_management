@@ -12,6 +12,7 @@ import PendingLinkLogsSection from "@/components/PendingLinkLogsSection";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import LoadingScreen from "@/components/LoadingScreen";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 
 const SiteProductComparison = dynamic(() => import("@/components/SiteProductComparison"), { ssr: false });
 const UserLinksView = dynamic(() => import("@/components/UserLinksView"), { ssr: false });
@@ -805,20 +806,19 @@ function LinksPageContent() {
       </div>
 
       {/* Filters Bar */}
-      <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs mb-6">
-        <div className="flex flex-wrap items-center gap-3">
+      <SearchFilterBar className="mb-6">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
           {/* Search */}
           <SearchInput
             value={search}
             onChange={(val) => { setSearch(val); setIsExact(false); setShowOnlyDeadLinks(false); setCurrentPage(1); }}
             onClear={() => { setSearch(""); setDebouncedSearch(""); setIsExact(false); router.replace("/links"); setCurrentPage(1); }}
             placeholder="Search link logs, products, networks..."
-            className="relative flex-1 min-w-[200px] max-w-sm"
-            inputClassName="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196] focus:border-transparent bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 transition"
+            className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-sm"
           />
 
           {isExact && search && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs">
+            <div className="h-9 flex items-center gap-1.5 px-3 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs">
               <span>Exact Product Match</span>
               <button
                 type="button"
@@ -829,7 +829,9 @@ function LinksPageContent() {
               </button>
             </div>
           )}
+        </div>
 
+        <div className="flex flex-wrap items-center gap-2">
           {/* Status Filter */}
           <CustomSelect
             value={statusFilter}
@@ -839,8 +841,7 @@ function LinksPageContent() {
               ...Object.keys(STATUS_LABELS).map((k) => ({ value: k, label: STATUS_LABELS[k] })),
             ]}
             placeholder="All Statuses"
-            className="w-44 shrink-0"
-            triggerClassName="px-3.5 py-2 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 hover:border-[#6D8196] dark:hover:border-sky-400 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
+            className="w-full min-[420px]:w-44 shrink-0"
           />
 
           {/* User Filter */}
@@ -852,8 +853,7 @@ function LinksPageContent() {
               ...uniqueAdders.map((u) => ({ value: u.id, label: u.name })),
             ]}
             placeholder="All Users"
-            className="w-44 shrink-0"
-            triggerClassName="px-3.5 py-2 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-700 hover:border-[#6D8196] dark:hover:border-sky-400 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
+            className="w-full min-[420px]:w-44 shrink-0"
           />
 
           {/* Date Range Picker */}
@@ -866,23 +866,17 @@ function LinksPageContent() {
               setCurrentPage(1);
             }}
             placeholder="Select Date Range"
+            align="right"
             disableFutureDates={true}
             className="w-full sm:w-auto"
           />
 
           {/* Reset Filters Action */}
           {activeFiltersCount > 0 && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/70 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Reset ({activeFiltersCount})</span>
-            </button>
+            <FilterResetButton onClick={handleResetFilters} activeCount={activeFiltersCount} />
           )}
         </div>
-      </div>
+      </SearchFilterBar>
 
       {/* Table Content */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">

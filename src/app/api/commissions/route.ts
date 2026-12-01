@@ -6,7 +6,35 @@ import { DEFAULT_COMMISSION_TIERS } from "@/app/api/commission-settings/route";
 import { cached, delByPattern } from "@/lib/redis";
 import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { searchEsIds } from "@/lib/elasticsearch";
+import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
 import { normalizeArticleStatus } from "@/lib/article-status";
+
+async function resolveHybridProductIds(query: string): Promise<Set<string> | null> {
+  const q = query.trim();
+  if (!q) return null;
+  const esIds = await searchEsIds({
+    entity: "products",
+    query: q,
+    fields: [
+      "name^3",
+      "slug^2",
+      "siteName^2",
+      "categoryName",
+      "productCategory",
+      "affiliateName",
+      "source",
+      "addedByName",
+    ],
+    exactFields: ["nameExact", "slugExact"],
+    size: 2000,
+  });
+  if (esIds !== null) {
+    return new Set(esIds);
+  }
+  const phoneticIds = await findPhoneticFallbackIds("products", q, 500);
+  return phoneticIds.length > 0 ? new Set(phoneticIds) : null;
+}
 
 // Helper to determine category key: NUTRA or ECOM
 export function resolveCategoryKey(catName?: string | null): "NUTRA" | "ECOM" {
@@ -508,6 +536,8 @@ export async function GET(req: NextRequest) {
         `commissions:options:site=${siteIdParam}:q=${encodeURIComponent(search)}`,
         60,
         async () => {
+          const hybridIdsSet = search ? await resolveHybridProductIds(search) : null;
+          const hybridIds = hybridIdsSet ? Array.from(hybridIdsSet) : null;
           const [{ settingsMap }, optionProducts] = await Promise.all([
             getBaseMeta(),
             prisma.product.findMany({
@@ -519,6 +549,7 @@ export async function GET(req: NextRequest) {
                         { name: { contains: search } },
                         { site: { name: { contains: search } } },
                         { article: { writer: { name: { contains: search } } } },
+                        ...(hybridIds && hybridIds.length > 0 ? [{ id: { in: hybridIds } }] : []),
                       ],
                     }
                   : {}),
@@ -626,19 +657,35 @@ export async function GET(req: NextRequest) {
               })
           ),
           search
-            ? prisma.product
-                .findMany({
-                  where: {
-                    ...whereClause,
-                    OR: [
-                      { addedBy: { name: { contains: search } } },
-                      { linkLogs: { some: { updatedBy: { name: { contains: search } } } } },
-                      { linkLogs: { some: { addedBy: { name: { contains: search } } } } },
-                    ],
-                  },
-                  select: { id: true },
-                })
-                .then((rows) => new Set(rows.map((r) => r.id)))
+            ? (async () => {
+                const [hybridSet, actorRows] = await Promise.all([
+                  resolveHybridProductIds(search),
+                  prisma.user.findMany({
+                    where: { role: { in: ["LINKER", "ADMIN", "SUPER_ADMIN", "PRODUCT_RESEARCHER"] } },
+                    select: { id: true, name: true },
+                  }),
+                ]);
+                const matchedActorIds = actorRows
+                  .filter((u) => fuzzyMatchAny([u.name], search))
+                  .map((u) => u.id);
+                const linkerRows =
+                  matchedActorIds.length > 0
+                    ? await prisma.product.findMany({
+                        where: {
+                          ...whereClause,
+                          OR: [
+                            { addedById: { in: matchedActorIds } },
+                            { linkLogs: { some: { updatedById: { in: matchedActorIds } } } },
+                            { linkLogs: { some: { addedById: { in: matchedActorIds } } } },
+                          ],
+                        },
+                        select: { id: true },
+                      })
+                    : [];
+                const merged = new Set<string>(hybridSet || []);
+                for (const r of linkerRows) merged.add(r.id);
+                return merged;
+              })()
             : Promise.resolve(new Set<string>()),
         ]);
 
@@ -948,12 +995,14 @@ export async function GET(req: NextRequest) {
       let enriched = products.map((prod) => enrichProductRow(prod, settingsMap));
 
       if (search) {
+        const hybridSet = await resolveHybridProductIds(search);
         enriched = enriched.filter(
           (p) =>
-            p.name.toLowerCase().includes(search) ||
-            p.writerName.toLowerCase().includes(search) ||
-            p.linkerName.toLowerCase().includes(search) ||
-            p.siteName.toLowerCase().includes(search)
+            (hybridSet && hybridSet.has(p.id)) ||
+            fuzzyMatchAny(
+              [p.name, p.writerName, p.linkerName, p.siteName, p.categoryName],
+              search
+            )
         );
       }
 

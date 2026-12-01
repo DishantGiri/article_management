@@ -30,6 +30,7 @@ import LoadingScreen from "@/components/LoadingScreen";
 import DateRangePicker from "@/components/DateRangePicker";
 import CustomSelect from "@/components/CustomSelect";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { useSession } from "next-auth/react";
 
@@ -596,176 +597,181 @@ export default function SiteDetailPage() {
       </div>
 
       {/* Filter and Search Controls */}
-      <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs space-y-3">
-        {/* Row 1: Search & Sort */}
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          {/* Search */}
-          <SearchInput
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder="Search articles by name, writer, or link..."
-            className="relative flex-1"
-            iconClassName="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#737373] dark:text-slate-400 pointer-events-none"
-            inputClassName="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-[#CBCBCB]/80 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800/80 text-[#4A4A4A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40 transition"
-          />
+      <SearchFilterBar
+        secondaryRow={
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-2.5 w-full">
+            {/* Status Filter Tabs */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                onClick={() => setStatusFilter("ALL")}
+                className={`h-8 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  statusFilter === "ALL"
+                    ? "bg-[#6D8196] text-white shadow-2xs"
+                    : "bg-slate-100 dark:bg-slate-800 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white"
+                }`}
+              >
+                All ({dateFilteredArticles.length})
+              </button>
 
-          {/* Sort selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#737373] dark:text-slate-400 hidden sm:inline">Sort:</span>
-            <CustomSelect
-              value={sortBy}
-              onChange={(val) => setSortBy(val as any)}
-              options={[
-                { value: "date-desc", label: "Newest Posted" },
-                { value: "date-asc", label: "Oldest Posted" },
-                { value: "title-asc", label: "Title (A-Z)" },
-              ]}
-              className="w-full sm:w-auto"
-              triggerClassName="w-full sm:w-auto px-3 py-2 rounded-xl text-xs font-bold bg-[#FAF9F5] dark:bg-slate-800 border border-[#CBCBCB]/70 dark:border-slate-700 text-[#4A4A4A] dark:text-white hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[140px]"
-            />
-          </div>
-        </div>
+              {[
+                { key: "COMPLETED", label: "Completed", icon: CheckCircle2 },
+                { key: "IN_PROGRESS", label: "In Progress", icon: Clock },
+                { key: "PENDING", label: "Pending", icon: Clock },
+                { key: "REDO", label: "Redo / Revision", icon: RotateCcw },
+              ].map(({ key: st, label, icon: Icon }) => {
+                const count = dateFilteredArticles.filter((a) => {
+                  if (st === "COMPLETED") return a.status === "COMPLETED" || a.status === "APPROVED";
+                  return a.status === st;
+                }).length;
 
-        {/* Row 2: Status Filter Tabs & Date Range Filter */}
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 pt-2.5 border-t border-[#CBCBCB]/30 dark:border-slate-800/80">
-          {/* Status Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              onClick={() => setStatusFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                statusFilter === "ALL"
-                  ? "bg-[#6D8196] text-white shadow-2xs"
-                  : "bg-slate-100 dark:bg-slate-800 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white"
-              }`}
-            >
-              All ({dateFilteredArticles.length})
-            </button>
+                return (
+                  <button
+                    key={st}
+                    onClick={() => setStatusFilter(st)}
+                    className={`h-8 px-2.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                      statusFilter === st
+                        ? "bg-[#6D8196] text-white shadow-2xs"
+                        : "bg-slate-100 dark:bg-slate-800 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                    {count > 0 && <span className="opacity-70 text-[10px]">({count})</span>}
+                  </button>
+                );
+              })}
+            </div>
 
-            {[
-              { key: "COMPLETED", label: "Completed", icon: CheckCircle2 },
-              { key: "IN_PROGRESS", label: "In Progress", icon: Clock },
-              { key: "PENDING", label: "Pending", icon: Clock },
-              { key: "REDO", label: "Redo / Revision", icon: RotateCcw },
-            ].map(({ key: st, label, icon: Icon }) => {
-              const count = dateFilteredArticles.filter((a) => {
-                if (st === "COMPLETED") return a.status === "COMPLETED" || a.status === "APPROVED";
-                return a.status === st;
-              }).length;
-
-              return (
+            {/* Date Range Picker & Presets */}
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+              {/* Quick Presets */}
+              <div className="h-9 flex items-center gap-0.5 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 p-1 rounded-xl text-[11px] font-bold">
                 <button
-                  key={st}
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                    statusFilter === st
-                      ? "bg-[#6D8196] text-white shadow-2xs"
-                      : "bg-slate-100 dark:bg-slate-800 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white"
+                  onClick={() => setPreset("ALL")}
+                  className={`h-7 px-2 rounded-lg transition cursor-pointer ${
+                    datePreset === "ALL" && !startDate && !endDate
+                      ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
+                      : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                  {count > 0 && <span className="opacity-70 text-[10px]">({count})</span>}
+                  All Dates
                 </button>
-              );
-            })}
-          </div>
+                <button
+                  onClick={() => setPreset("TODAY")}
+                  className={`h-7 px-2 rounded-lg transition cursor-pointer ${
+                    datePreset === "TODAY"
+                      ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
+                      : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
+                  }`}
+                >
+                  Today
+                </button>
+                <button
+                  onClick={() => setPreset("YESTERDAY")}
+                  className={`h-7 px-2 rounded-lg transition cursor-pointer ${
+                    datePreset === "YESTERDAY"
+                      ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
+                      : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
+                  }`}
+                >
+                  Yesterday
+                </button>
+                <button
+                  onClick={() => setPreset("LAST_7_DAYS")}
+                  className={`h-7 px-2 rounded-lg transition cursor-pointer ${
+                    datePreset === "LAST_7_DAYS"
+                      ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
+                      : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
+                  }`}
+                >
+                  7 Days
+                </button>
+                <button
+                  onClick={() => setPreset("THIS_MONTH")}
+                  className={`h-7 px-2 rounded-lg transition cursor-pointer ${
+                    datePreset === "THIS_MONTH"
+                      ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
+                      : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
+                  }`}
+                >
+                  This Month
+                </button>
+              </div>
 
-          {/* Date Range Picker & Presets */}
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            {/* Quick Presets */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-xl text-[11px] font-bold">
-              <button
-                onClick={() => setPreset("ALL")}
-                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
-                  datePreset === "ALL" && !startDate && !endDate
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
-                    : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
-                }`}
-              >
-                All Dates
-              </button>
-              <button
-                onClick={() => setPreset("TODAY")}
-                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
-                  datePreset === "TODAY"
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
-                    : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
-                }`}
-              >
-                Today
-              </button>
-              <button
-                onClick={() => setPreset("YESTERDAY")}
-                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
-                  datePreset === "YESTERDAY"
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
-                    : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
-                }`}
-              >
-                Yesterday
-              </button>
-              <button
-                onClick={() => setPreset("LAST_7_DAYS")}
-                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
-                  datePreset === "LAST_7_DAYS"
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
-                    : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
-                }`}
-              >
-                7 Days
-              </button>
-              <button
-                onClick={() => setPreset("THIS_MONTH")}
-                className={`px-2 py-1 rounded-lg transition cursor-pointer ${
-                  datePreset === "THIS_MONTH"
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs"
-                    : "text-[#737373] dark:text-slate-400 hover:text-[#4A4A4A]"
-                }`}
-              >
-                This Month
-              </button>
+              {/* Custom Date Range Picker */}
+              <DateRangePicker
+                startDate={startDate}
+                endDate={endDate}
+                onChange={(start, end) => {
+                  setStartDate(start);
+                  setEndDate(end);
+                  setDatePreset(start && end ? "CUSTOM" : "ALL");
+                }}
+                placeholder="Select Date Range"
+                align="right"
+                disableFutureDates={true}
+              />
             </div>
+          </div>
+        }
+      >
+        {/* Search */}
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search articles by name, writer, or link..."
+          className="w-full lg:flex-1 lg:max-w-md"
+        />
 
-            {/* Custom Date Range Picker */}
-            <DateRangePicker
-              startDate={startDate}
-              endDate={endDate}
-              onChange={(start, end) => {
-                setStartDate(start);
-                setEndDate(end);
-                setDatePreset(start && end ? "CUSTOM" : "ALL");
+        {/* Sort selector + Reset */}
+        <div className="flex flex-wrap items-center gap-2">
+          <CustomSelect
+            value={sortBy}
+            onChange={(val) => setSortBy(val as any)}
+            highlightActive={false}
+            options={[
+              { value: "date-desc", label: "Sort: Newest Posted" },
+              { value: "date-asc", label: "Sort: Oldest Posted" },
+              { value: "title-asc", label: "Sort: Title (A-Z)" },
+            ]}
+            className="w-full sm:w-44 shrink-0"
+          />
+
+          {(searchQuery || statusFilter !== "ALL" || startDate || endDate) && (
+            <FilterResetButton
+              onClick={() => {
+                setSearchQuery("");
+                setStatusFilter("ALL");
+                clearDateRange();
               }}
-              placeholder="Select Date Range"
-              align="right"
-              disableFutureDates={true}
             />
-          </div>
+          )}
         </div>
+      </SearchFilterBar>
 
-        {/* Active Date Filter Notice Banner */}
-        {(startDate || endDate) && (
-          <div className="pt-2 flex items-center justify-between text-xs bg-blue-50/70 dark:bg-blue-950/30 px-3 py-1.5 rounded-lg border border-blue-200/60 dark:border-blue-900/40 text-blue-800 dark:text-blue-300 font-semibold">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-3.5 h-3.5 text-[#6D8196]" />
-              <span>
-                Filtering articles posted between{" "}
-                <span className="font-bold underline">{startDate || "Beginning"}</span> and{" "}
-                <span className="font-bold underline">{endDate || "Today"}</span>
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-[11px] font-bold">
-                {filteredArticles.length} matching
-              </span>
-            </div>
-            <button
-              onClick={clearDateRange}
-              className="text-[11px] font-bold hover:underline text-blue-700 dark:text-blue-300 flex items-center gap-1 cursor-pointer"
-            >
-              <X className="w-3 h-3" />
-              Clear Date Filter
-            </button>
+      {/* Active Date Filter Notice Banner */}
+      {(startDate || endDate) && (
+        <div className="flex items-center justify-between text-xs bg-blue-50/70 dark:bg-blue-950/30 px-3.5 py-2 rounded-xl border border-blue-200/60 dark:border-blue-900/40 text-blue-800 dark:text-blue-300 font-semibold">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-3.5 h-3.5 text-[#6D8196]" />
+            <span>
+              Filtering articles posted between{" "}
+              <span className="font-bold underline">{startDate || "Beginning"}</span> and{" "}
+              <span className="font-bold underline">{endDate || "Today"}</span>
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-[11px] font-bold">
+              {filteredArticles.length} matching
+            </span>
           </div>
-        )}
-      </div>
+          <button
+            onClick={clearDateRange}
+            className="text-[11px] font-bold hover:underline text-blue-700 dark:text-blue-300 flex items-center gap-1 cursor-pointer"
+          >
+            <X className="w-3 h-3" />
+            Clear Date Filter
+          </button>
+        </div>
+      )}
 
       {/* Articles Table & List */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs overflow-hidden">

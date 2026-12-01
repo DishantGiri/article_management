@@ -45,6 +45,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { toast } from "react-hot-toast";
 import LoadingScreen from "@/components/LoadingScreen";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface Site {
@@ -1026,108 +1027,106 @@ export default function UsersPage() {
       {/* ───────────────────────────────────────────────────────────────── */}
       {/* SEARCH & FILTERS BAR */}
       {/* ───────────────────────────────────────────────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs mb-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Fuzzy Search Input */}
-          <SearchInput
-            value={search}
+      <SearchFilterBar className="mb-6">
+        {/* Fuzzy Search Input */}
+        <SearchInput
+          value={search}
+          onChange={(val) => {
+            setSearch(val);
+            setCurrentPage(1);
+          }}
+          placeholder="Search name, email, role, site, TL..."
+          className="w-full lg:flex-1 lg:max-w-md"
+        />
+
+        {/* Quick Filters */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Role Filter */}
+          <CustomSelect
+            value={roleFilter}
             onChange={(val) => {
-              setSearch(val);
+              setRoleFilter(val);
               setCurrentPage(1);
             }}
-            placeholder="Fuzzy search name, email, role, site, TL..."
-            className="relative w-full sm:flex-1 sm:min-w-[240px] lg:max-w-md"
-            inputClassName="w-full pl-9 pr-8 py-2 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/40"
+            options={[
+              { value: "ALL", label: "All Roles" },
+              ...(isSuperAdmin ? [{ value: "SUPER_ADMIN", label: "Super Admin" }] : []),
+              { value: "ADMIN", label: "Admin" },
+              { value: "TEAM_LEAD", label: "Team Lead" },
+              { value: "WRITER", label: "Writer" },
+              { value: "LINKER", label: "Linker" },
+              { value: "PRODUCT_RESEARCHER", label: "Product Researcher" },
+              { value: "GUEST", label: "Guest / Pending" },
+            ]}
+            className="w-full min-[420px]:w-40 shrink-0"
           />
 
-          {/* Quick Filters */}
-          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
-            {/* Role Filter */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">Role:</span>
-              <CustomSelect
-                value={roleFilter}
-                onChange={(val) => {
-                  setRoleFilter(val);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: "ALL", label: "All Roles" },
-                  ...(isSuperAdmin ? [{ value: "SUPER_ADMIN", label: "Super Admin" }] : []),
-                  { value: "ADMIN", label: "Admin" },
-                  { value: "TEAM_LEAD", label: "Team Lead" },
-                  { value: "WRITER", label: "Writer" },
-                  { value: "LINKER", label: "Linker" },
-                  { value: "PRODUCT_RESEARCHER", label: "Product Researcher" },
-                  { value: "GUEST", label: "Guest / Pending" },
-                ]}
-                className="flex-1 sm:w-auto"
-                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[130px]"
-              />
-            </div>
+          {/* Site Filter */}
+          <CustomSelect
+            value={siteFilter}
+            onChange={(val) => {
+              setSiteFilter(val);
+              setCurrentPage(1);
+            }}
+            options={[
+              { value: "ALL", label: "All Sites" },
+              ...sites.map((s) => ({ value: String(s.id), label: s.name })),
+            ]}
+            searchable={sites.length > 5}
+            searchPlaceholder="Search site..."
+            className="w-full min-[420px]:w-38 shrink-0"
+          />
 
-            {/* Site Filter */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">Site:</span>
-              <CustomSelect
-                value={siteFilter}
-                onChange={(val) => {
-                  setSiteFilter(val);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: "ALL", label: "All Sites" },
-                  ...sites.map((s) => ({ value: String(s.id), label: s.name })),
-                ]}
-                searchable={sites.length > 5}
-                searchPlaceholder="Search site..."
-                className="flex-1 sm:w-auto"
-                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[130px]"
-              />
-            </div>
+          {/* Team Lead Filter */}
+          <CustomSelect
+            value={tlFilter}
+            onChange={(val) => {
+              setTlFilter(val);
+              setCurrentPage(1);
+            }}
+            options={[
+              { value: "ALL", label: "All Team Leads" },
+              { value: "NONE", label: "No TL Assigned" },
+              ...teamLeads.map((tl) => ({ value: String(tl.id), label: tl.name })),
+            ]}
+            className="w-full min-[420px]:w-40 shrink-0"
+          />
 
-            {/* Team Lead Filter */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">TL:</span>
-              <CustomSelect
-                value={tlFilter}
-                onChange={(val) => {
-                  setTlFilter(val);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: "ALL", label: "All Team Leads" },
-                  { value: "NONE", label: "No TL Assigned" },
-                  ...teamLeads.map((tl) => ({ value: String(tl.id), label: tl.name })),
-                ]}
-                className="flex-1 sm:w-auto"
-                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[140px]"
-              />
-            </div>
+          {/* Status Filter */}
+          <CustomSelect
+            value={statusFilter}
+            onChange={(val) => {
+              setStatusFilter(val);
+              setCurrentPage(1);
+            }}
+            options={[
+              { value: "ALL", label: "All Status" },
+              { value: "ACTIVE", label: "Active Employees" },
+              { value: "LEFT", label: "Left Company" },
+              { value: "APPROVED", label: "Approved Only" },
+              { value: "PENDING", label: "Pending Only" },
+            ]}
+            className="w-full min-[420px]:w-38 shrink-0"
+          />
 
-            {/* Status Filter */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[11px] font-bold text-slate-400 uppercase shrink-0">Status:</span>
-              <CustomSelect
-                value={statusFilter}
-                onChange={(val) => {
-                  setStatusFilter(val);
-                  setCurrentPage(1);
-                }}
-                options={[
-                  { value: "ALL", label: "All Status" },
-                  { value: "ACTIVE", label: "Active Employees" },
-                  { value: "LEFT", label: "Left Company" },
-                  { value: "APPROVED", label: "Approved Only" },
-                  { value: "PENDING", label: "Pending Only" },
-                ]}
-                className="flex-1 sm:w-auto"
-                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF9F5] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#6D8196] shadow-2xs whitespace-nowrap min-w-0 sm:min-w-[125px]"
-              />
-            </div>
-          </div>
+          {(search ||
+            roleFilter !== "ALL" ||
+            siteFilter !== "ALL" ||
+            tlFilter !== "ALL" ||
+            statusFilter !== "ALL") && (
+            <FilterResetButton
+              onClick={() => {
+                setSearch("");
+                setRoleFilter("ALL");
+                setSiteFilter("ALL");
+                setTlFilter("ALL");
+                setStatusFilter("ALL");
+                setCurrentPage(1);
+              }}
+            />
+          )}
         </div>
-      </div>
+      </SearchFilterBar>
 
       {/* ───────────────────────────────────────────────────────────────── */}
       {/* MAIN CONTENT AREA */}

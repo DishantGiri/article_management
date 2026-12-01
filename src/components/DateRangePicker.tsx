@@ -262,7 +262,11 @@ export default function DateRangePicker({
       {/* Date Range Input Box */}
       <div
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center justify-between border border-[#CBCBCB]/70 dark:border-slate-700 hover:border-[#6D8196] dark:hover:border-[#6D8196] bg-white dark:bg-slate-850 rounded-xl px-3 py-1.5 w-full sm:w-auto min-w-0 sm:min-w-[210px] text-xs font-semibold text-[#4A4A4A] dark:text-slate-200 shadow-2xs transition-all cursor-pointer select-none"
+        className={`flex items-center justify-between h-9 border rounded-xl px-3 w-full sm:w-auto min-w-0 sm:min-w-[205px] text-xs font-semibold shadow-2xs transition-all cursor-pointer select-none ${
+          startDate
+            ? "border-[#6D8196]/75 dark:border-sky-500/50 bg-[#6D8196]/[0.07] dark:bg-sky-950/35 text-[#2E3F50] dark:text-sky-200"
+            : "border-slate-200/90 dark:border-slate-700/80 hover:border-[#6D8196] dark:hover:border-[#6D8196] bg-slate-50/90 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200"
+        }`}
       >
         <span className={`truncate text-xs ${startDate ? "text-[#4A4A4A] dark:text-white" : "text-slate-400 font-medium"}`}>
           {displayValue()}

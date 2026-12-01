@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { broadcastRealtimeNotification } from "@/lib/notifier";
 import { NoticeCategory } from "@/generated/prisma/client";
 import { isUserTargeted } from "@/lib/noticeUtils";
+import { fuzzyFilter } from "@/lib/fuzzy";
 
 function normalizeTargetRoles(input: any): string {
   if (!input || input === "ALL") return "ALL";
@@ -57,23 +58,6 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    if (search && search.trim()) {
-      const q = search.trim();
-      const searchCondition = [
-        { title: { contains: q } },
-        { content: { contains: q } },
-      ];
-      if (where.OR) {
-        where.AND = [
-          { OR: where.OR },
-          { OR: searchCondition },
-        ];
-        delete where.OR;
-      } else {
-        where.OR = searchCondition;
-      }
-    }
-
     const notices = await prisma.notice.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -92,9 +76,19 @@ export async function GET(req: NextRequest) {
     });
 
     // If not Admin, filter strictly by targeted roles
-    const filteredNotices = isAdmin
+    let filteredNotices = isAdmin
       ? notices
       : notices.filter((n) => isUserTargeted(n.targetRoles, currentUserRole));
+
+    // Apply Fuse.js + Double Metaphone + Prefix search across title, content, author & category
+    if (search && search.trim()) {
+      filteredNotices = fuzzyFilter(filteredNotices, search.trim(), (n) => [
+        n.title,
+        n.content,
+        n.createdBy?.name,
+        n.category,
+      ]);
+    }
 
     const formatted = filteredNotices.map((notice) => ({
       id: notice.id,

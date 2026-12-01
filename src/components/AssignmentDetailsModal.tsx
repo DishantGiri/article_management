@@ -41,6 +41,8 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import FormattedRemarks, { formatRemarkDate } from "@/components/FormattedRemarks";
+import SearchInput from "@/components/SearchInput";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
 import { cleanOptionalText, cleanUrl, getValidLogGeos, isValidLinkLog } from "@/lib/geo-link-parser";
 import { consolidateLinkLogs } from "@/lib/utils";
@@ -451,8 +453,7 @@ export default function AssignmentDetailsModal({
       if (siteFilterTab === "available" && !s.isAvailable) return false;
       if (siteFilterTab === "missing" && s.isAvailable) return false;
       if (siteSearchQuery.trim()) {
-        const q = siteSearchQuery.toLowerCase().trim();
-        return s.siteName.toLowerCase().includes(q);
+        return fuzzyMatchAny([s.siteName, s.siteUrl], siteSearchQuery);
       }
       return true;
     });
@@ -1172,25 +1173,14 @@ export default function AssignmentDetailsModal({
               </div>
 
               {siteAvailability.length > 4 && (
-                <div className="relative w-full sm:w-48">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={siteSearchQuery}
-                    onChange={(e) => setSiteSearchQuery(e.target.value)}
-                    placeholder="Filter site..."
-                    className="w-full pl-8 pr-3 py-1 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  />
-                  {siteSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSiteSearchQuery("")}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
+                <SearchInput
+                  value={siteSearchQuery}
+                  onChange={setSiteSearchQuery}
+                  placeholder="Filter site..."
+                  className="relative w-full sm:w-48"
+                  iconClassName="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  inputClassName="w-full pl-8 pr-7 py-1 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
               )}
             </div>
 

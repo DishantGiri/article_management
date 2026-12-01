@@ -17,6 +17,7 @@ import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
 import LoadingScreen from "@/components/LoadingScreen";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import TopHeader from "@/components/TopHeader";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
@@ -1111,112 +1112,101 @@ function ProductsPageContent() {
       </div>
 
       {/* ─── FILTERS BAR ───────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Status Filter */}
-          <CustomSelect
-            value={statusFilter}
-            onChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}
-            placeholder="All Statuses"
-            className="w-38 shrink-0"
-            minWidth={160}
-            triggerClassName="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
-            options={[
-              { value: "", label: "All Statuses" },
-              { value: "PENDING", label: "Pending" },
-              { value: "IN_PROGRESS", label: "In Progress" },
-              { value: "COMPLETED", label: "Completed" },
-              { value: "UPDATED", label: "Updated" },
-              { value: "APPROVED", label: "Approved" },
-              { value: "REDO", label: "Redo / Changes" },
-              { value: "REDIRECTED", label: "Redirected" },
-              { value: "NO_LINKS", label: "Published (No Links)" },
-            ]}
-          />
+      <SearchFilterBar
+        secondaryRow={
+          <div className="flex flex-wrap items-center gap-2 w-full">
+            {/* Status Filter */}
+            <CustomSelect
+              value={statusFilter}
+              onChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}
+              placeholder="All Statuses"
+              className="w-full min-[420px]:w-40 shrink-0"
+              minWidth={160}
+              options={[
+                { value: "", label: "All Statuses" },
+                { value: "PENDING", label: "Pending" },
+                { value: "IN_PROGRESS", label: "In Progress" },
+                { value: "COMPLETED", label: "Completed" },
+                { value: "UPDATED", label: "Updated" },
+                { value: "APPROVED", label: "Approved" },
+                { value: "REDO", label: "Redo / Changes" },
+                { value: "REDIRECTED", label: "Redirected" },
+                { value: "NO_LINKS", label: "Published (No Links)" },
+              ]}
+            />
 
-          {/* Site Filter */}
-          <CustomSelect
-            value={siteFilter}
-            onChange={(val) => { setSiteFilter(val); setCurrentPage(1); }}
-            placeholder="All Sites"
-            className="w-36 shrink-0"
-            minWidth={150}
-            triggerClassName="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
-            options={[
-              { value: "", label: "All Sites" },
-              ...uniqueSites.map((s) => ({ value: s, label: s })),
-            ]}
-          />
+            {/* Site Filter */}
+            <CustomSelect
+              value={siteFilter}
+              onChange={(val) => { setSiteFilter(val); setCurrentPage(1); }}
+              placeholder="All Sites"
+              className="w-full min-[420px]:w-38 shrink-0"
+              minWidth={150}
+              options={[
+                { value: "", label: "All Sites" },
+                ...uniqueSites.map((s) => ({ value: s, label: s })),
+              ]}
+            />
 
-          {/* Product Type Filter */}
-          <CustomSelect
-            value={categoryFilter}
-            onChange={(val) => { setCategoryFilter(val); setCurrentPage(1); }}
-            placeholder="All Product Types"
-            className="w-40 shrink-0"
-            minWidth={165}
-            triggerClassName="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
-            options={[
-              { value: "", label: "All Product Types" },
-              ...categories.map((c) => ({ value: String(c.id), label: c.name })),
-            ]}
-          />
+            {/* Product Type Filter */}
+            <CustomSelect
+              value={categoryFilter}
+              onChange={(val) => { setCategoryFilter(val); setCurrentPage(1); }}
+              placeholder="All Product Types"
+              className="w-full min-[420px]:w-44 shrink-0"
+              minWidth={165}
+              options={[
+                { value: "", label: "All Product Types" },
+                ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+              ]}
+            />
 
-          {/* User Filter */}
-          <CustomSelect
-            value={userFilter}
-            onChange={(val) => { setUserFilter(val); setCurrentPage(1); }}
-            placeholder="All Users"
-            className="w-36 shrink-0"
-            minWidth={150}
-            triggerClassName="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
-            options={[
-              { value: "", label: "All Users" },
-              ...uniqueUsers.map((u) => ({ value: u, label: u })),
-            ]}
-          />
+            {/* User Filter */}
+            <CustomSelect
+              value={userFilter}
+              onChange={(val) => { setUserFilter(val); setCurrentPage(1); }}
+              placeholder="All Users"
+              className="w-full min-[420px]:w-38 shrink-0"
+              minWidth={150}
+              options={[
+                { value: "", label: "All Users" },
+                ...uniqueUsers.map((u) => ({ value: u, label: u })),
+              ]}
+            />
 
-          {/* Native Product Filter */}
-          <CustomSelect
-            value={nativeFilter}
-            onChange={(val) => { setNativeFilter(val); setCurrentPage(1); }}
-            placeholder="All Products"
-            className="w-36 shrink-0"
-            minWidth={150}
-            triggerClassName="w-full px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
-            options={[
-              { value: "", label: "All Products" },
-              { value: "native", label: "Native Only" },
-              { value: "non_native", label: "Standard Only" },
-            ]}
-          />
+            {/* Native Product Filter */}
+            <CustomSelect
+              value={nativeFilter}
+              onChange={(val) => { setNativeFilter(val); setCurrentPage(1); }}
+              placeholder="All Products"
+              className="w-full min-[420px]:w-38 shrink-0"
+              minWidth={150}
+              options={[
+                { value: "", label: "All Products" },
+                { value: "native", label: "Native Only" },
+                { value: "non_native", label: "Standard Only" },
+              ]}
+            />
 
-          {/* Reset Filters Action */}
-          {activeFiltersCount > 0 && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Reset ({activeFiltersCount})</span>
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto sm:ml-auto">
+            {/* Reset Filters Action */}
+            {activeFiltersCount > 0 && (
+              <FilterResetButton onClick={handleResetFilters} activeCount={activeFiltersCount} />
+            )}
+          </div>
+        }
+      >
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
           {/* Search */}
           <SearchInput
             value={search}
             onChange={(val) => { setSearch(val); setIsExact(false); setCurrentPage(1); }}
             onClear={() => { setSearch(""); setIsExact(false); router.replace("/products"); setCurrentPage(1); }}
-            placeholder="Search"
-            className="relative w-full sm:w-60 min-w-0"
-            inputClassName="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200/90 dark:border-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 bg-white dark:bg-slate-900 shadow-2xs transition"
+            placeholder="Search products, slugs, sites, affiliates..."
+            className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-md"
           />
 
           {isExact && search && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs animate-fadeIn">
+            <div className="h-9 flex items-center gap-1.5 px-2.5 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs animate-fadeIn">
               <span>Exact Product Match</span>
               <button
                 type="button"
@@ -1227,25 +1217,25 @@ function ProductsPageContent() {
               </button>
             </div>
           )}
-
-          {/* Filter Date */}
-          <div className="w-full sm:w-auto min-w-0">
-            <DateRangePicker
-              startDate={startDate}
-              endDate={endDate}
-              onChange={(start, end) => {
-                setStartDate(start);
-                setEndDate(end);
-                setCurrentPage(1);
-              }}
-              placeholder="Filter Date"
-              align="right"
-              disableFutureDates={true}
-              className="w-full sm:w-auto"
-            />
-          </div>
         </div>
-      </div>
+
+        {/* Filter Date */}
+        <div className="w-full sm:w-auto min-w-0">
+          <DateRangePicker
+            startDate={startDate}
+            endDate={endDate}
+            onChange={(start, end) => {
+              setStartDate(start);
+              setEndDate(end);
+              setCurrentPage(1);
+            }}
+            placeholder="Filter Date"
+            align="right"
+            disableFutureDates={true}
+            className="w-full sm:w-auto"
+          />
+        </div>
+      </SearchFilterBar>
 
       {/* ─── TABLE CONTENT ─────────────────────────────────────── */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">

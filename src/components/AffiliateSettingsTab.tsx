@@ -1027,12 +1027,13 @@ export default function AffiliateSettingsTab() {
             </div>
 
             <div className="p-4 border-b border-slate-100 dark:border-slate-800">
-              <input
-                type="text"
+              <SearchInput
                 value={inspectSearch}
-                onChange={(e) => setInspectSearch(e.target.value)}
+                onChange={setInspectSearch}
                 placeholder="Search products in this list..."
-                className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                className="relative"
+                iconClassName="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                inputClassName="w-full pl-8 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>
 

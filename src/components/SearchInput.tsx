@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
+import { twMerge } from "tailwind-merge";
+import { SearchShortcutBadge } from "@/components/SearchShortcutBadge";
 
 export interface SearchInputProps {
   value: string;
@@ -16,6 +18,7 @@ export interface SearchInputProps {
   clearButtonClassName?: string;
   autoFocus?: boolean;
   disabled?: boolean;
+  showShortcutBadge?: boolean;
   name?: string;
   ariaLabel?: string;
 }
@@ -27,12 +30,13 @@ export default function SearchInput({
   onSubmit,
   debounceMs = 0,
   placeholder = "Search...",
-  className = "relative",
-  inputClassName = "w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/25 focus:border-[#6D8196] transition",
-  iconClassName = "w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
-  clearButtonClassName = "absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer",
+  className = "relative group",
+  inputClassName = "w-full h-9 pl-9 pr-8 text-xs font-medium bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600 focus:bg-white dark:focus:bg-slate-900 rounded-xl text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/25 focus:border-[#6D8196] transition shadow-2xs",
+  iconClassName = "w-4 h-4 text-slate-400 group-focus-within:text-[#6D8196] dark:group-focus-within:text-sky-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors",
+  clearButtonClassName = "absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 rounded-full p-1 transition cursor-pointer",
   autoFocus = false,
   disabled = false,
+  showShortcutBadge = true,
   name,
   ariaLabel,
 }: SearchInputProps) {
@@ -82,21 +86,38 @@ export default function SearchInput({
     }
   };
 
+  const showBadge = showShortcutBadge && !displayedValue && !disabled;
+  const hasQuery = Boolean(displayedValue && displayedValue.trim());
+
   return (
-    <div className={className}>
-      <Search className={iconClassName} />
+    <div className={twMerge("relative group", className)}>
+      <span
+        title="Smart Search: Elasticsearch · Fuzzy · Phonetic (Ctrl+K)"
+        className="pointer-events-none"
+      >
+        <Search className={iconClassName} />
+      </span>
       <input
         type="text"
         name={name}
+        data-search-input="true"
         aria-label={ariaLabel || placeholder}
+        aria-keyshortcuts="Control+K Meta+K"
         autoFocus={autoFocus}
         disabled={disabled}
         value={displayedValue}
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className={inputClassName}
+        className={twMerge(
+          inputClassName,
+          hasQuery && "border-[#6D8196]/70 dark:border-sky-500/50 bg-white dark:bg-slate-900",
+          showBadge && "sm:pr-16"
+        )}
       />
+      {showBadge && (
+        <SearchShortcutBadge className="absolute right-2.5 top-1/2 -translate-y-1/2" />
+      )}
       {displayedValue && !disabled && (
         <button
           type="button"

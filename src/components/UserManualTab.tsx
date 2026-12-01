@@ -1261,7 +1261,7 @@ export default function UserManualTab() {
               Smart Search (Elasticsearch + Fuse.js)
             </span>
             <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              Short queries (1–4 chars) match prefixes/acronyms precisely; 5+ char queries support fuzzy typo tolerance. Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Esc</kbd> inside any search box to clear it.
+              Short queries (1–4 chars) match prefixes/acronyms precisely; 5+ char queries support fuzzy typo tolerance. Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Ctrl + K</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Win + K</kbd> (<kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">⌘ + K</kbd>) to jump directly to any search box, and <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Esc</kbd> inside any search box to clear it.
             </p>
           </div>
 

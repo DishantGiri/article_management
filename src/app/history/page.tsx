@@ -28,6 +28,7 @@ import { useSession } from "next-auth/react";
 import LoadingScreen from "@/components/LoadingScreen";
 import { formatRemarkDate } from "@/components/FormattedRemarks";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface HistoryRecord {
@@ -472,7 +473,7 @@ export default function HistoryPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+      <SearchFilterBar>
         {/* Search */}
         <SearchInput
           value={search}
@@ -481,30 +482,29 @@ export default function HistoryPage() {
             setCurrentPage(1);
           }}
           placeholder="Search writer, approver, updater, product, or suggestions..."
-          className="relative flex-1 min-w-[240px] max-w-sm"
-          inputClassName="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] bg-white dark:bg-slate-950 placeholder-slate-400 dark:placeholder-slate-500 text-slate-800 dark:text-slate-100 transition"
+          className="w-full lg:flex-1 lg:max-w-md"
         />
 
-        {/* Type Filter */}
-        <CustomSelect
-          value={typeFilter}
-          onChange={(val) => {
-            setTypeFilter(val as any);
-            setActionFilter("");
-            setCurrentPage(1);
-          }}
-          placeholder="All Streams"
-          className="w-48 shrink-0"
-          options={[
-            { value: "", label: "All Activity Types" },
-            { value: "ARTICLE", label: "Article Events" },
-            { value: "LINK", label: "Link Log Events" },
-            { value: "LINK_ISSUE", label: "Flagged Issues" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Type Filter */}
+          <CustomSelect
+            value={typeFilter}
+            onChange={(val) => {
+              setTypeFilter(val as any);
+              setActionFilter("");
+              setCurrentPage(1);
+            }}
+            placeholder="All Streams"
+            className="w-full min-[420px]:w-48 shrink-0"
+            options={[
+              { value: "", label: "All Activity Types" },
+              { value: "ARTICLE", label: "Article Events" },
+              { value: "LINK", label: "Link Log Events" },
+              { value: "LINK_ISSUE", label: "Flagged Issues" },
+            ]}
+          />
 
-        {/* Date Filter */}
-        <div className="border-t sm:border-t-0 sm:border-l border-slate-100 dark:border-slate-800 pt-2 sm:pt-0 sm:pl-3 w-full sm:w-auto">
+          {/* Date Filter */}
           <DateRangePicker
             startDate={startDate}
             endDate={endDate}
@@ -518,11 +518,25 @@ export default function HistoryPage() {
               setCurrentPage(1);
             }}
             placeholder="Filter Date Range"
+            align="right"
             disableFutureDates={true}
             className="w-full sm:w-auto"
           />
+
+          {(search || typeFilter || actionFilter || startDate || endDate) && (
+            <FilterResetButton
+              onClick={() => {
+                setSearch("");
+                setTypeFilter("");
+                setActionFilter("");
+                setStartDate("");
+                setEndDate("");
+                setCurrentPage(1);
+              }}
+            />
+          )}
         </div>
-      </div>
+      </SearchFilterBar>
 
       {/* Main Table */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">

@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { normalizeProductFirstSales } from "@/app/api/commissions/route";
 import { extractWriterTeamLeads } from "@/lib/team-lead-helpers";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 export async function GET(req: NextRequest) {
   try {
@@ -204,12 +205,10 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    // 6. Apply search and filters
+    // 6. Apply search and filters (Fuse.js + Double Metaphone + Prefix)
     if (search) {
-      userCommissions = userCommissions.filter(
-        (u) =>
-          u.name.toLowerCase().includes(search) ||
-          u.email.toLowerCase().includes(search)
+      userCommissions = userCommissions.filter((u) =>
+        fuzzyMatchAny([u.name, u.email, u.role], search)
       );
     }
 

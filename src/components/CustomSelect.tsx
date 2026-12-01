@@ -4,6 +4,7 @@
 import { useState, useRef, useEffect, ReactNode, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search, X, Check, Plus } from "lucide-react";
+import { twMerge } from "tailwind-merge";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 export interface CustomSelectOption {
@@ -27,6 +28,7 @@ export interface CustomSelectProps {
   allowCustom?: boolean;
   portal?: boolean;
   minWidth?: number;
+  highlightActive?: boolean;
 }
 
 export default function CustomSelect({
@@ -35,7 +37,7 @@ export default function CustomSelect({
   options,
   placeholder = "Select...",
   className = "w-full",
-  triggerClassName = "w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-[#CBCBCB] dark:border-slate-700 hover:border-[#6D8196] dark:hover:border-[#6D8196] rounded-xl text-xs font-semibold text-[#4A4A4A] dark:text-slate-100 shadow-2xs",
+  triggerClassName = "w-full h-9 px-3 bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 hover:border-[#6D8196] dark:hover:border-[#6D8196] rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-100 shadow-2xs",
   popupClassName = "",
   disabled = false,
   searchable,
@@ -43,6 +45,7 @@ export default function CustomSelect({
   allowCustom = false,
   portal = true,
   minWidth,
+  highlightActive = true,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -290,6 +293,19 @@ export default function CustomSelect({
     </div>
   );
 
+  const firstOption = options[0];
+  const firstLabelStr = typeof firstOption?.label === "string" ? firstOption.label.trim().toLowerCase() : "";
+  const isFilterActive = Boolean(
+    highlightActive &&
+      value &&
+      value !== "ALL" &&
+      value !== "all" &&
+      firstOption &&
+      (firstOption.value === "" || firstOption.value === "ALL" || firstOption.value === "all") &&
+      firstLabelStr.startsWith("all") &&
+      value !== firstOption.value
+  );
+
   return (
     <div className={`relative ${className}`} ref={containerRef}>
       {/* Selector Trigger Button */}
@@ -306,7 +322,13 @@ export default function CustomSelect({
             setIsOpen(false);
           }
         }}
-        className={`w-full flex items-center justify-between transition-all cursor-pointer select-none text-left disabled:opacity-50 disabled:cursor-not-allowed ${triggerClassName}`}
+        className={twMerge(
+          "w-full flex items-center justify-between transition-all cursor-pointer select-none text-left disabled:opacity-50 disabled:cursor-not-allowed",
+          triggerClassName,
+          isFilterActive &&
+            "border-[#6D8196]/75 dark:border-sky-500/50 bg-[#6D8196]/[0.07] dark:bg-sky-950/35 text-[#2E3F50] dark:text-sky-200",
+          isOpen && "ring-2 ring-[#6D8196]/25 border-[#6D8196]"
+        )}
       >
         <span className="truncate flex-1 min-w-0 pr-1">
           {selectedOption ? (

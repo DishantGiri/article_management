@@ -20,13 +20,13 @@ const greatVibes = Great_Vibes({
 });
 
 export const metadata: Metadata = {
-  title: "ArticleMgmt - Workflow System",
-  description: "Product & article workflow management for Linkers, Writers, and Team Leads.",
+  title: "Article Management",
+  description: "Article workflow management system for Linkers, Writers, and Team Leads.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "ArticleMgmt",
+    title: "Article Management",
   },
 };
 

@@ -33,6 +33,7 @@ import {
 import { toast } from "react-hot-toast";
 import { useSession } from "next-auth/react";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 import SearchInput from "@/components/SearchInput";
 
 interface SiteInfo {
@@ -389,14 +390,11 @@ export default function SiteProductComparison({
   const filteredProducts = useMemo(() => {
     if (!data?.comparedProducts) return [];
     return data.comparedProducts.filter((item) => {
-      // Search filter is also handled on client for instantaneous response
+      // Search filter is also handled on client for instantaneous response (Fuse.js + Double Metaphone + Prefix)
       if (search.trim()) {
-        const q = search.trim().toLowerCase();
-        const matchesName = item.name.toLowerCase().includes(q);
-        const matchesSlug = item.slug ? item.slug.toLowerCase().includes(q) : false;
-        const matchesCategory = item.productCategory ? item.productCategory.toLowerCase().includes(q) : false;
-        const matchesAffiliate = item.affiliateName ? item.affiliateName.toLowerCase().includes(q) : false;
-        if (!matchesName && !matchesSlug && !matchesCategory && !matchesAffiliate) return false;
+        if (!fuzzyMatchAny([item.name, item.slug, item.productCategory, item.affiliateName], search)) {
+          return false;
+        }
       }
 
       if (filterMode === "similar" && !item.isSimilar) return false;

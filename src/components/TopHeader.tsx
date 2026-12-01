@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
+import { twMerge } from "tailwind-merge";
+import { SearchShortcutBadge } from "@/components/SearchShortcutBadge";
 
 interface TopHeaderProps {
   notifications?: any[];
@@ -240,15 +242,26 @@ export default function TopHeader({
           {extraActions}
 
           {/* Search Pill Input */}
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[140px] sm:flex-initial">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[140px] sm:flex-initial group">
+            <span title="Smart Search: Elasticsearch · Fuzzy · Phonetic (Ctrl+K)" className="pointer-events-none">
+              <Search className="w-4 h-4 text-zinc-400 group-focus-within:text-zinc-700 dark:group-focus-within:text-zinc-200 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors" />
+            </span>
             <input
               type="text"
+              data-search-input="true"
+              aria-label={searchPlaceholder || "Search anything..."}
+              aria-keyshortcuts="Control+K Meta+K"
               value={activeQuery}
               onChange={(e) => handleQueryChange(e.target.value)}
               placeholder={searchPlaceholder || "Search anything..."}
-              className="w-full sm:w-56 md:w-60 pl-9.5 pr-8 py-2 text-xs font-medium bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-white focus:border-zinc-900 dark:focus:border-white transition shadow-2xs"
+              className={twMerge(
+                "w-full h-9 sm:w-56 md:w-64 pl-9.5 pr-8 text-xs font-medium bg-zinc-100/90 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-full text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:bg-white dark:focus:bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-zinc-900/15 dark:focus:ring-white/20 focus:border-zinc-900 dark:focus:border-white transition shadow-2xs",
+                !activeQuery && "sm:pr-16"
+              )}
             />
+            {!activeQuery && (
+              <SearchShortcutBadge className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full" />
+            )}
             {activeQuery && (
               <button
                 type="button"
@@ -686,7 +699,13 @@ export default function TopHeader({
                 <p className="font-bold text-zinc-900 dark:text-zinc-100">
                   Keyboard Shortcuts:
                 </p>
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="flex items-center justify-between bg-white dark:bg-zinc-900 p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 sm:col-span-2">
+                    <span className="font-medium">Direct Search:</span>
+                    <kbd className="font-mono text-[10px] bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
+                      Ctrl + K / Win + K
+                    </kbd>
+                  </div>
                   <div className="flex items-center justify-between bg-white dark:bg-zinc-900 p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800">
                     <span className="font-medium">Profile:</span>
                     <kbd className="font-mono text-[10px] bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-700 dark:text-zinc-300">

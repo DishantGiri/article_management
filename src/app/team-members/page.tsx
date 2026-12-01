@@ -26,6 +26,7 @@ import {
 import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface TeamMember {
@@ -384,7 +385,7 @@ export default function TeamMembersPage() {
       </div>
 
       {/* ─── SEARCH & FILTER TOOLBAR ─── */}
-      <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 p-3.5 shadow-xs flex flex-col lg:flex-row items-center justify-between gap-3">
+      <SearchFilterBar>
         {/* Search */}
         <SearchInput
           value={searchTerm}
@@ -394,60 +395,59 @@ export default function TeamMembersPage() {
               ? "Search writers, team leads, emails..."
               : "Search writers by name or email..."
           }
-          className="relative w-full lg:w-72"
-          inputClassName="w-full pl-9 pr-8 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] transition"
+          className="w-full lg:flex-1 lg:max-w-sm"
         />
 
         {/* Filters, Sort & View Mode */}
-        <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-between lg:justify-end">
           {/* Team Lead Filter (for Admin / Super Admin) */}
           {isAdminOrSuperAdmin && (
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-[#737373] dark:text-slate-400 uppercase tracking-wider hidden sm:inline">
-                Team Lead:
-              </span>
-              <CustomSelect
-                value={selectedTlId}
-                onChange={(val) => setSelectedTlId(val)}
-                options={[
-                  { value: "all", label: "All Team Leads" },
-                  ...availableTeamLeads.map((tl) => ({
-                    value: String(tl.id),
-                    label: `TL: ${tl.name}`,
-                  })),
-                ]}
-                className="w-40 sm:w-44"
-                triggerClassName="px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#6D8196] rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
-                portal={true}
-              />
-            </div>
+            <CustomSelect
+              value={selectedTlId}
+              onChange={(val) => setSelectedTlId(val)}
+              options={[
+                { value: "all", label: "All Team Leads" },
+                ...availableTeamLeads.map((tl) => ({
+                  value: String(tl.id),
+                  label: `TL: ${tl.name}`,
+                })),
+              ]}
+              className="w-full min-[420px]:w-44 shrink-0"
+              portal={true}
+            />
           )}
 
           {/* Sort */}
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold text-[#737373] dark:text-slate-400 uppercase tracking-wider hidden sm:inline">Sort:</span>
-            <CustomSelect
-              value={sortBy}
-              onChange={(val) => setSortBy(val)}
-              options={[
-                { value: "articles_desc", label: "Most Articles Completed" },
-                { value: "speed_fastest", label: "Fastest Average Speed" },
-                { value: "daily_pace", label: "Highest Daily Velocity" },
-                { value: "name_asc", label: "Name (A-Z)" },
-              ]}
-              className="w-44 sm:w-50"
-              triggerClassName="px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#6D8196] rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
-              portal={true}
+          <CustomSelect
+            value={sortBy}
+            onChange={(val) => setSortBy(val)}
+            highlightActive={false}
+            options={[
+              { value: "articles_desc", label: "Sort: Most Articles" },
+              { value: "speed_fastest", label: "Sort: Fastest Speed" },
+              { value: "daily_pace", label: "Sort: Daily Velocity" },
+              { value: "name_asc", label: "Sort: Name (A-Z)" },
+            ]}
+            className="w-full min-[420px]:w-44 shrink-0"
+            portal={true}
+          />
+
+          {(searchTerm || selectedTlId !== "all") && (
+            <FilterResetButton
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedTlId("all");
+              }}
             />
-          </div>
+          )}
 
           {/* View Mode Toggle */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+          <div className="h-9 flex items-center bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70 shrink-0">
             <button
               onClick={() => setViewMode("grid")}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`h-7 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
                 viewMode === "grid"
-                  ? "bg-white dark:bg-slate-750 text-slate-900 dark:text-white shadow-2xs font-bold"
+                  ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
                   : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               }`}
               title="Grid Cards"
@@ -456,9 +456,9 @@ export default function TeamMembersPage() {
             </button>
             <button
               onClick={() => setViewMode("list")}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`h-7 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
                 viewMode === "list"
-                  ? "bg-white dark:bg-slate-750 text-slate-900 dark:text-white shadow-2xs font-bold"
+                  ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
                   : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               }`}
               title="Table View"
@@ -467,7 +467,7 @@ export default function TeamMembersPage() {
             </button>
           </div>
         </div>
-      </div>
+      </SearchFilterBar>
 
       {/* ─── CONTENT (GRID or LIST) ─── */}
       {filteredAndSortedMembers.length === 0 ? (

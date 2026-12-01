@@ -12,6 +12,7 @@ import {
   getLinkLogsAuthScope,
   resolveLinkLogSearchIds,
 } from "@/lib/link-logs-server";
+import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 export const dynamic = "force-dynamic";
 
@@ -259,7 +260,7 @@ export async function GET(req: NextRequest) {
           issue: 0,
           total: 0,
         };
-        const userNameMatchesSearch = qLower ? uName.toLowerCase().includes(qLower) : false;
+        const userNameMatchesSearch = search ? fuzzyMatchAny([uName, u?.email], search) : false;
         const matchedInfo = searchCountByUser.get(uid);
 
         const filteredCount = search

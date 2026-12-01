@@ -42,6 +42,8 @@ import { toast } from "react-hot-toast";
 import LoadingScreen from "@/components/LoadingScreen";
 import AddProductModal, { InitialProductData } from "@/components/AddProductModal";
 import SearchInput from "@/components/SearchInput";
+import CustomSelect from "@/components/CustomSelect";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { getActiveWorkspace } from "@/lib/workspace";
 
 interface TrendmapProductItem {
@@ -1022,7 +1024,7 @@ export default function TrendmapProductsPage() {
       </div>
 
       {/* ─── SEARCH & FILTER TOOLBAR ─── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 p-3 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xs">
+      <SearchFilterBar>
         <SearchInput
           value={search}
           onChange={(val) => {
@@ -1030,37 +1032,50 @@ export default function TrendmapProductsPage() {
             setPage(1);
           }}
           placeholder="Search opportunity, competitor domain, URL..."
-          className="relative flex-1 min-w-0"
-          inputClassName="w-full pl-9 pr-8 py-2 rounded-xl text-xs bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          className="w-full lg:flex-1 lg:max-w-md"
         />
 
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Competitor filter */}
-          <select
+          <CustomSelect
             value={competitorFilter}
-            onChange={(e) => { setCompetitorFilter(e.target.value); setPage(1); }}
-            className="w-full sm:w-auto px-3 py-2 rounded-xl text-xs bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 focus:outline-none cursor-pointer truncate"
-          >
-            <option value="ALL">All Competitors</option>
-            {competitors.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
+            onChange={(val) => { setCompetitorFilter(val); setPage(1); }}
+            placeholder="All Competitors"
+            searchable={competitors.length > 5}
+            searchPlaceholder="Search competitor..."
+            className="w-full min-[420px]:w-44 shrink-0"
+            options={[
+              { value: "ALL", label: "All Competitors" },
+              ...competitors.map((c) => ({ value: c, label: c })),
+            ]}
+          />
 
           {/* Sort */}
-          <select
+          <CustomSelect
             value={sortOption}
-            onChange={(e) => { setSortOption(e.target.value); setPage(1); }}
-            className="w-full sm:w-auto px-3 py-2 rounded-xl text-xs bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 focus:outline-none cursor-pointer truncate"
-          >
-            <option value="latest">Sort: Latest</option>
-            <option value="oldest">Sort: Oldest</option>
-            <option value="demand_desc">Demand: High-Low</option>
-            <option value="demand_asc">Demand: Low-High</option>
-            <option value="name_asc">Name: A-Z</option>
-          </select>
+            onChange={(val) => { setSortOption(val); setPage(1); }}
+            highlightActive={false}
+            className="w-full min-[420px]:w-44 shrink-0"
+            options={[
+              { value: "latest", label: "Sort: Latest" },
+              { value: "oldest", label: "Sort: Oldest" },
+              { value: "demand_desc", label: "Demand: High-Low" },
+              { value: "demand_asc", label: "Demand: Low-High" },
+              { value: "name_asc", label: "Name: A-Z" },
+            ]}
+          />
+
+          {(search || competitorFilter !== "ALL") && (
+            <FilterResetButton
+              onClick={() => {
+                setSearch("");
+                setCompetitorFilter("ALL");
+                setPage(1);
+              }}
+            />
+          )}
         </div>
-      </div>
+      </SearchFilterBar>
 
       {/* ─── BATCH SELECTION BANNER ─── */}
       {selectedIds.length > 0 && (

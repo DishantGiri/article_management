@@ -11,6 +11,7 @@ import CustomSelect from "@/components/CustomSelect";
 import { toast } from "react-hot-toast";
 import LoadingScreen from "@/components/LoadingScreen";
 import SearchInput from "@/components/SearchInput";
+import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { formatRemarkDate } from "@/components/FormattedRemarks";
 import AssignmentDetailsModal from "@/components/AssignmentDetailsModal";
@@ -962,89 +963,85 @@ function ArticlesContent() {
       </div>
 
       {/* Filters Bar */}
-      <div className="flex flex-wrap items-center gap-3 mt-4 mb-3">
-        {/* Search */}
-        <SearchInput
-          value={search}
-          onChange={(val) => { setSearch(val); setIsExact(false); setCurrentPage(1); }}
-          onClear={() => {
-            setSearch("");
-            setIsExact(false);
-            router.replace("/articles");
-            setCurrentPage(1);
-          }}
-          placeholder="Search articles..."
-          className="relative flex-1 min-w-[200px] max-w-sm bg-white rounded-xl border border-slate-200 shadow-2xs flex items-center"
-          inputClassName="w-full pl-9 pr-8 py-2 border-none text-sm focus:outline-none focus:ring-0 bg-transparent placeholder-slate-400 font-medium text-slate-700"
-        />
+      <SearchFilterBar className="mt-4 mb-4">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
+          {/* Search */}
+          <SearchInput
+            value={search}
+            onChange={(val) => { setSearch(val); setIsExact(false); setCurrentPage(1); }}
+            onClear={() => {
+              setSearch("");
+              setIsExact(false);
+              router.replace("/articles");
+              setCurrentPage(1);
+            }}
+            placeholder="Search articles, writers, sites..."
+            className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-sm"
+          />
 
-        {isExact && search && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs">
-            <span>Exact Product Match</span>
-            <button
-              type="button"
-              onClick={() => { setIsExact(false); router.replace(`/articles?search=${encodeURIComponent(search)}`); }}
-              className="text-teal-600 hover:text-teal-900 dark:hover:text-teal-100 text-[11px] underline ml-1 cursor-pointer"
-            >
-              Show all related
-            </button>
-          </div>
-        )}
+          {isExact && search && (
+            <div className="h-9 flex items-center gap-1.5 px-3 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 rounded-xl text-xs font-semibold shrink-0 shadow-2xs">
+              <span>Exact Product Match</span>
+              <button
+                type="button"
+                onClick={() => { setIsExact(false); router.replace(`/articles?search=${encodeURIComponent(search)}`); }}
+                className="text-teal-600 hover:text-teal-900 dark:hover:text-teal-100 text-[11px] underline ml-1 cursor-pointer"
+              >
+                Show all related
+              </button>
+            </div>
+          )}
+        </div>
 
-        {/* Status Filter */}
-        <CustomSelect
-          value={statusFilter}
-          onChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}
-          placeholder="All Statuses"
-          className="w-44 shrink-0"
-          options={[
-            { value: "", label: "All Statuses" },
-            { value: "NO_LINKS", label: "Published (No Links)" },
-            { value: "PENDING", label: "Pending" },
-            { value: "IN_PROGRESS", label: "In Progress" },
-            { value: "COMPLETED", label: "Completed" },
-            { value: "UPDATED", label: "Updated" },
-            { value: "APPROVED", label: "Approved" },
-            { value: "REDO", label: "Redo / Needs Changes" },
-            { value: "REDIRECTED", label: "Redirected" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Status Filter */}
+          <CustomSelect
+            value={statusFilter}
+            onChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}
+            placeholder="All Statuses"
+            className="w-full min-[420px]:w-44 shrink-0"
+            options={[
+              { value: "", label: "All Statuses" },
+              { value: "NO_LINKS", label: "Published (No Links)" },
+              { value: "PENDING", label: "Pending" },
+              { value: "IN_PROGRESS", label: "In Progress" },
+              { value: "COMPLETED", label: "Completed" },
+              { value: "UPDATED", label: "Updated" },
+              { value: "APPROVED", label: "Approved" },
+              { value: "REDO", label: "Redo / Needs Changes" },
+              { value: "REDIRECTED", label: "Redirected" },
+            ]}
+          />
 
-        {/* Writer Filter */}
-        <CustomSelect
-          value={writerFilter}
-          onChange={(val) => { setWriterFilter(val); setCurrentPage(1); }}
-          placeholder="All Writers"
-          className="w-44 shrink-0"
-          options={[
-            { value: "", label: "All Writers" },
-            ...uniqueWriters.map((w) => ({ value: w, label: w })),
-          ]}
-        />
+          {/* Writer Filter */}
+          <CustomSelect
+            value={writerFilter}
+            onChange={(val) => { setWriterFilter(val); setCurrentPage(1); }}
+            placeholder="All Writers"
+            className="w-full min-[420px]:w-44 shrink-0"
+            options={[
+              { value: "", label: "All Writers" },
+              ...uniqueWriters.map((w) => ({ value: w, label: w })),
+            ]}
+          />
 
-        {/* Site Filter */}
-        <CustomSelect
-          value={siteFilter}
-          onChange={(val) => { setSiteFilter(val); setCurrentPage(1); }}
-          placeholder="All Sites"
-          className="w-44 shrink-0"
-          options={[
-            { value: "", label: "All Sites" },
-            ...uniqueSites.map((s) => ({ value: s, label: s })),
-          ]}
-        />
+          {/* Site Filter */}
+          <CustomSelect
+            value={siteFilter}
+            onChange={(val) => { setSiteFilter(val); setCurrentPage(1); }}
+            placeholder="All Sites"
+            className="w-full min-[420px]:w-44 shrink-0"
+            options={[
+              { value: "", label: "All Sites" },
+              ...uniqueSites.map((s) => ({ value: s, label: s })),
+            ]}
+          />
 
-        {activeFiltersCount > 0 && (
-          <button
-            onClick={handleResetFilters}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100/80 rounded-xl transition cursor-pointer border border-rose-200/60 shadow-2xs active:scale-98"
-            title="Clear all active filters"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset ({activeFiltersCount})</span>
-          </button>
-        )}
-      </div>
+          {activeFiltersCount > 0 && (
+            <FilterResetButton onClick={handleResetFilters} activeCount={activeFiltersCount} />
+          )}
+        </div>
+      </SearchFilterBar>
 
       {/* Bulk Actions Bar */}
       {selectedArticleIds.length > 0 && isManager && (

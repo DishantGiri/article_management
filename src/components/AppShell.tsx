@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
+import GlobalSearchShortcut from "@/components/GlobalSearchShortcut";
 import type { Session } from "next-auth";
 
 interface AppShellProps {
@@ -58,6 +59,7 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
 
   return (
     <div className="flex h-full min-h-screen" suppressHydrationWarning>
+      {showSidebar && <GlobalSearchShortcut />}
       {showSidebar && (
         <Sidebar
           isCollapsed={isSidebarCollapsed}
