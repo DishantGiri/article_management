@@ -193,7 +193,6 @@ export async function GET(req: NextRequest) {
         : Promise.resolve([]),
     ]);
 
-    const qLower = search.toLowerCase();
     const baseStatsByUser = new Map<
       string,
       { accepted: number; requested: number; issue: number; total: number }
