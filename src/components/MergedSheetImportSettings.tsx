@@ -957,8 +957,7 @@ export default function MergedSheetImportSettings() {
                   value={searchQuery}
                   onChange={setSearchQuery}
                   placeholder="Search products, sites, writers..."
-                  className="relative sm:w-64"
-                  inputClassName="w-full pl-9 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#FAF9F5] dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full sm:w-64"
                 />
               </div>
             </div>

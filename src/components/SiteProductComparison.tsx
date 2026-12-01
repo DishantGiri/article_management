@@ -955,8 +955,7 @@ export default function SiteProductComparison({
             value={search}
             onChange={setSearch}
             placeholder="Search by product name, category, or affiliate..."
-            className="relative flex-1 max-w-md"
-            inputClassName="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+            className="flex-1 max-w-md"
           />
 
           {/* View mode toggle (Matrix vs Side-by-Side Diff) */}

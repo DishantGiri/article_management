@@ -718,8 +718,7 @@ export default function PendingLinkLogsSection({
               value={searchQuery}
               onChange={setSearchQuery}
               placeholder="Search pending products by name..."
-              className="relative w-full sm:w-auto min-w-0 sm:min-w-[220px] flex-1 max-w-sm"
-              inputClassName="w-full pl-9 pr-8 py-1.5 text-xs bg-white dark:bg-slate-800 border border-[#CBCBCB] dark:border-slate-700 rounded-xl text-[#4A4A4A] dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196] shadow-2xs transition-all"
+              className="w-full sm:w-auto min-w-0 sm:min-w-[220px] flex-1 max-w-sm"
             />
 
             {/* Site Chips / Filter Dropdown */}

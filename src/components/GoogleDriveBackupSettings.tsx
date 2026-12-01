@@ -700,8 +700,7 @@ export default function GoogleDriveBackupSettings() {
               value={searchQuery}
               onChange={setSearchQuery}
               placeholder="Search snapshot..."
-              className="relative flex-1 sm:flex-initial"
-              inputClassName="w-full sm:w-48 pl-9 pr-7 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 sm:w-52 sm:flex-initial"
             />
 
             {/* Type Filter Buttons */}
