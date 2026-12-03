@@ -163,7 +163,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
   const [showFlagModal, setShowFlagModal] = useState(false);
   const [flagReason, setFlagReason] = useState("");
   const [submittingFlag, setSubmittingFlag] = useState(false);
-  const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string; role: string }[]>([]);
+  const [allUsers, setAllUsers] = useState<{ id: string; name: string; email: string; role: string; roles?: string[]; siteAccess?: any[] }[]>([]);
   const [showChangeAddedByModal, setShowChangeAddedByModal] = useState(false);
   const [newAddedById, setNewAddedById] = useState("");
   const [syncAddedByHistory, setSyncAddedByHistory] = useState(true);
@@ -186,7 +186,16 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (Array.isArray(data)) {
-          setAllUsers(data.map((u: any) => ({ id: u.id, name: u.name, email: u.email, role: u.role })));
+          setAllUsers(
+            data.map((u: any) => ({
+              id: u.id,
+              name: u.name,
+              email: u.email,
+              role: u.role,
+              roles: Array.isArray(u.roles) ? u.roles : [u.role],
+              siteAccess: Array.isArray(u.siteAccess) ? u.siteAccess : [],
+            }))
+          );
         }
       })
       .catch(() => {});
@@ -266,6 +275,32 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
       await reloadArticleDetails();
     } catch (e: any) {
       toast.error(e.message || "Failed to change article writer");
+    } finally {
+      setSavingWriter(false);
+    }
+  };
+
+  const handleReleaseToSitePool = async () => {
+    if (!article?.id || !currentUserId) return;
+    setSavingWriter(true);
+    try {
+      const res = await fetch(`/api/articles/${article.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          writerId: null,
+          releaseToSitePool: true,
+          superAdminReassign: true,
+          callerId: currentUserId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to release article to site pool");
+      toast.success(`"${product.name}" released — any writer on ${product.site?.name || "this site"} can now write it!`);
+      setShowChangeWriterModal(false);
+      await reloadArticleDetails();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to release article to site pool");
     } finally {
       setSavingWriter(false);
     }
@@ -861,25 +896,38 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                   Assigned Author
                 </span>
                 {isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewWriterId(article.writer?.id || "");
-                      setSyncWriterHistory(true);
-                      setShowChangeWriterModal(true);
-                    }}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-[10px] font-bold transition cursor-pointer shrink-0"
-                    title="Change Article Writer (Super Admin)"
-                  >
-                    Change
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {normalizeArticleStatus(article.status, article.articleLink) === "PENDING" && article.writer?.id && (
+                      <button
+                        type="button"
+                        onClick={handleReleaseToSitePool}
+                        disabled={savingWriter}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-[10px] font-bold transition cursor-pointer shrink-0 disabled:opacity-50"
+                        title={`Release to ${product.site?.name || "site"} pool so any writer on this site can write`}
+                      >
+                        Release
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewWriterId(article.writer?.id || "");
+                        setSyncWriterHistory(true);
+                        setShowChangeWriterModal(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-[10px] font-bold transition cursor-pointer shrink-0"
+                      title={article.writer?.id ? "Change Article Writer (Super Admin)" : "Assign Article Writer (Super Admin)"}
+                    >
+                      {article.writer?.id ? "Change" : "Assign"}
+                    </button>
+                  </div>
                 )}
               </div>
               <p className="text-sm font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                {article.writer?.name || "Unassigned"}
+                {article.writer?.name || "Open Site Pool"}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate font-medium">
-                {article.writer?.email || "Pending writer claim"}
+                {article.writer?.email || `Any writer on ${product.site?.name || "this site"} can claim`}
               </p>
             </div>
           </div>
@@ -1952,9 +2000,23 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
             </div>
 
             <div className="px-6 py-5 space-y-4">
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Writer</span>
-                <p className="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{article.writer?.name || "Unassigned"}</p>
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Writer</span>
+                  <p className="font-bold text-slate-800 dark:text-slate-100 mt-0.5">
+                    {article.writer?.name || `Open Pool (Any writer on ${product.site?.name || "site"})`}
+                  </p>
+                </div>
+                {normalizeArticleStatus(article.status, article.articleLink) === "PENDING" && article.writer?.id && (
+                  <button
+                    type="button"
+                    onClick={handleReleaseToSitePool}
+                    disabled={savingWriter}
+                    className="px-2.5 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-[11px] font-bold transition cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    {savingWriter ? "Releasing..." : "Release to Site"}
+                  </button>
+                )}
               </div>
 
               <div>
@@ -1965,12 +2027,47 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                   value={newWriterId}
                   onChange={(val) => setNewWriterId(val)}
                   placeholder="Select writer..."
+                  searchable={true}
+                  searchPlaceholder="Search writer or site access..."
                   options={allUsers
-                    .filter((u) => ["WRITER", "TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes((u.role || "").toUpperCase()))
-                    .map((u) => ({
-                      value: u.id,
-                      label: `${u.name} (${u.role.replace(/_/g, " ")})`,
-                    }))}
+                    .filter((u) => {
+                      const roleSet = new Set([
+                        (u.role || "").toUpperCase(),
+                        ...(Array.isArray(u.roles) ? u.roles.map((r) => String(r).toUpperCase()) : []),
+                      ]);
+                      const hasRole =
+                        roleSet.has("WRITER") ||
+                        roleSet.has("TEAM_LEAD") ||
+                        roleSet.has("ADMIN") ||
+                        roleSet.has("SUPER_ADMIN");
+                      const hasSiteWrite = Boolean(
+                        product.site?.id &&
+                          u.siteAccess?.some(
+                            (sa: any) =>
+                              String(sa.siteId) === String(product.site?.id) &&
+                              (sa.canWrite || (sa.role || "").toUpperCase() === "WRITER")
+                          )
+                      );
+                      return hasRole || hasSiteWrite;
+                    })
+                    .sort((a, b) => {
+                      const aOnSite = Number(
+                        Boolean(product.site?.id && a.siteAccess?.some((sa: any) => String(sa.siteId) === String(product.site?.id)))
+                      );
+                      const bOnSite = Number(
+                        Boolean(product.site?.id && b.siteAccess?.some((sa: any) => String(sa.siteId) === String(product.site?.id)))
+                      );
+                      return bOnSite - aOnSite || a.name.localeCompare(b.name);
+                    })
+                    .map((u) => {
+                      const onSite = Boolean(
+                        product.site?.id && u.siteAccess?.some((sa: any) => String(sa.siteId) === String(product.site?.id))
+                      );
+                      return {
+                        value: u.id,
+                        label: `${u.name} (${u.role.replace(/_/g, " ")}${onSite && product.site?.name ? ` · On ${product.site.name}` : ""})`,
+                      };
+                    })}
                 />
               </div>
 

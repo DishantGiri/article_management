@@ -209,12 +209,21 @@ export async function PATCH(
       country,
       superAdminReassign,
       superAdminStatusOverride,
+      releaseToSitePool,
       syncHistory = true,
     } = body;
 
     const activeUserId = String(session.user.id);
     const activeUserRole = session.user.role || "";
     const isStatusOverride = Boolean(superAdminStatusOverride);
+    const isReleaseToPool = Boolean(releaseToSitePool);
+
+    if (isReleaseToPool && activeUserRole !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Only Super Admin can release an article to the site writer pool." },
+        { status: 403 }
+      );
+    }
 
     if (isStatusOverride) {
       if (activeUserRole !== "SUPER_ADMIN") {
@@ -624,7 +633,11 @@ export async function PATCH(
     // Convert PENDING -> UPDATED only when the article has a non-empty articleLink
     const resultingArticleLink = articleLink !== undefined ? articleLink : existing.articleLink;
     const hasNonEmptyArticleLink = Boolean(resultingArticleLink && String(resultingArticleLink).trim().length > 0);
-    let effectiveStatus = status ? String(status).trim().toUpperCase() : status;
+    let effectiveStatus = isReleaseToPool
+      ? "PENDING"
+      : status
+      ? String(status).trim().toUpperCase()
+      : status;
     if (
       hasNonEmptyArticleLink &&
       (effectiveStatus === "PENDING" || (!effectiveStatus && existing.status === "PENDING"))
@@ -636,7 +649,11 @@ export async function PATCH(
       where: { id },
       data: {
         ...(effectiveStatus ? { status: effectiveStatus } : {}),
-        ...(writerId !== undefined ? { writerId: writerId ? String(writerId) : null } : {}),
+        ...(isReleaseToPool
+          ? { writerId: null, startedAt: null, specialApprovalRequested: false, specialApprovalRequestReason: null }
+          : writerId !== undefined
+          ? { writerId: writerId ? String(writerId) : null }
+          : {}),
         ...(country !== undefined ? { country: country && country.trim() ? country.trim().toUpperCase() : null } : {}),
         ...(articleLink !== undefined ? { articleLink } : {}),
         ...(priority !== undefined ? { priority: priority as "LOW" | "MEDIUM" | "HIGH" } : {}),
@@ -708,7 +725,7 @@ export async function PATCH(
     Promise.all([
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
-      ...((writerId !== undefined && existing.writerId !== updated.writerId) || existing.status !== updated.status
+      ...(isReleaseToPool || (writerId !== undefined && existing.writerId !== updated.writerId) || existing.status !== updated.status
         ? [
             delByPattern("history:*"),
             delByPattern("commissions:*"),
@@ -894,6 +911,45 @@ export async function PATCH(
       }
     }
 
+    // Notify all writers on this site when Super Admin releases an article to the site pool
+    if (isReleaseToPool && existing.product?.siteId) {
+      try {
+        const siteName = updated.product?.site?.name || "this site";
+        const adminName = session.user.name || "Super Admin";
+        const siteWriters = await prisma.user.findMany({
+          where: {
+            approved: true,
+            hasLeftCompany: false,
+            siteAccess: {
+              some: {
+                siteId: existing.product.siteId,
+                OR: [
+                  { canWrite: true },
+                  { role: "WRITER" },
+                  { roles: { contains: "WRITER" } },
+                ],
+              },
+            },
+          },
+          select: { id: true },
+        });
+        for (const w of siteWriters) {
+          if (w.id === activeUserId) continue;
+          const notif = await prisma.notification.create({
+            data: {
+              recipientId: w.id,
+              senderId: activeUserId,
+              type: "ARTICLE_SUGGESTION",
+              message: `Article Released on ${siteName}: Super Admin ${adminName} opened "${updated.product.name}" for any writer on ${siteName}. You can start writing it now.`,
+            },
+          });
+          await sendRealtimeNotification(w.id, notif);
+        }
+      } catch (releaseNotifErr) {
+        console.error("Failed to notify site writers on release:", releaseNotifErr);
+      }
+    }
+
     // Notify all writers in team when opened to team
     if (openToTeam === true) {
       try {
@@ -1010,7 +1066,14 @@ export async function PATCH(
       if ((existing.articleLink || "").trim() !== (updated.articleLink || "").trim()) {
         changeNotes.push(`Article Link updated to ${updated.articleLink || "none"}`);
       }
-      if (existing.writerId !== updated.writerId) {
+      if (isReleaseToPool) {
+        const siteName = updated.product?.site?.name || "site";
+        changeNotes.push(
+          `Released to ${siteName} pool (any writer on ${siteName} can write${
+            existing.writer?.name ? `; previously assigned to ${existing.writer.name}` : ""
+          })`
+        );
+      } else if (existing.writerId !== updated.writerId) {
         const newWriterName = updated.writer?.name || "none";
         changeNotes.push(`Writer changed to ${newWriterName}`);
       }
