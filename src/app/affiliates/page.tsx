@@ -66,9 +66,21 @@ interface ProductItem {
 interface AffiliateData {
   id: string;
   name: string;
+  ownerName?: string | null;
+  owners?: Array<{ id: string; name: string }>;
   productCount: number;
   percentage: number;
   linkers: LinkerContribution[];
+  products: ProductItem[];
+}
+
+interface AffiliateOwnerData {
+  id: string;
+  ownerName: string;
+  affiliatesCount: number;
+  affiliates: Array<{ id: string; name: string; productCount: number }>;
+  productCount: number;
+  percentage: number;
   products: ProductItem[];
 }
 
@@ -90,6 +102,8 @@ interface SiteItem {
 interface StatsSummary {
   totalAffiliates: number;
   activeAffiliatesCount: number;
+  totalOwners?: number;
+  unownedAffiliatesCount?: number;
   totalAffiliateProducts: number;
   totalAllProducts: number;
   unassignedProductsCount: number;
@@ -116,11 +130,13 @@ export default function AffiliatesPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [summary, setSummary] = useState<StatsSummary | null>(null);
   const [affiliates, setAffiliates] = useState<AffiliateData[]>([]);
+  const [owners, setOwners] = useState<AffiliateOwnerData[]>([]);
+  const [allOwners, setAllOwners] = useState<Array<{ id: string; name: string }>>([]);
   const [linkers, setLinkers] = useState<LinkerSummary[]>([]);
   const [sites, setSites] = useState<SiteItem[]>([]);
 
   // Filter States
-  const [activeTab, setActiveTab] = useState<"affiliates" | "linkers">("affiliates");
+  const [activeTab, setActiveTab] = useState<"affiliates" | "owners" | "linkers">("affiliates");
   const [search, setSearch] = useState("");
   const [selectedSiteId, setSelectedSiteId] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"count" | "name">("count");
@@ -149,19 +165,25 @@ export default function AffiliatesPage() {
   });
   const [modalSearch, setModalSearch] = useState("");
 
-  // Add Affiliate Modal State
+  // Add / Edit Affiliate Modal State
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newAffiliateName, setNewAffiliateName] = useState("");
+  const [editingAffiliate, setEditingAffiliate] = useState<{ id: string; name: string } | null>(null);
+  const [affiliateFormName, setAffiliateFormName] = useState("");
+  const [selectedOwnerIds, setSelectedOwnerIds] = useState<string[]>([]);
+  const [ownerDropdownOpen, setOwnerDropdownOpen] = useState(false);
+  const [ownerDropdownSearch, setOwnerDropdownSearch] = useState("");
+  const [inlineNewOwner, setInlineNewOwner] = useState("");
   const [addingSubmitting, setAddingSubmitting] = useState(false);
 
-  // Edit Inline State
-  const [editingAffiliate, setEditingAffiliate] = useState<{ id: string; name: string } | null>(null);
-  const [editName, setEditName] = useState("");
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  // Add / Edit Standalone Affiliate Owner Modal State
+  const [showOwnerModal, setShowOwnerModal] = useState(false);
+  const [editingOwner, setEditingOwner] = useState<{ id: string; name: string } | null>(null);
+  const [ownerFormName, setOwnerFormName] = useState("");
+  const [savingOwner, setSavingOwner] = useState(false);
 
   // Delete Confirm State
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string; kind: "affiliate" | "owner" } | null>(null);
 
   const formatYMD = (d: Date) => {
     const y = d.getFullYear();
@@ -278,6 +300,8 @@ export default function AffiliatesPage() {
 
       setSummary(data.summary);
       setAffiliates(data.affiliates || []);
+      setOwners(data.owners || []);
+      setAllOwners(data.allOwners || []);
       setLinkers(data.linkers || []);
       setSites(data.sites || []);
     } catch (err: any) {
@@ -304,7 +328,7 @@ export default function AffiliatesPage() {
 
     if (search.trim()) {
       result = result.filter((a) =>
-        fuzzyMatchAny([a.name, ...a.linkers.map((l) => l.userName)], search)
+        fuzzyMatchAny([a.name, a.ownerName || "", ...a.linkers.map((l) => l.userName)], search)
       );
     }
 
@@ -349,10 +373,94 @@ export default function AffiliatesPage() {
     return result;
   }, [linkers, search, sortBy, sortOrder]);
 
-  // Handle Add Affiliate
-  const handleAddAffiliate = async (e: React.FormEvent) => {
+  // Filtered & Sorted Affiliate Owners
+  const filteredOwners = useMemo(() => {
+    let result = [...owners];
+
+    if (search.trim()) {
+      result = result.filter((o) =>
+        fuzzyMatchAny([o.ownerName, ...o.affiliates.map((a) => a.name)], search)
+      );
+    }
+
+    result.sort((a, b) => {
+      if (sortBy === "count") {
+        return sortOrder === "desc"
+          ? b.productCount - a.productCount
+          : a.productCount - b.productCount;
+      }
+      return sortOrder === "desc"
+        ? b.ownerName.localeCompare(a.ownerName)
+        : a.ownerName.localeCompare(b.ownerName);
+    });
+
+    return result;
+  }, [owners, search, sortBy, sortOrder]);
+
+  const openCreateAffiliateModal = () => {
+    setEditingAffiliate(null);
+    setAffiliateFormName("");
+    setSelectedOwnerIds([]);
+    setOwnerDropdownOpen(false);
+    setOwnerDropdownSearch("");
+    setInlineNewOwner("");
+    setShowAddModal(true);
+  };
+
+  const openEditAffiliateModal = (aff: AffiliateData) => {
+    setEditingAffiliate({ id: aff.id, name: aff.name });
+    setAffiliateFormName(aff.name);
+    const ids =
+      aff.owners && aff.owners.length > 0
+        ? aff.owners.map((o) => o.id)
+        : aff.ownerName
+        ? aff.ownerName
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .map((nm) => allOwners.find((o) => o.name.trim().toLowerCase() === nm)?.id)
+            .filter((x): x is string => Boolean(x))
+        : [];
+    setSelectedOwnerIds(ids);
+    setOwnerDropdownOpen(false);
+    setOwnerDropdownSearch("");
+    setInlineNewOwner("");
+    setShowAddModal(true);
+  };
+
+  const toggleOwnerSelection = (ownerId: string) => {
+    setSelectedOwnerIds((prev) =>
+      prev.includes(ownerId) ? prev.filter((id) => id !== ownerId) : [...prev, ownerId]
+    );
+  };
+
+  const handleQuickCreateOwner = async () => {
+    const trimmed = inlineNewOwner.trim().replace(/\s+/g, " ");
+    if (!trimmed) return;
+    setSavingOwner(true);
+    try {
+      const res = await fetch("/api/affiliate-owners", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to create owner");
+      setAllOwners((prev) => [...prev, { id: data.id, name: data.name }].sort((a, b) => a.name.localeCompare(b.name)));
+      setSelectedOwnerIds((prev) => (prev.includes(data.id) ? prev : [...prev, data.id]));
+      setInlineNewOwner("");
+      toast.success(`Owner "${data.name}" created and selected`);
+      fetchStats(true);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to create owner");
+    } finally {
+      setSavingOwner(false);
+    }
+  };
+
+  // Handle Add / Update Affiliate Network + Multi-Selected Owners
+  const handleSaveAffiliate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = newAffiliateName.trim().replace(/\s+/g, " ");
+    const trimmed = affiliateFormName.trim().replace(/\s+/g, " ");
     if (!trimmed) {
       toast.error("Affiliate Name is required.");
       return;
@@ -365,64 +473,88 @@ export default function AffiliatesPage() {
 
     setAddingSubmitting(true);
     try {
-      const res = await fetch("/api/affiliates", {
-        method: "POST",
+      const isEditing = Boolean(editingAffiliate);
+      const isUnregistered = Boolean(editingAffiliate?.id?.startsWith("unregistered:"));
+      const endpoint =
+        !isEditing || isUnregistered
+          ? "/api/affiliates"
+          : `/api/affiliates/${editingAffiliate!.id}`;
+      const method = !isEditing || isUnregistered ? "POST" : "PATCH";
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
+        body: JSON.stringify({
+          name: trimmed,
+          ownerIds: selectedOwnerIds,
+          ...(isUnregistered ? { upsertOwner: true } : {}),
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to create affiliate");
+      if (!res.ok) throw new Error(data.error || "Failed to save affiliate");
 
-      toast.success(`Affiliate "${trimmed}" added successfully!`);
-      setNewAffiliateName("");
+      toast.success(isEditing ? `Affiliate "${trimmed}" updated!` : `Affiliate "${trimmed}" added successfully!`);
       setShowAddModal(false);
+      setEditingAffiliate(null);
       fetchStats(true);
     } catch (err: any) {
-      toast.error(err.message || "Failed to create affiliate");
+      toast.error(err.message || "Failed to save affiliate");
     } finally {
       setAddingSubmitting(false);
     }
   };
 
-  // Handle Update Affiliate Name
-  const handleUpdateAffiliate = async (id: string) => {
-    const trimmed = editName.trim().replace(/\s+/g, " ");
+  // Handle Create / Rename Standalone Affiliate Owner
+  const handleSaveOwner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = ownerFormName.trim().replace(/\s+/g, " ");
     if (!trimmed) {
-      toast.error("Affiliate Name is required.");
+      toast.error("Affiliate Owner Name is required.");
       return;
     }
-
-    setUpdatingId(id);
+    setSavingOwner(true);
     try {
-      const res = await fetch(`/api/affiliates/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
-      });
+      const isEdit = Boolean(editingOwner);
+      const res = await fetch(
+        isEdit ? `/api/affiliate-owners/${editingOwner!.id}` : "/api/affiliate-owners",
+        {
+          method: isEdit ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: trimmed }),
+        }
+      );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update affiliate");
+      if (!res.ok) throw new Error(data.error || "Failed to save affiliate owner");
 
-      toast.success("Affiliate name updated!");
-      setEditingAffiliate(null);
+      toast.success(isEdit ? `Owner updated to "${trimmed}"` : `Affiliate Owner "${trimmed}" created!`);
+      setShowOwnerModal(false);
+      setEditingOwner(null);
+      setOwnerFormName("");
       fetchStats(true);
     } catch (err: any) {
-      toast.error(err.message || "Failed to update affiliate");
+      toast.error(err.message || "Failed to save affiliate owner");
     } finally {
-      setUpdatingId(null);
+      setSavingOwner(false);
     }
   };
 
-  // Handle Delete Affiliate
+  // Handle Delete Affiliate or Owner
   const handleDeleteAffiliate = (id: string, name: string) => {
-    setPendingDelete({ id, name });
+    setPendingDelete({ id, name, kind: "affiliate" });
     setConfirmOpen(true);
   };
 
-  const doDeleteAffiliate = async () => {
+  const handleDeleteOwner = (id: string, name: string) => {
+    setPendingDelete({ id, name, kind: "owner" });
+    setConfirmOpen(true);
+  };
+
+  const doDeleteAffiliateOrOwner = async () => {
     if (!pendingDelete) return;
-    const { id, name } = pendingDelete;
+    const { id, name, kind } = pendingDelete;
     try {
-      const res = await fetch(`/api/affiliates/${id}`, { method: "DELETE" });
+      const url = kind === "owner" ? `/api/affiliate-owners/${id}` : `/api/affiliates/${id}`;
+      const res = await fetch(url, { method: "DELETE" });
       if (!res.ok) {
         const d = await res.json();
         throw new Error(d.error || "Failed to delete");
@@ -438,12 +570,19 @@ export default function AffiliatesPage() {
   const handleExportCSV = () => {
     const dateSuffix = startDate ? `_${startDate}_to_${endDate || startDate}` : "_all_time";
     if (activeTab === "affiliates") {
-      let csv = "Affiliate Name,Total Products,Share (%),Contributing Linkers & Counts\n";
+      let csv = "Affiliate Name,Affiliate Owner,Total Products,Share (%),Contributing Linkers & Counts\n";
       filteredAffiliates.forEach((a) => {
         const linkersStr = a.linkers.map((l) => `${l.userName} (${l.count})`).join(" | ");
-        csv += `"${a.name}",${a.productCount},${a.percentage}%,"${linkersStr}"\n`;
+        csv += `"${a.name}","${a.ownerName || ""}",${a.productCount},${a.percentage}%,"${linkersStr}"\n`;
       });
       downloadCSV(csv, `affiliate_product_volume${dateSuffix}.csv`);
+    } else if (activeTab === "owners") {
+      let csv = "Affiliate Owner,Networks Owned,Total Products,Share (%),Affiliate Breakdown\n";
+      filteredOwners.forEach((o) => {
+        const netStr = o.affiliates.map((aff) => `${aff.name} (${aff.productCount})`).join(" | ");
+        csv += `"${o.ownerName}",${o.affiliatesCount},${o.productCount},${o.percentage}%,"${netStr}"\n`;
+      });
+      downloadCSV(csv, `affiliate_owners${dateSuffix}.csv`);
     } else {
       let csv = "Linker Name,Role,Affiliate Products,Total Products,Affiliate Breakdown\n";
       filteredLinkers.forEach((l) => {
@@ -553,7 +692,20 @@ export default function AffiliatesPage() {
 
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setEditingOwner(null);
+              setOwnerFormName("");
+              setShowOwnerModal(true);
+            }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>Add Owner</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreateAffiliateModal}
             className="px-4 py-2 rounded-xl bg-[#6D8196] hover:bg-[#5A6D81] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -666,7 +818,7 @@ export default function AffiliatesPage() {
         {/* Row 1: Switcher Tabs + Period Filter Dropdown + Site Filter + Sort */}
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           {/* Main Switcher Tabs */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0">
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0 flex-wrap">
             <button
               type="button"
               onClick={() => setActiveTab("affiliates")}
@@ -678,6 +830,19 @@ export default function AffiliatesPage() {
             >
               <Tag className="w-3.5 h-3.5 text-blue-500" />
               <span>By Affiliate Network ({filteredAffiliates.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("owners")}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                activeTab === "owners"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5 text-indigo-500" />
+              <span>Affiliate Owners ({filteredOwners.length})</span>
             </button>
 
             <button
@@ -898,7 +1063,9 @@ export default function AffiliatesPage() {
           onChange={setSearch}
           placeholder={
             activeTab === "affiliates"
-              ? "Search affiliate networks, linkers..."
+              ? "Search affiliate networks, owners, linkers..."
+              : activeTab === "owners"
+              ? "Search affiliate owners or their networks..."
               : "Search linkers, email, affiliates..."
           }
           className="w-full"
@@ -928,7 +1095,15 @@ export default function AffiliatesPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredAffiliates.map((aff) => {
-                const isEditing = editingAffiliate?.id === aff.id;
+                const displayOwners =
+                  aff.owners && aff.owners.length > 0
+                    ? aff.owners.map((o) => o.name)
+                    : aff.ownerName
+                    ? aff.ownerName
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                    : [];
 
                 return (
                   <div
@@ -936,48 +1111,40 @@ export default function AffiliatesPage() {
                     className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-4 group"
                   >
                     <div>
-                      {/* Card Header: Affiliate Name & Actions */}
+                      {/* Card Header: Affiliate Name & Owners */}
                       <div className="flex items-start justify-between gap-2">
-                        {isEditing ? (
-                          <div className="flex items-center gap-1.5 flex-1 mr-2">
-                            <input
-                              type="text"
-                              value={editName}
-                              onChange={(e) => setEditName(e.target.value)}
-                              className="px-2.5 py-1 text-xs font-bold border border-blue-400 rounded-lg w-full bg-white dark:bg-slate-800"
-                              autoFocus
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateAffiliate(aff.id)}
-                              disabled={updatingId === aff.id}
-                              className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer"
-                            >
-                              <Check className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingAffiliate(null)}
-                              className="p-1.5 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 transition cursor-pointer"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0">
+                            {aff.name.charAt(0).toUpperCase()}
                           </div>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0">
-                              {aff.name.charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                                <span>{aff.name}</span>
-                              </h3>
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                                ID: #{aff.id || "system"}
-                              </span>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 truncate">
+                              <span>{aff.name}</span>
+                            </h3>
+                            <div className="flex items-center gap-1 flex-wrap mt-1">
+                              {displayOwners.length > 0 ? (
+                                displayOwners.map((ownerLabel) => (
+                                  <span
+                                    key={ownerLabel}
+                                    className="inline-flex items-center gap-1 px-2 py-0.2 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60"
+                                  >
+                                    <UserCheck className="w-2.5 h-2.5" />
+                                    <span>{ownerLabel}</span>
+                                  </span>
+                                ))
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditAffiliateModal(aff)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.2 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-indigo-600 border border-dashed border-slate-300 dark:border-slate-700 transition cursor-pointer"
+                                >
+                                  <Plus className="w-2.5 h-2.5" />
+                                  <span>Select Owner</span>
+                                </button>
+                              )}
                             </div>
                           </div>
-                        )}
+                        </div>
 
                         {/* Top Badge: Product Count */}
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -1038,27 +1205,26 @@ export default function AffiliatesPage() {
                     {/* Card Footer: View Products & Quick Manage */}
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                       <div className="flex items-center gap-1">
-                        {aff.id && !aff.id.startsWith("unregistered:") && !isEditing && (
+                        {aff.id && (
                           <>
                             <button
                               type="button"
-                              onClick={() => {
-                                setEditingAffiliate({ id: aff.id, name: aff.name });
-                                setEditName(aff.name);
-                              }}
+                              onClick={() => openEditAffiliateModal(aff)}
                               className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition cursor-pointer"
-                              title="Rename Affiliate"
+                              title="Edit Affiliate & Owners"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteAffiliate(aff.id, aff.name)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition cursor-pointer"
-                              title="Delete Affiliate"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {!aff.id.startsWith("unregistered:") && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAffiliate(aff.id, aff.name)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                                title="Delete Affiliate"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </>
                         )}
                       </div>
@@ -1093,7 +1259,171 @@ export default function AffiliatesPage() {
         </div>
       )}
 
-      {/* TAB 2: BY LINKER CONTRIBUTIONS */}
+      {/* TAB 2: AFFILIATE OWNERS */}
+      {activeTab === "owners" && (
+        <div className={`space-y-4 transition-opacity duration-200 ${refreshing ? "opacity-75" : "opacity-100"}`}>
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Affiliate Owners ({filteredOwners.length})
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Create standalone affiliate owner names here, then select multiple owners in the Affiliate Owner dropdown when creating or editing affiliate networks.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {Boolean(summary?.unownedAffiliatesCount) && (
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                  {summary?.unownedAffiliatesCount} Without Owner
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingOwner(null);
+                  setOwnerFormName("");
+                  setShowOwnerModal(true);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Affiliate Owner</span>
+              </button>
+            </div>
+          </div>
+
+          {filteredOwners.length === 0 ? (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl p-12 text-center border border-slate-200/80 dark:border-slate-800">
+              <UserCheck className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+              <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">No Affiliate Owners Created Yet</h4>
+              <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                Click &quot;Add Affiliate Owner&quot; to create an owner name, then select one or more owners when creating or editing affiliate networks.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredOwners.map((owner) => (
+                <div
+                  key={owner.id || owner.ownerName}
+                  className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs shrink-0">
+                          {owner.ownerName.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {owner.ownerName}
+                          </h3>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {owner.affiliatesCount} {owner.affiliatesCount === 1 ? "Affiliate Network" : "Affiliate Networks"}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                        {owner.productCount} {owner.productCount === 1 ? "Product" : "Products"}
+                      </span>
+                    </div>
+
+                    <div className="mt-3.5 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span>Share of Volume</span>
+                        <span className="font-extrabold text-slate-800 dark:text-slate-200">{owner.percentage}%</span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-indigo-500 to-violet-600 rounded-full transition-all duration-500"
+                          style={{ width: `${Math.max(owner.percentage, owner.productCount > 0 ? 3 : 0)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800/80">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-2">
+                        Assigned Affiliate Networks ({owner.affiliatesCount})
+                      </span>
+                      {owner.affiliates.length === 0 ? (
+                        <span className="text-[11px] text-slate-400 italic block">
+                          Not assigned to any affiliate network yet.
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {owner.affiliates.map((aff) => (
+                            <span
+                              key={aff.name}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold"
+                            >
+                              <span>{aff.name}</span>
+                              <span className="font-extrabold text-indigo-600 dark:text-indigo-400 bg-indigo-100/60 dark:bg-indigo-900/60 px-1.5 py-0.2 rounded-md text-[10px]">
+                                {aff.productCount}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                      {owner.id && !owner.id.startsWith("legacy:") && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingOwner({ id: owner.id, name: owner.ownerName });
+                              setOwnerFormName(owner.ownerName);
+                              setShowOwnerModal(true);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                            title="Rename Owner"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOwner(owner.id, owner.ownerName)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                            title="Delete Owner"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInspectModal({
+                          isOpen: true,
+                          title: `Products under ${owner.ownerName}`,
+                          subtitle: `${owner.productCount} products across ${owner.affiliatesCount} network(s)`,
+                          products: owner.products,
+                        });
+                        setModalSearch("");
+                      }}
+                      disabled={owner.productCount === 0}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                        owner.productCount > 0
+                          ? "bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/80 dark:text-indigo-300 dark:border-indigo-800 shadow-2xs cursor-pointer"
+                          : "bg-slate-100 dark:bg-slate-800/40 text-slate-400 dark:text-slate-600 border border-slate-200/40 dark:border-slate-800 cursor-not-allowed"
+                      }`}
+                    >
+                      <span>View Products</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: BY LINKER CONTRIBUTIONS */}
       {activeTab === "linkers" && (
         <div className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden transition-opacity duration-200 ${refreshing ? "opacity-75" : "opacity-100"}`}>
           <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -1383,33 +1713,36 @@ export default function AffiliatesPage() {
         </div>
       )}
 
-      {/* ADD AFFILIATE MODAL */}
+      {/* ADD / EDIT AFFILIATE NETWORK MODAL (with Multi-Select Owners Dropdown) */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="px-6 py-4 bg-[#4A4A4A] dark:bg-slate-800 text-white flex items-center justify-between">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 overflow-visible">
+            <div className="px-6 py-4 bg-[#4A4A4A] dark:bg-slate-800 text-white flex items-center justify-between rounded-t-2xl">
               <h2 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
                 <Tag className="w-4 h-4" />
-                <span>Add New Affiliate Network</span>
+                <span>{editingAffiliate ? "Edit Affiliate Network & Owners" : "Add New Affiliate Network"}</span>
               </h2>
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => {
+                  setShowAddModal(false);
+                  setEditingAffiliate(null);
+                }}
                 className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleAddAffiliate} className="p-6 space-y-4">
+            <form onSubmit={handleSaveAffiliate} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-1.5">
                   Affiliate Network Name
                 </label>
                 <input
                   type="text"
-                  value={newAffiliateName}
-                  onChange={(e) => setNewAffiliateName(e.target.value)}
+                  value={affiliateFormName}
+                  onChange={(e) => setAffiliateFormName(e.target.value)}
                   placeholder="e.g. MaxWeb, ClickBank, Admitad"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                   autoFocus
@@ -1419,20 +1752,203 @@ export default function AffiliatesPage() {
                 </p>
               </div>
 
+              {/* Multi-Select Affiliate Owners Dropdown */}
+              <div className="relative">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-1.5">
+                  Affiliate Owners <span className="text-slate-400 font-normal normal-case">(Select one or multiple)</span>
+                </label>
+
+                {selectedOwnerIds.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {selectedOwnerIds.map((oid) => {
+                      const ownerObj = allOwners.find((o) => o.id === oid);
+                      if (!ownerObj) return null;
+                      return (
+                        <span
+                          key={oid}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold"
+                        >
+                          <UserCheck className="w-3 h-3" />
+                          <span>{ownerObj.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleOwnerSelection(oid)}
+                            className="ml-0.5 text-indigo-400 hover:text-rose-600 cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setOwnerDropdownOpen((prev) => !prev)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 font-semibold flex items-center justify-between gap-2 hover:border-indigo-400 transition cursor-pointer"
+                >
+                  <span className="truncate">
+                    {selectedOwnerIds.length === 0
+                      ? "Select affiliate owner(s)..."
+                      : `${selectedOwnerIds.length} affiliate owner${selectedOwnerIds.length === 1 ? "" : "s"} selected`}
+                  </span>
+                  <ChevronRight className={`w-4 h-4 text-slate-400 transition-transform ${ownerDropdownOpen ? "rotate-90" : ""}`} />
+                </button>
+
+                {ownerDropdownOpen && (
+                  <div className="mt-1.5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-2 space-y-2 z-30">
+                    <input
+                      type="text"
+                      value={ownerDropdownSearch}
+                      onChange={(e) => setOwnerDropdownSearch(e.target.value)}
+                      placeholder="Search owners..."
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                    <div className="max-h-40 overflow-y-auto space-y-1">
+                      {allOwners
+                        .filter(
+                          (o) =>
+                            !ownerDropdownSearch.trim() ||
+                            o.name.toLowerCase().includes(ownerDropdownSearch.trim().toLowerCase())
+                        )
+                        .map((o) => {
+                          const checked = selectedOwnerIds.includes(o.id);
+                          return (
+                            <label
+                              key={o.id}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
+                                checked
+                                  ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
+                                  : "text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleOwnerSelection(o.id)}
+                                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                />
+                                <span>{o.name}</span>
+                              </span>
+                              {checked && <Check className="w-3.5 h-3.5 text-indigo-600" />}
+                            </label>
+                          );
+                        })}
+                      {allOwners.length === 0 && (
+                        <p className="text-[11px] text-slate-400 italic px-2 py-1.5">
+                          No owners created yet. Create one below!
+                        </p>
+                      )}
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex gap-1.5">
+                      <input
+                        type="text"
+                        value={inlineNewOwner}
+                        onChange={(e) => setInlineNewOwner(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleQuickCreateOwner();
+                          }
+                        }}
+                        placeholder="Quick add new owner..."
+                        className="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={!inlineNewOwner.trim() || savingOwner}
+                        onClick={handleQuickCreateOwner}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold disabled:opacity-40 cursor-pointer shrink-0"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setEditingAffiliate(null);
+                  }}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={addingSubmitting}
-                  className="px-4 py-2 bg-[#6D8196] hover:bg-[#5A6D81] text-white rounded-xl text-xs font-bold shadow-xs transition"
+                  className="px-4 py-2 bg-[#6D8196] hover:bg-[#5A6D81] text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
                 >
-                  {addingSubmitting ? "Saving..." : "Create Affiliate"}
+                  {addingSubmitting ? "Saving..." : editingAffiliate ? "Save Changes" : "Create Affiliate"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ADD / EDIT AFFILIATE OWNER ONLY MODAL */}
+      {showOwnerModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="px-6 py-4 bg-indigo-700 dark:bg-indigo-900 text-white flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+                <UserCheck className="w-4 h-4" />
+                <span>{editingOwner ? "Edit Affiliate Owner" : "Create Affiliate Owner"}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOwnerModal(false);
+                  setEditingOwner(null);
+                }}
+                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveOwner} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-1.5">
+                  Affiliate Owner Name
+                </label>
+                <input
+                  type="text"
+                  value={ownerFormName}
+                  onChange={(e) => setOwnerFormName(e.target.value)}
+                  placeholder="e.g. Rajan, John Doe"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  autoFocus
+                />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Once created, you can select one or multiple affiliate owners from the dropdown when creating or editing affiliate networks.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowOwnerModal(false);
+                    setEditingOwner(null);
+                  }}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingOwner}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition cursor-pointer"
+                >
+                  {savingOwner ? "Saving..." : editingOwner ? "Save Owner" : "Create Owner"}
                 </button>
               </div>
             </form>
@@ -1443,11 +1959,15 @@ export default function AffiliatesPage() {
       {/* CONFIRM DELETE DIALOG */}
       <ConfirmDialog
         isOpen={confirmOpen}
-        title="Delete Affiliate Network"
-        message={`Are you sure you want to delete "${pendingDelete?.name}"? Existing products mapped to this affiliate will remain untouched.`}
-        confirmLabel="Delete Affiliate"
+        title={pendingDelete?.kind === "owner" ? "Delete Affiliate Owner" : "Delete Affiliate Network"}
+        message={
+          pendingDelete?.kind === "owner"
+            ? `Are you sure you want to delete owner "${pendingDelete?.name}"?`
+            : `Are you sure you want to delete "${pendingDelete?.name}"? Existing products mapped to this affiliate will remain untouched.`
+        }
+        confirmLabel={pendingDelete?.kind === "owner" ? "Delete Owner" : "Delete Affiliate"}
         onConfirm={() => {
-          doDeleteAffiliate();
+          doDeleteAffiliateOrOwner();
           setConfirmOpen(false);
         }}
         onCancel={() => setConfirmOpen(false)}

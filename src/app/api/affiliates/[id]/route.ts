@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { delByPattern } from "@/lib/redis";
 
 // PATCH /api/affiliates/:id - update affiliate name
 export async function PATCH(
@@ -40,9 +41,23 @@ export async function PATCH(
     }
 
     const body = await req.json();
-    const { name } = body;
+    const { name, ownerName, ownerIds } = body;
 
-    const trimmedName = name !== undefined ? name.trim().replace(/\s+/g, " ") : "";
+    const currentItem = await prisma.affiliateName.findUnique({
+      where: { id },
+      include: {
+        owners: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+      },
+    });
+
+    if (!currentItem) {
+      return NextResponse.json({ error: "Affiliate not found" }, { status: 404 });
+    }
+
+    const trimmedName =
+      name !== undefined
+        ? String(name).trim().replace(/\s+/g, " ")
+        : currentItem.name.trim();
     if (!trimmedName) {
       return NextResponse.json({ error: "Affiliate name is required" }, { status: 400 });
     }
@@ -61,15 +76,37 @@ export async function PATCH(
       );
     }
 
-    const currentItem = await prisma.affiliateName.findUnique({
-      where: { id },
-    });
+    const hasOwnerIds = Array.isArray(ownerIds);
+    const cleanOwnerIds: string[] = hasOwnerIds
+      ? Array.from(new Set(ownerIds.map((oid: any) => String(oid || "").trim()).filter(Boolean)))
+      : currentItem.owners.map((o) => o.id);
 
-    if (!currentItem) {
-      return NextResponse.json({ error: "Affiliate not found" }, { status: 404 });
-    }
+    const selectedOwnerRows =
+      hasOwnerIds && cleanOwnerIds.length > 0
+        ? await prisma.affiliateOwner.findMany({
+            where: { id: { in: cleanOwnerIds } },
+            select: { id: true, name: true },
+            orderBy: { name: "asc" },
+          })
+        : [];
 
-    if (currentItem.name.trim() === trimmedName) {
+    const nextOwner = hasOwnerIds
+      ? selectedOwnerRows.map((o) => o.name).join(", ") || null
+      : ownerName !== undefined
+      ? typeof ownerName === "string" && ownerName.trim()
+        ? ownerName.trim().replace(/\s+/g, " ")
+        : null
+      : currentItem.ownerName?.trim() || null;
+
+    const currentOwner = currentItem.ownerName?.trim() || null;
+    const currentOwnerIds = currentItem.owners.map((o) => o.id).sort();
+    const sortedNextOwnerIds = selectedOwnerRows.map((o) => o.id).sort();
+    const ownersSame = hasOwnerIds
+      ? currentOwnerIds.length === sortedNextOwnerIds.length &&
+        currentOwnerIds.every((oid, idx) => oid === sortedNextOwnerIds[idx])
+      : currentOwner === nextOwner;
+
+    if (currentItem.name.trim() === trimmedName && ownersSame) {
       return NextResponse.json(
         { error: `Affiliate "${currentItem.name}" has no changes made.` },
         { status: 400 }
@@ -94,8 +131,21 @@ export async function PATCH(
       where: { id },
       data: {
         name: trimmedName,
+        ...(hasOwnerIds
+          ? {
+              ownerName: nextOwner,
+              owners: { set: selectedOwnerRows.map((o) => ({ id: o.id })) },
+            }
+          : ownerName !== undefined
+          ? { ownerName: nextOwner }
+          : {}),
+      },
+      include: {
+        owners: { select: { id: true, name: true }, orderBy: { name: "asc" } },
       },
     });
+
+    await Promise.all([delByPattern("commissions:*"), delByPattern("affiliates:*")]);
 
     return NextResponse.json(updated);
   } catch (err: any) {
@@ -145,6 +195,8 @@ export async function DELETE(
     await prisma.affiliateName.delete({
       where: { id },
     });
+
+    await Promise.all([delByPattern("commissions:*"), delByPattern("affiliates:*")]);
 
     return NextResponse.json({ success: true });
   } catch (err: any) {

@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { sortAffiliatesWithTopPriority } from "@/lib/utils";
 import { CANONICAL_AFFILIATES } from "@/lib/canonical-affiliates";
+import { delByPattern } from "@/lib/redis";
 
 const DEFAULT_AFFILIATES = [...CANONICAL_AFFILIATES];
 
@@ -11,6 +12,12 @@ const DEFAULT_AFFILIATES = [...CANONICAL_AFFILIATES];
 export async function GET() {
   try {
     let affiliates = await prisma.affiliateName.findMany({
+      include: {
+        owners: {
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        },
+      },
       orderBy: { name: "asc" },
     });
 
@@ -21,6 +28,12 @@ export async function GET() {
         });
       }
       affiliates = await prisma.affiliateName.findMany({
+        include: {
+          owners: {
+            select: { id: true, name: true },
+            orderBy: { name: "asc" },
+          },
+        },
         orderBy: { name: "asc" },
       });
     }
@@ -63,7 +76,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name } = body;
+    const { name, ownerName, ownerIds, upsertOwner } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json(
@@ -73,6 +86,25 @@ export async function POST(req: NextRequest) {
     }
 
     const trimmedName = name.trim().replace(/\s+/g, " ");
+    const cleanOwnerIds: string[] = Array.isArray(ownerIds)
+      ? Array.from(new Set(ownerIds.map((oid: any) => String(oid || "").trim()).filter(Boolean)))
+      : [];
+
+    const selectedOwnerRows =
+      cleanOwnerIds.length > 0
+        ? await prisma.affiliateOwner.findMany({
+            where: { id: { in: cleanOwnerIds } },
+            select: { id: true, name: true },
+            orderBy: { name: "asc" },
+          })
+        : [];
+
+    const trimmedOwner =
+      selectedOwnerRows.length > 0
+        ? selectedOwnerRows.map((o) => o.name).join(", ")
+        : typeof ownerName === "string" && ownerName.trim()
+        ? ownerName.trim().replace(/\s+/g, " ")
+        : null;
 
     if (!/^[a-zA-Z0-9 ]+$/.test(trimmedName)) {
       return NextResponse.json(
@@ -93,6 +125,22 @@ export async function POST(req: NextRequest) {
     });
 
     if (existing) {
+      if (upsertOwner) {
+        const updated = await prisma.affiliateName.update({
+          where: { id: existing.id },
+          data: {
+            ownerName: trimmedOwner,
+            ...(Array.isArray(ownerIds)
+              ? { owners: { set: selectedOwnerRows.map((o) => ({ id: o.id })) } }
+              : {}),
+          },
+          include: {
+            owners: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+          },
+        });
+        await Promise.all([delByPattern("commissions:*"), delByPattern("affiliates:*")]);
+        return NextResponse.json(updated, { status: 200 });
+      }
       return NextResponse.json(
         { error: `Affiliate "${existing.name}" already exists` },
         { status: 400 }
@@ -100,8 +148,19 @@ export async function POST(req: NextRequest) {
     }
 
     const created = await prisma.affiliateName.create({
-      data: { name: trimmedName },
+      data: {
+        name: trimmedName,
+        ownerName: trimmedOwner,
+        ...(selectedOwnerRows.length > 0
+          ? { owners: { connect: selectedOwnerRows.map((o) => ({ id: o.id })) } }
+          : {}),
+      },
+      include: {
+        owners: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+      },
     });
+
+    await Promise.all([delByPattern("commissions:*"), delByPattern("affiliates:*")]);
 
     return NextResponse.json(created, { status: 201 });
   } catch (err: any) {

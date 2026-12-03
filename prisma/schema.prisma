@@ -203,12 +203,12 @@ model Category {
 // ─────────────────────────────────────────────
 
 model Product {
-  id              String    @id @default(cuid())
-  name            String
-  slug            String?   @db.Text
-  country         String?   @db.Text
-  isNative        Boolean   @default(false)
-  source          String? // Affiliate, Competitor, Social Media/Native, Source
+  id       String  @id @default(cuid())
+  name     String
+  slug     String? @db.Text
+  country  String? @db.Text
+  isNative Boolean @default(false)
+  source   String? // Affiliate, Competitor, Social Media/Native, Source
 
   siteId          String
   targetSites     String?   @db.Text
@@ -393,10 +393,20 @@ model ArticleHistory {
 }
 
 model AffiliateName {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  id        String           @id @default(cuid())
+  name      String           @unique
+  ownerName String?          @db.Text
+  owners    AffiliateOwner[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @default(now()) @updatedAt
+}
+
+model AffiliateOwner {
+  id         String          @id @default(cuid())
+  name       String          @unique
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @default(now()) @updatedAt
+  affiliates AffiliateName[]
 }
 
 model ProductCategory {

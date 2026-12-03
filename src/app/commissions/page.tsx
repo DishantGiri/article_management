@@ -97,6 +97,8 @@ export interface ProductCommissionRow {
   categoryKey: "NUTRA" | "ECOM";
   linkerId: string | null;
   linkerName: string;
+  affiliateName?: string | null;
+  affiliateOwner?: string | null;
   writerId: string | null;
   writerName: string;
   isUnassigned?: boolean;
@@ -312,7 +314,10 @@ export default function CommissionsPage() {
       }
 
       const res = await fetch(`/api/commissions?${params.toString()}`);
-      if (!res.ok) throw new Error("Failed to load commissions data");
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || "Failed to load commissions data");
+      }
 
       const data = await res.json();
       setSites(data.sites || []);
@@ -791,7 +796,7 @@ export default function CommissionsPage() {
     return products.filter((p) => {
       if (search.trim()) {
         const match = fuzzyMatchAny(
-          [p.name, p.siteName, p.writerName, p.linkerName, p.categoryName],
+          [p.name, p.siteName, p.writerName, p.linkerName, p.categoryName, p.affiliateName || "", p.affiliateOwner || ""],
           search
         );
         if (!match) return false;
@@ -1421,7 +1426,7 @@ export default function CommissionsPage() {
           placeholder={
             activeViewTab === "LIST"
               ? "Search product, writer, linker, notes..."
-              : "Search product catalog..."
+              : "Search product, network, owner, writer..."
           }
           className="w-full lg:flex-1 lg:max-w-md"
         />
@@ -1785,6 +1790,8 @@ export default function CommissionsPage() {
               <thead className="bg-[#FAF9F5] dark:bg-slate-850/80 border-b border-[#CBCBCB]/50 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-[#737373] dark:text-slate-400">
                 <tr>
                   <th className="py-3.5 px-4">Product & Site</th>
+                  <th className="py-3.5 px-3">Affiliate Network</th>
+                  <th className="py-3.5 px-3">Affiliate Owner</th>
                   <th className="py-3.5 px-3">Linker</th>
                   <th className="py-3.5 px-3">Writer</th>
                   <th className="py-3.5 px-3 text-center">1st Sale</th>
@@ -1798,7 +1805,7 @@ export default function CommissionsPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
                 {products.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-400">
+                    <td colSpan={11} className="py-12 text-center text-slate-400">
                       <p className="text-sm font-semibold">No products found for the selected criteria</p>
                       <p className="text-xs mt-1">Try changing the site tab or clearing active filters</p>
                     </td>
@@ -1857,6 +1864,41 @@ export default function CommissionsPage() {
                               </span>
                             </div>
                           </div>
+                        </td>
+
+                        {/* Affiliate Network */}
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          {prod.affiliateName ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 font-bold text-[11px]">
+                              {prod.affiliateName}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic">—</span>
+                          )}
+                        </td>
+
+                        {/* Affiliate Owner */}
+                        <td className="py-3.5 px-3">
+                          {prod.affiliateOwner ? (
+                            <div className="flex flex-wrap gap-1 max-w-[200px]">
+                              {prod.affiliateOwner
+                                .split(",")
+                                .map((o) => o.trim())
+                                .filter(Boolean)
+                                .map((ownerLabel) => (
+                                  <span
+                                    key={ownerLabel}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 font-bold text-[11px]"
+                                  >
+                                    {ownerLabel}
+                                  </span>
+                                ))}
+                            </div>
+                          ) : prod.affiliateName ? (
+                            <span className="text-[11px] text-slate-400 italic">No Owner</span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic">—</span>
+                          )}
                         </td>
 
                         {/* Linker Name */}

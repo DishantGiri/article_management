@@ -302,7 +302,11 @@ function summarizeCommissionSales(
   };
 }
 
-function enrichProductRow(prod: any, settingsMap: Record<string, any>) {
+function enrichProductRow(
+  prod: any,
+  settingsMap: Record<string, any>,
+  affiliateOwners: Record<string, string> = {}
+) {
   const catKey = resolveCategoryKey(prod.category?.name);
   const resolvedLinker = resolveEffectiveLinker(prod);
 
@@ -314,9 +318,16 @@ function enrichProductRow(prod: any, settingsMap: Record<string, any>) {
   const isUnassigned = !primaryArticle?.writerId || !primaryArticle?.writer;
   const writerHasLeft = Boolean(
     primaryArticle?.writer?.hasLeftCompany ||
-      (primaryArticle?.writer && !primaryArticle?.writer?.approved)
+    (primaryArticle?.writer && !primaryArticle?.writer?.approved)
   );
   const writerToPartyFund = Boolean(primaryArticle?.writer?.commissionToPartyFund);
+  const affiliateName =
+    (prod.affiliateName && String(prod.affiliateName).trim()) ||
+    (prod.linkLogs?.[0]?.affiliateName && String(prod.linkLogs[0].affiliateName).trim()) ||
+    null;
+  const affiliateOwner = affiliateName
+    ? affiliateOwners[affiliateName.trim().toLowerCase()] || null
+    : null;
 
   const totalSalesCount = prod.commissionSales.length;
   const hasFirstSale = prod.commissionSales.some((s: any) => s.saleType === "FIRST_SALE");
@@ -392,6 +403,8 @@ function enrichProductRow(prod: any, settingsMap: Record<string, any>) {
     categoryKey: catKey,
     linkerId,
     linkerName,
+    affiliateName,
+    affiliateOwner,
     writerId,
     writerName,
     isUnassigned,
@@ -488,10 +501,10 @@ export async function GET(req: NextRequest) {
       saleWhere.saleDate = saleDateFilter;
     }
 
-    // Helper for cached sites + settings (shared across all views)
+    // Helper for cached sites + settings + affiliate owners (shared across all views)
     const getBaseMeta = () =>
-      cached("commissions:meta:sites_settings", 60, async () => {
-        const [sites, initialSettings] = await Promise.all([
+      cached("commissions:meta:v2:sites_settings", 60, async () => {
+        const [sites, initialSettings, affiliateRows] = await Promise.all([
           prisma.site.findMany({
             select: {
               id: true,
@@ -504,6 +517,24 @@ export async function GET(req: NextRequest) {
             orderBy: { name: "asc" },
           }),
           prisma.commissionSetting.findMany(),
+          prisma.affiliateName
+            .findMany({
+              select: {
+                name: true,
+                ownerName: true,
+                owners: { select: { name: true }, orderBy: { name: "asc" } },
+              },
+            })
+            .catch(async () => {
+              const fallbackRows = await prisma.affiliateName.findMany({
+                select: { name: true },
+              });
+              return fallbackRows.map((r) => ({
+                name: r.name,
+                ownerName: null as string | null,
+                owners: [] as Array<{ name: string }>,
+              }));
+            }),
         ]);
 
         let settingsList = initialSettings;
@@ -528,7 +559,18 @@ export async function GET(req: NextRequest) {
           settingsMap[`${s.category}_${s.saleType}`] = s;
         });
 
-        return { sites, settingsMap };
+        const affiliateOwners: Record<string, string> = {};
+        for (const aff of affiliateRows) {
+          const joinedOwners =
+            Array.isArray(aff.owners) && aff.owners.length > 0
+              ? aff.owners.map((o) => o.name).join(", ")
+              : aff.ownerName?.trim() || "";
+          if (aff.name && joinedOwners) {
+            affiliateOwners[aff.name.trim().toLowerCase()] = joinedOwners;
+          }
+        }
+
+        return { sites, settingsMap, affiliateOwners };
       });
 
     // MODE 1: Lightweight product dropdown options for Record Sale modal
@@ -539,20 +581,21 @@ export async function GET(req: NextRequest) {
         async () => {
           const hybridIdsSet = search ? await resolveHybridProductIds(search) : null;
           const hybridIds = hybridIdsSet ? Array.from(hybridIdsSet) : null;
-          const [{ settingsMap }, optionProducts] = await Promise.all([
+          const [{ settingsMap, affiliateOwners }, optionProducts] = await Promise.all([
             getBaseMeta(),
             prisma.product.findMany({
               where: {
                 ...whereClause,
                 ...(search
                   ? {
-                      OR: [
-                        { name: { contains: search } },
-                        { site: { name: { contains: search } } },
-                        { articles: { some: { writer: { name: { contains: search } } } } },
-                        ...(hybridIds && hybridIds.length > 0 ? [{ id: { in: hybridIds } }] : []),
-                      ],
-                    }
+                    OR: [
+                      { name: { contains: search } },
+                      { site: { name: { contains: search } } },
+                      { affiliateName: { contains: search } },
+                      { articles: { some: { writer: { name: { contains: search } } } } },
+                      ...(hybridIds && hybridIds.length > 0 ? [{ id: { in: hybridIds } }] : []),
+                    ],
+                  }
                   : {}),
               },
               take: 60,
@@ -591,7 +634,7 @@ export async function GET(req: NextRequest) {
           ]);
 
           return {
-            options: optionProducts.map((p) => enrichProductRow(p, settingsMap)),
+            options: optionProducts.map((p) => enrichProductRow(p, settingsMap, affiliateOwners)),
           };
         }
       );
@@ -601,10 +644,10 @@ export async function GET(req: NextRequest) {
 
     // MODE 2: Fast cached + server-side paginated "By Products" view
     if (isPaginatedProducts) {
-      const pageCacheKey = `commissions:v2:products:site=${siteIdParam}:p=${page}:l=${limit}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:assign=${assignmentParam}:cat=${categoryParam}:sort=${sortByParam}:start=${startDateParam}:end=${endDateParam}`;
+      const pageCacheKey = `commissions:v3:products:site=${siteIdParam}:p=${page}:l=${limit}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:assign=${assignmentParam}:cat=${categoryParam}:sort=${sortByParam}:start=${startDateParam}:end=${endDateParam}`;
 
       const payload = await cached(pageCacheKey, 60, async () => {
-        const [{ sites, settingsMap }, salesAggRows, prodDir, linkerSearchProductIds] = await Promise.all([
+        const [{ sites, settingsMap, affiliateOwners }, salesAggRows, prodDir, linkerSearchProductIds] = await Promise.all([
           getBaseMeta(),
           cached(
             `commissions:sales_agg:site=${siteIdParam}:start=${startDateParam}:end=${endDateParam}`,
@@ -635,7 +678,7 @@ export async function GET(req: NextRequest) {
               })
           ),
           cached(
-            `commissions:prod_dir:site=${siteIdParam}`,
+            `commissions:prod_dir:v2:site=${siteIdParam}`,
             60,
             () =>
               prisma.product.findMany({
@@ -643,9 +686,15 @@ export async function GET(req: NextRequest) {
                 select: {
                   id: true,
                   name: true,
+                  affiliateName: true,
                   addedAt: true,
                   site: { select: { name: true } },
                   category: { select: { name: true } },
+                  linkLogs: {
+                    take: 1,
+                    orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+                    select: { affiliateName: true },
+                  },
                   articles: {
                     select: {
                       writerId: true,
@@ -661,34 +710,34 @@ export async function GET(req: NextRequest) {
           ),
           search
             ? (async () => {
-                const [hybridSet, actorRows] = await Promise.all([
-                  resolveHybridProductIds(search),
-                  prisma.user.findMany({
-                    where: { role: { in: ["LINKER", "ADMIN", "SUPER_ADMIN", "PRODUCT_RESEARCHER"] } },
-                    select: { id: true, name: true },
-                  }),
-                ]);
-                const matchedActorIds = actorRows
-                  .filter((u) => fuzzyMatchAny([u.name], search))
-                  .map((u) => u.id);
-                const linkerRows =
-                  matchedActorIds.length > 0
-                    ? await prisma.product.findMany({
-                        where: {
-                          ...whereClause,
-                          OR: [
-                            { addedById: { in: matchedActorIds } },
-                            { linkLogs: { some: { updatedById: { in: matchedActorIds } } } },
-                            { linkLogs: { some: { addedById: { in: matchedActorIds } } } },
-                          ],
-                        },
-                        select: { id: true },
-                      })
-                    : [];
-                const merged = new Set<string>(hybridSet || []);
-                for (const r of linkerRows) merged.add(r.id);
-                return merged;
-              })()
+              const [hybridSet, actorRows] = await Promise.all([
+                resolveHybridProductIds(search),
+                prisma.user.findMany({
+                  where: { role: { in: ["LINKER", "ADMIN", "SUPER_ADMIN", "PRODUCT_RESEARCHER"] } },
+                  select: { id: true, name: true },
+                }),
+              ]);
+              const matchedActorIds = actorRows
+                .filter((u) => fuzzyMatchAny([u.name], search))
+                .map((u) => u.id);
+              const linkerRows =
+                matchedActorIds.length > 0
+                  ? await prisma.product.findMany({
+                    where: {
+                      ...whereClause,
+                      OR: [
+                        { addedById: { in: matchedActorIds } },
+                        { linkLogs: { some: { updatedById: { in: matchedActorIds } } } },
+                        { linkLogs: { some: { addedById: { in: matchedActorIds } } } },
+                      ],
+                    },
+                    select: { id: true },
+                  })
+                  : [];
+              const merged = new Set<string>(hybridSet || []);
+              for (const r of linkerRows) merged.add(r.id);
+              return merged;
+            })()
             : Promise.resolve(new Set<string>()),
         ]);
 
@@ -705,15 +754,21 @@ export async function GET(req: NextRequest) {
           const writerName = primaryArt?.writer?.name || "Unassigned";
           const isAssigned = Boolean(
             primaryArt?.writerId &&
-              writerName.trim().toLowerCase() !== "unassigned" &&
-              writerName.trim().toLowerCase() !== "n/a"
+            writerName.trim().toLowerCase() !== "unassigned" &&
+            writerName.trim().toLowerCase() !== "n/a"
           );
           if (assignmentParam === "ASSIGNED" && !isAssigned) continue;
           if (assignmentParam === "UNASSIGNED" && isAssigned) continue;
 
+          const affNetwork =
+            (p.affiliateName && p.affiliateName.trim()) ||
+            (p.linkLogs?.[0]?.affiliateName && p.linkLogs[0].affiliateName.trim()) ||
+            "";
+          const affOwner = affNetwork ? affiliateOwners[affNetwork.toLowerCase()] || "" : "";
+
           if (search) {
             const matchesScalar = fuzzyMatchAny(
-              [p.name, p.site?.name || "", writerName, categoryName],
+              [p.name, p.site?.name || "", writerName, categoryName, affNetwork, affOwner],
               search
             );
             if (!matchesScalar && !linkerSearchProductIds.has(p.id)) {
@@ -733,16 +788,16 @@ export async function GET(req: NextRequest) {
             totalSalesCount === 0
               ? "NO_SALES"
               : pendingAmount === 0
-              ? "PAID"
-              : paidAmount > 0
-              ? "PARTIAL"
-              : "PENDING";
+                ? "PAID"
+                : paidAmount > 0
+                  ? "PARTIAL"
+                  : "PENDING";
 
           const latestDateMs = new Date(
             agg?.latestSaleDate ||
-              primaryArt?.completedAt ||
-              primaryArt?.productCreatedAt ||
-              p.addedAt
+            primaryArt?.completedAt ||
+            primaryArt?.productCreatedAt ||
+            p.addedAt
           ).getTime();
 
           scopeItems.push({
@@ -781,11 +836,11 @@ export async function GET(req: NextRequest) {
           paymentStatus === "ALL"
             ? scopeItems
             : scopeItems.filter((item) => {
-                if (paymentStatus === "PAID") return item.paidAmount > 0;
-                if (paymentStatus === "PENDING") return item.pendingAmount > 0;
-                if (paymentStatus === "PARTIAL") return item.overallPaymentStatus === "PARTIAL";
-                return item.overallPaymentStatus === paymentStatus;
-              });
+              if (paymentStatus === "PAID") return item.paidAmount > 0;
+              if (paymentStatus === "PENDING") return item.pendingAmount > 0;
+              if (paymentStatus === "PARTIAL") return item.overallPaymentStatus === "PARTIAL";
+              return item.overallPaymentStatus === paymentStatus;
+            });
 
         // Sort matching items
         filteredItems.sort((a, b) => {
@@ -820,50 +875,50 @@ export async function GET(req: NextRequest) {
         const hydratedProducts =
           pageIds.length > 0
             ? await prisma.product.findMany({
-                where: { id: { in: pageIds } },
-                include: {
-                  site: { select: { id: true, name: true, url: true } },
-                  category: { select: { id: true, name: true } },
-                  addedBy: { select: { id: true, name: true, role: true } },
-                  articles: {
-                    select: {
-                      id: true,
-                      writerId: true,
-                      status: true,
-                      articleLink: true,
-                      completedAt: true,
-                      productCreatedAt: true,
-                      writer: {
-                        select: {
-                          id: true,
-                          name: true,
-                          hasLeftCompany: true,
-                          commissionToPartyFund: true,
-                          approved: true,
-                        },
+              where: { id: { in: pageIds } },
+              include: {
+                site: { select: { id: true, name: true, url: true } },
+                category: { select: { id: true, name: true } },
+                addedBy: { select: { id: true, name: true, role: true } },
+                articles: {
+                  select: {
+                    id: true,
+                    writerId: true,
+                    status: true,
+                    articleLink: true,
+                    completedAt: true,
+                    productCreatedAt: true,
+                    writer: {
+                      select: {
+                        id: true,
+                        name: true,
+                        hasLeftCompany: true,
+                        commissionToPartyFund: true,
+                        approved: true,
                       },
                     },
                   },
-                  linkLogs: {
-                    take: 5,
-                    orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
-                    select: {
-                      id: true,
-                      affiliateName: true,
-                      updatedAt: true,
-                      addedBy: { select: { id: true, name: true, role: true } },
-                      updatedBy: { select: { id: true, name: true, role: true } },
-                    },
-                  },
-                  commissionSales: {
-                    where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
-                    orderBy: { saleDate: "desc" },
+                },
+                linkLogs: {
+                  take: 5,
+                  orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+                  select: {
+                    id: true,
+                    affiliateName: true,
+                    updatedAt: true,
+                    addedBy: { select: { id: true, name: true, role: true } },
+                    updatedBy: { select: { id: true, name: true, role: true } },
                   },
                 },
-              })
+                commissionSales: {
+                  where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
+                  orderBy: { saleDate: "desc" },
+                },
+              },
+            })
             : [];
 
-        const productMap = new Map(hydratedProducts.map((p) => [p.id, enrichProductRow(p, settingsMap)]));
+        const productMap = new Map(hydratedProducts.map((p) => [p.id, enrichProductRow(p, settingsMap, affiliateOwners)]));
         const orderedProducts = pageIds.map((pid) => productMap.get(pid)).filter(Boolean);
 
         return {
@@ -902,7 +957,7 @@ export async function GET(req: NextRequest) {
     const listPayload = await cached(listCacheKey, 60, async () => {
       const shouldLoadProducts = tabParam !== "list";
 
-      const [{ sites, settingsMap }, allSalesFromDb, products, totalProductsCount] = await Promise.all([
+      const [{ sites, settingsMap, affiliateOwners }, allSalesFromDb, products, totalProductsCount] = await Promise.all([
         getBaseMeta(),
         prisma.commissionSale.findMany({
           where: saleWhere,
@@ -921,40 +976,40 @@ export async function GET(req: NextRequest) {
         }),
         shouldLoadProducts
           ? prisma.product.findMany({
-              where: whereClause,
-              include: {
-                site: { select: { id: true, name: true, url: true } },
-                category: { select: { id: true, name: true } },
-                addedBy: { select: { id: true, name: true, role: true } },
-                articles: {
-                  select: {
-                    id: true,
-                    writerId: true,
-                    status: true,
-                    articleLink: true,
-                    completedAt: true,
-                    productCreatedAt: true,
-                    writer: { select: { id: true, name: true, hasLeftCompany: true, commissionToPartyFund: true, approved: true } },
-                  },
-                },
-                linkLogs: {
-                  take: 5,
-                  orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
-                  select: {
-                    id: true,
-                    affiliateName: true,
-                    updatedAt: true,
-                    addedBy: { select: { id: true, name: true, role: true } },
-                    updatedBy: { select: { id: true, name: true, role: true } },
-                  },
-                },
-                commissionSales: {
-                  where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
-                  orderBy: { saleDate: "desc" },
+            where: whereClause,
+            include: {
+              site: { select: { id: true, name: true, url: true } },
+              category: { select: { id: true, name: true } },
+              addedBy: { select: { id: true, name: true, role: true } },
+              articles: {
+                select: {
+                  id: true,
+                  writerId: true,
+                  status: true,
+                  articleLink: true,
+                  completedAt: true,
+                  productCreatedAt: true,
+                  writer: { select: { id: true, name: true, hasLeftCompany: true, commissionToPartyFund: true, approved: true } },
                 },
               },
-              orderBy: { addedAt: "desc" },
-            })
+              linkLogs: {
+                take: 5,
+                orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+                select: {
+                  id: true,
+                  affiliateName: true,
+                  updatedAt: true,
+                  addedBy: { select: { id: true, name: true, role: true } },
+                  updatedBy: { select: { id: true, name: true, role: true } },
+                },
+              },
+              commissionSales: {
+                where: Object.keys(saleDateFilter).length > 0 ? { saleDate: saleDateFilter } : undefined,
+                orderBy: { saleDate: "desc" },
+              },
+            },
+            orderBy: { addedAt: "desc" },
+          })
           : Promise.resolve([]),
         shouldLoadProducts ? Promise.resolve(0) : prisma.product.count({ where: whereClause }),
       ]);
@@ -997,7 +1052,7 @@ export async function GET(req: NextRequest) {
         };
       });
 
-      let enriched = products.map((prod) => enrichProductRow(prod, settingsMap));
+      let enriched = products.map((prod) => enrichProductRow(prod, settingsMap, affiliateOwners));
 
       if (search) {
         const hybridSet = await resolveHybridProductIds(search);
@@ -1005,7 +1060,7 @@ export async function GET(req: NextRequest) {
           (p) =>
             (hybridSet && hybridSet.has(p.id)) ||
             fuzzyMatchAny(
-              [p.name, p.writerName, p.linkerName, p.siteName, p.categoryName],
+              [p.name, p.writerName, p.linkerName, p.siteName, p.categoryName, p.affiliateName || "", p.affiliateOwner || ""],
               search
             )
         );
@@ -1131,10 +1186,10 @@ export async function POST(req: NextRequest) {
     const type: "FIRST_SALE" | "RESALE" | "REDIRECT" = isRedirectSale
       ? "REDIRECT"
       : isAlreadyFirstSold
-      ? "RESALE"
-      : saleType === "RESALE"
-      ? "RESALE"
-      : "FIRST_SALE";
+        ? "RESALE"
+        : saleType === "RESALE"
+          ? "RESALE"
+          : "FIRST_SALE";
 
     // 2. Resolve category key
     const catKey = resolveCategoryKey(product.category?.name);
@@ -1320,8 +1375,8 @@ export async function POST(req: NextRequest) {
       type === "REDIRECT"
         ? `Redirect sale logged successfully! Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus), and normal commissions allocated to all other roles.`
         : isAlreadyFirstSold && saleType === "FIRST_SALE"
-        ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
-        : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
+          ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
+          : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
 
     // Invalidate dashboard & commission caches
     await delByPattern("dashboard:*");
