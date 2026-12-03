@@ -9,15 +9,56 @@ import { formatUserWithTeamRelations, parseIncomingTeamLeadIds } from "@/lib/tea
 export const dynamic = "force-dynamic";
 
 // GET /api/users - list all users with their accesses
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session || !session.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Only Admin or Super Admin can view all users list
-  if (session.user.role !== "ADMIN" && session.user.role !== "SUPER_ADMIN") {
+  const { searchParams } = new URL(req.url);
+  const scope = searchParams.get("scope");
+  const userRole = (session.user.role || "").toUpperCase();
+  const userRolesArr: string[] = Array.isArray((session.user as any)?.roles)
+    ? (session.user as any).roles.map((r: string) => String(r).toUpperCase())
+    : [];
+  const isAdminOrSuper =
+    userRole === "ADMIN" ||
+    userRole === "SUPER_ADMIN" ||
+    userRolesArr.includes("ADMIN") ||
+    userRolesArr.includes("SUPER_ADMIN");
+  const isTlUser = userRole === "TEAM_LEAD" || userRolesArr.includes("TEAM_LEAD");
+
+  // Team Leads can query assignable active writers/users when scope=assignable
+  if (!isAdminOrSuper && !(scope === "assignable" && isTlUser)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  if (scope === "assignable") {
+    const assignableUsers = await cached(`users:assignable:${isAdminOrSuper ? userRole : "TEAM_LEAD"}`, 60, async () => {
+      const rawUsers = await prisma.user.findMany({
+        where: {
+          approved: true,
+          hasLeftCompany: false,
+          ...(isAdminOrSuper ? {} : { role: { not: "SUPER_ADMIN" as const } }),
+        },
+        include: {
+          siteAccess: {
+            include: { site: { select: { id: true, name: true } } },
+          },
+          teamLead: { select: { id: true, name: true } },
+          teamMembers: { select: { id: true, name: true } },
+          writerTeamLeads: {
+            include: { teamLead: { select: { id: true, name: true } } },
+          },
+          teamLeadWriters: {
+            include: { writer: { select: { id: true, name: true } } },
+          },
+        },
+        orderBy: { name: "asc" },
+      });
+      return rawUsers.map((u) => formatUserWithTeamRelations(u));
+    });
+    return NextResponse.json(assignableUsers);
   }
 
   const users = await cached(`users:${session.user.role}`, 60, async () => {

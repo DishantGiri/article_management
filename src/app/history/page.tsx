@@ -22,6 +22,7 @@ import {
   MessageSquare,
   Calendar,
   Pencil,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -46,7 +47,10 @@ interface HistoryRecord {
   | "LINK_LOG"
   | "LINK_ADDED"
   | "LINK_FLAGGED"
-  | "PRODUCT_ADDED_TO_SITE";
+  | "PRODUCT_ADDED_TO_SITE"
+  | "ARTICLE_RELEASED"
+  | "WRITER_ASSIGNED"
+  | "PRODUCT_UPDATED";
   actionLabel: string;
   articleId?: string | null;
   productId?: string | null;
@@ -206,6 +210,9 @@ export default function HistoryPage() {
       if (actionFilter === "LINK_LOG" && record.actionType !== "LINK_LOG") return false;
       if (actionFilter === "LINK_ADDED" && record.actionType !== "LINK_ADDED") return false;
       if (actionFilter === "LINK_FLAGGED" && record.actionType !== "LINK_FLAGGED") return false;
+      if (actionFilter === "ARTICLE_RELEASED" && record.actionType !== "ARTICLE_RELEASED") return false;
+      if (actionFilter === "WRITER_ASSIGNED" && record.actionType !== "WRITER_ASSIGNED") return false;
+      if (actionFilter === "PRODUCT_UPDATED" && record.actionType !== "PRODUCT_UPDATED") return false;
     }
 
     // Search Filter (Fuse.js fuzzy search library)
@@ -476,6 +483,75 @@ export default function HistoryPage() {
               </span>
             )}
           </button>
+
+          <button
+            onClick={() => {
+              setActionFilter("WRITER_ASSIGNED");
+              setTypeFilter("");
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${actionFilter === "WRITER_ASSIGNED"
+                ? "bg-indigo-600 text-white shadow-2xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-indigo-700 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+              }`}
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Writer Changes</span>
+            {history.filter((h) => h.actionType === "WRITER_ASSIGNED").length > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${actionFilter === "WRITER_ASSIGNED" ? "bg-white text-indigo-700" : "bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300"
+                  }`}
+              >
+                {history.filter((h) => h.actionType === "WRITER_ASSIGNED").length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => {
+              setActionFilter("ARTICLE_RELEASED");
+              setTypeFilter("");
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${actionFilter === "ARTICLE_RELEASED"
+                ? "bg-teal-600 text-white shadow-2xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-teal-700 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40"
+              }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Released to Pool</span>
+            {history.filter((h) => h.actionType === "ARTICLE_RELEASED").length > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${actionFilter === "ARTICLE_RELEASED" ? "bg-white text-teal-700" : "bg-teal-100 dark:bg-teal-950/80 text-teal-700 dark:text-teal-300"
+                  }`}
+              >
+                {history.filter((h) => h.actionType === "ARTICLE_RELEASED").length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => {
+              setActionFilter("PRODUCT_UPDATED");
+              setTypeFilter("");
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${actionFilter === "PRODUCT_UPDATED"
+                ? "bg-amber-600 text-white shadow-2xs"
+                : "text-slate-600 dark:text-slate-300 hover:text-amber-700 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+              }`}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Product Updates</span>
+            {history.filter((h) => h.actionType === "PRODUCT_UPDATED").length > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${actionFilter === "PRODUCT_UPDATED" ? "bg-white text-amber-700" : "bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300"
+                  }`}
+              >
+                {history.filter((h) => h.actionType === "PRODUCT_UPDATED").length}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
@@ -630,6 +706,21 @@ export default function HistoryPage() {
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-700/80 shadow-2xs whitespace-nowrap">
                             <Globe className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                             Added to Site
+                          </span>
+                        ) : record.actionType === "ARTICLE_RELEASED" ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-teal-100 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 shadow-2xs whitespace-nowrap">
+                            <Globe className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+                            Released to Pool
+                          </span>
+                        ) : record.actionType === "WRITER_ASSIGNED" ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 shadow-2xs whitespace-nowrap">
+                            <UserPlus className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                            Writer Assigned
+                          </span>
+                        ) : record.actionType === "PRODUCT_UPDATED" ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 shadow-2xs whitespace-nowrap">
+                            <Pencil className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                            Product Updated
                           </span>
                         ) : record.actionType === "LINK_ADDED" ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-700/80 shadow-2xs whitespace-nowrap">

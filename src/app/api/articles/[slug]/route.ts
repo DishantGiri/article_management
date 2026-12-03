@@ -214,13 +214,23 @@ export async function PATCH(
     } = body;
 
     const activeUserId = String(session.user.id);
-    const activeUserRole = session.user.role || "";
+    const activeUserRole = (session.user.role || "").toUpperCase();
+    const userRolesArr: string[] = Array.isArray((session.user as any)?.roles)
+      ? (session.user as any).roles.map((r: string) => String(r).toUpperCase())
+      : [];
+    const isSuperAdminActor = activeUserRole === "SUPER_ADMIN" || userRolesArr.includes("SUPER_ADMIN");
+    const isWriterManagerActor =
+      isSuperAdminActor ||
+      activeUserRole === "ADMIN" ||
+      activeUserRole === "TEAM_LEAD" ||
+      userRolesArr.includes("ADMIN") ||
+      userRolesArr.includes("TEAM_LEAD");
     const isStatusOverride = Boolean(superAdminStatusOverride);
     const isReleaseToPool = Boolean(releaseToSitePool);
 
-    if (isReleaseToPool && activeUserRole !== "SUPER_ADMIN") {
+    if (isReleaseToPool && !isWriterManagerActor) {
       return NextResponse.json(
-        { error: "Forbidden: Only Super Admin can release an article to the site writer pool." },
+        { error: "Forbidden: Only Super Admin, Admin, or Team Lead can release an article to the site writer pool." },
         { status: 403 }
       );
     }
@@ -424,9 +434,9 @@ export async function PATCH(
       }
     }
 
-    if (superAdminReassign && activeUserRole !== "SUPER_ADMIN") {
+    if (superAdminReassign && !isWriterManagerActor && !canReviewSite) {
       return NextResponse.json(
-        { error: "Forbidden: Only Super Admin can reassign the writer on an existing article." },
+        { error: "Forbidden: Only Super Admin, Admin, or Team Lead can assign or change the writer on an article." },
         { status: 403 }
       );
     }
@@ -694,9 +704,9 @@ export async function PATCH(
       },
     });
 
-    // When Super Admin changes article writer, sync SpecialApproval.writerName & past writer history if requested
+    // When Super Admin/Admin changes article writer and explicitly requests syncHistory, update SpecialApproval & past writer history
     if (
-      activeUserRole === "SUPER_ADMIN" &&
+      (isSuperAdminActor || activeUserRole === "ADMIN" || userRolesArr.includes("ADMIN")) &&
       writerId !== undefined &&
       existing.writerId !== updated.writerId
     ) {
@@ -708,7 +718,7 @@ export async function PATCH(
           })
           .catch(() => {});
       }
-      if (syncHistory !== false && existing.writerId && updated.writerId) {
+      if (syncHistory === true && isSuperAdminActor && existing.writerId && updated.writerId) {
         await prisma.articleHistory
           .updateMany({
             where: {
@@ -721,13 +731,13 @@ export async function PATCH(
       }
     }
 
-    // Invalidate dashboard, article, history, commissions, and report caches when article state or writer changes
+    // Invalidate dashboard, article, history, commissions, and report caches on article update
     Promise.all([
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
+      delByPattern("history:*"),
       ...(isReleaseToPool || (writerId !== undefined && existing.writerId !== updated.writerId) || existing.status !== updated.status
         ? [
-            delByPattern("history:*"),
             delByPattern("commissions:*"),
             delByPattern("reports:*"),
             delByPattern("products:*"),
@@ -911,11 +921,19 @@ export async function PATCH(
       }
     }
 
-    // Notify all writers on this site when Super Admin releases an article to the site pool
+    // Notify all writers on this site when Super Admin / Admin / Team Lead releases an article to the site pool
     if (isReleaseToPool && existing.product?.siteId) {
       try {
         const siteName = updated.product?.site?.name || "this site";
-        const adminName = session.user.name || "Super Admin";
+        const actorRoleLabel =
+          activeUserRole === "SUPER_ADMIN"
+            ? "Super Admin"
+            : activeUserRole === "ADMIN"
+            ? "Admin"
+            : activeUserRole === "TEAM_LEAD"
+            ? "Team Lead"
+            : "Manager";
+        const actorName = session.user.name || actorRoleLabel;
         const siteWriters = await prisma.user.findMany({
           where: {
             approved: true,
@@ -940,7 +958,7 @@ export async function PATCH(
               recipientId: w.id,
               senderId: activeUserId,
               type: "ARTICLE_SUGGESTION",
-              message: `Article Released on ${siteName}: Super Admin ${adminName} opened "${updated.product.name}" for any writer on ${siteName}. You can start writing it now.`,
+              message: `Article Released on ${siteName}: ${actorRoleLabel} ${actorName} opened "${updated.product.name}" for any writer on ${siteName}. You can start writing it now.`,
             },
           });
           await sendRealtimeNotification(w.id, notif);
@@ -1057,9 +1075,19 @@ export async function PATCH(
       }
     }
 
-    // Record to Article History
+    // Record EVERY action to Article History (never omit or overwrite actions)
     try {
+      const actorRole =
+        session.user.role === "SUPER_ADMIN"
+          ? "Super Admin"
+          : session.user.role === "ADMIN"
+          ? "Admin"
+          : session.user.role === "TEAM_LEAD"
+          ? "Team Lead"
+          : (session.user.role || "User").replace("_", " ");
+      const actorName = session.user.name || actorRole;
       const changeNotes: string[] = [];
+
       if (existing.status !== updated.status) {
         changeNotes.push(`Status changed from ${existing.status} to ${updated.status}`);
       }
@@ -1069,13 +1097,20 @@ export async function PATCH(
       if (isReleaseToPool) {
         const siteName = updated.product?.site?.name || "site";
         changeNotes.push(
-          `Released to ${siteName} pool (any writer on ${siteName} can write${
+          `Released to ${siteName} pool by ${actorRole} ${actorName} (any writer on ${siteName} can write${
             existing.writer?.name ? `; previously assigned to ${existing.writer.name}` : ""
           })`
         );
       } else if (existing.writerId !== updated.writerId) {
-        const newWriterName = updated.writer?.name || "none";
-        changeNotes.push(`Writer changed to ${newWriterName}`);
+        const prevWriterName = existing.writer?.name || "Unassigned";
+        const newWriterName = updated.writer?.name || "Unassigned";
+        changeNotes.push(`Writer changed from ${prevWriterName} to ${newWriterName} by ${actorRole} ${actorName}`);
+      }
+      if (openToTeam === true) {
+        changeNotes.push(`Opened article to team writers by ${actorRole} ${actorName}`);
+      }
+      if (country !== undefined && (existing.country || null) !== (updated.country || null)) {
+        changeNotes.push(`Country changed from ${existing.country || "none"} to ${updated.country || "none"}`);
       }
       if (existing.priority && updated.priority && existing.priority !== updated.priority) {
         changeNotes.push(`Priority changed from ${existing.priority} to ${updated.priority}`);
@@ -1096,9 +1131,8 @@ export async function PATCH(
         changeNotes.push(`Feedback: ${suggestion}`);
       }
       if (flagForUpdate) {
-        const actorRole = session.user.role === "SUPER_ADMIN" ? "Super Admin" : session.user.role === "ADMIN" ? "Admin" : session.user.role === "TEAM_LEAD" ? "Team Lead" : (session.user.role || "User").replace("_", " ");
         const assignedWriterName = updated.writer?.name || "writer";
-        changeNotes.push(`Flagged for update by ${actorRole} ${session.user.name || actorRole} to writer ${assignedWriterName}. Instructions: ${suggestion || "none"}`);
+        changeNotes.push(`Flagged for update by ${actorRole} ${actorName} to writer ${assignedWriterName}. Instructions: ${suggestion || "none"}`);
       }
 
       if (changeNotes.length > 0 || notes) {
@@ -1106,54 +1140,6 @@ export async function PATCH(
         const finalNotes = notes
           ? `${changeNotes.join(", ")}${changeNotes.length > 0 ? ". " : ""}${noteLabel}: ${notes}`
           : changeNotes.join(", ");
-
-        // If this is ONLY a priority change without other alterations, avoid flooding history:
-        // check if the most recent history entry for this article by the same user within 5 minutes was also a priority change
-        const isOnlyPriorityChange =
-          changeNotes.length === 1 &&
-          changeNotes[0].startsWith("Priority changed from ") &&
-          !notes &&
-          existing.status === updated.status &&
-          existing.articleLink === updated.articleLink &&
-          existing.writerId === updated.writerId;
-
-        if (isOnlyPriorityChange) {
-          const recentHistory = await prisma.articleHistory.findFirst({
-            where: { articleId: updated.id },
-            orderBy: { id: "desc" },
-          });
-
-          const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-          const priorityRegex = /^Priority changed from (\w+) to (\w+)$/;
-
-          if (
-            recentHistory &&
-            recentHistory.updatedById === String(activeUserId) &&
-            recentHistory.updatedAt >= fiveMinutesAgo &&
-            recentHistory.notes &&
-            priorityRegex.test(recentHistory.notes)
-          ) {
-            const match = recentHistory.notes.match(priorityRegex);
-            const originalPriority = match ? match[1] : null;
-
-            if (originalPriority === updated.priority) {
-              // Toggled back to original priority within the window - delete intermediate entry
-              await prisma.articleHistory.delete({
-                where: { id: recentHistory.id },
-              });
-            } else {
-              // Update the existing entry to reflect the overall priority shift instead of stacking rows
-              await prisma.articleHistory.update({
-                where: { id: recentHistory.id },
-                data: {
-                  notes: `Priority changed from ${originalPriority} to ${updated.priority}`,
-                  updatedAt: new Date(),
-                },
-              });
-            }
-            return NextResponse.json(updated);
-          }
-        }
 
         await prisma.articleHistory.create({
           data: {

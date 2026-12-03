@@ -291,7 +291,7 @@ function ArticlesContent() {
         body: JSON.stringify({
           writerId: selectedNewWriterId,
           superAdminReassign: true,
-          syncHistory: syncWriterHistory,
+          syncHistory: isSuperAdmin ? syncWriterHistory : false,
           callerId: currentUserId,
         }),
       });
@@ -488,14 +488,18 @@ function ArticlesContent() {
           }
         })
         .catch(() => { });
-    } else if (uRole === "ADMIN" || uRole === "SUPER_ADMIN") {
-      fetch(`/api/users`)
+    }
+
+    if (uRole === "ADMIN" || uRole === "SUPER_ADMIN" || uRole === "TEAM_LEAD") {
+      fetch(`/api/users?scope=assignable`)
         .then((r) => r.json())
         .then((data) => {
           if (Array.isArray(data)) {
-            setTeamMembers(
-              data.filter((u: any) => u.role === "WRITER").map((m: any) => ({ id: m.id, name: m.name, email: m.email }))
-            );
+            if (uRole === "ADMIN" || uRole === "SUPER_ADMIN") {
+              setTeamMembers(
+                data.filter((u: any) => u.role === "WRITER").map((m: any) => ({ id: m.id, name: m.name, email: m.email }))
+              );
+            }
             setAllUsersList(
               data.map((m: any) => ({
                 id: m.id,
@@ -506,35 +510,27 @@ function ArticlesContent() {
                 siteAccess: Array.isArray(m.siteAccess) ? m.siteAccess : [],
               }))
             );
+            setAllWriters(
+              Array.from(
+                new Set(
+                  data
+                    .filter((u: any) => u.role === "WRITER" || u.role === "TEAM_LEAD")
+                    .map((u: any) => u.name)
+                    .filter(Boolean)
+                )
+              )
+            );
           }
         })
         .catch(() => { });
     }
 
-    // Load full list of sites and writers for filter dropdowns
+    // Load full list of sites for filter dropdowns
     fetch("/api/sites")
       .then((r) => r.json())
       .then((data) => {
         if (Array.isArray(data)) {
           setAllSites(Array.from(new Set(data.map((s: any) => s.name).filter(Boolean))));
-        }
-      })
-      .catch(() => {});
-
-    fetch("/api/users")
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setAllWriters(
-            Array.from(
-              new Set(
-                data
-                  .filter((u: any) => u.role === "WRITER" || u.role === "TEAM_LEAD")
-                  .map((u: any) => u.name)
-                  .filter(Boolean)
-              )
-            )
-          );
         }
       })
       .catch(() => {});
@@ -1658,8 +1654,8 @@ function ArticlesContent() {
                                   </button>
                                 )}
 
-                                {/* Super Admin: Release Pending to Site Pool & Assign/Change Writer */}
-                                {isSuperAdmin && status === "PENDING" && a.writer?.id && (
+                                {/* Super Admin / Admin / Team Lead: Release Pending to Site Pool & Assign/Change Writer */}
+                                {isManager && status === "PENDING" && a.writer?.id && (
                                   <button
                                     type="button"
                                     onClick={() => setReleasingArticle(a)}
@@ -1671,15 +1667,15 @@ function ArticlesContent() {
                                   </button>
                                 )}
 
-                                {isSuperAdmin && (
+                                {isManager && (
                                   <button
                                     onClick={() => {
                                       setChangingWriterArticle(a);
                                       setSelectedNewWriterId(a.writer ? String(a.writer.id) : "");
-                                      setSyncWriterHistory(true);
+                                      setSyncWriterHistory(isSuperAdmin);
                                     }}
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all text-[11px] font-bold whitespace-nowrap cursor-pointer shadow-2xs shrink-0"
-                                    title={status === "PENDING" && !a.writer?.id ? "Assign pending article to a specific writer" : "Assign or change article writer (Super Admin)"}
+                                    title={status === "PENDING" && !a.writer?.id ? "Assign pending article to a specific writer" : "Assign or change article writer"}
                                   >
                                     <UserPlus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                                     {status === "PENDING" && !a.writer?.id ? "Assign" : "Change Writer"}
@@ -2192,15 +2188,17 @@ function ArticlesContent() {
                   />
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={syncWriterHistory}
-                    onChange={(e) => setSyncWriterHistory(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  Also update writer in past History records
-                </label>
+                {isSuperAdmin && (
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={syncWriterHistory}
+                      onChange={(e) => setSyncWriterHistory(e.target.checked)}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    Also update writer in past History records
+                  </label>
+                )}
 
                 <div className="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <button

@@ -106,6 +106,15 @@ export async function GET() {
       } else if (h.oldStatus === "PENDING" && h.newStatus === "IN_PROGRESS") {
         actionType = "WRITING_STARTED";
         actionLabel = "Started Writing";
+      } else if (h.notes?.includes("Released to ")) {
+        actionType = "ARTICLE_RELEASED";
+        actionLabel = "Released to Site Pool";
+      } else if (h.notes?.includes("Writer changed")) {
+        actionType = "WRITER_ASSIGNED";
+        actionLabel = "Writer Assigned / Changed";
+      } else if (h.notes?.includes("Product Added By changed") || h.notes?.includes("Product renamed") || h.notes?.includes("Product details updated")) {
+        actionType = "PRODUCT_UPDATED";
+        actionLabel = "Product Updated";
       } else if (h.notes?.toLowerCase().includes("added to site")) {
         actionType = "PRODUCT_ADDED_TO_SITE";
         actionLabel = "Added to Site";

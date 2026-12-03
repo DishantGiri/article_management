@@ -179,10 +179,14 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
   const { data: session, status } = useSession();
 
   const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
+  const canManageWriters =
+    currentUserRole === "SUPER_ADMIN" ||
+    currentUserRole === "ADMIN" ||
+    currentUserRole === "TEAM_LEAD";
 
   useEffect(() => {
-    if (!isSuperAdmin || allUsers.length > 0) return;
-    fetch("/api/users")
+    if (!canManageWriters || allUsers.length > 0) return;
+    fetch("/api/users?scope=assignable")
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (Array.isArray(data)) {
@@ -199,7 +203,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
         }
       })
       .catch(() => {});
-  }, [isSuperAdmin, allUsers.length]);
+  }, [canManageWriters, allUsers.length]);
 
   const reloadArticleDetails = async () => {
     if (!id || !currentUserId) return;
@@ -264,7 +268,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
         body: JSON.stringify({
           writerId: newWriterId,
           superAdminReassign: true,
-          syncHistory: syncWriterHistory,
+          syncHistory: isSuperAdmin ? syncWriterHistory : false,
           callerId: currentUserId,
         }),
       });
@@ -895,7 +899,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                   Assigned Author
                 </span>
-                {isSuperAdmin && (
+                {canManageWriters && (
                   <div className="flex items-center gap-1 shrink-0">
                     {normalizeArticleStatus(article.status, article.articleLink) === "PENDING" && article.writer?.id && (
                       <button
@@ -912,11 +916,11 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                       type="button"
                       onClick={() => {
                         setNewWriterId(article.writer?.id || "");
-                        setSyncWriterHistory(true);
+                        setSyncWriterHistory(isSuperAdmin);
                         setShowChangeWriterModal(true);
                       }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-[10px] font-bold transition cursor-pointer shrink-0"
-                      title={article.writer?.id ? "Change Article Writer (Super Admin)" : "Assign Article Writer (Super Admin)"}
+                      title={article.writer?.id ? "Change Article Writer" : "Assign Article Writer"}
                     >
                       {article.writer?.id ? "Change" : "Assign"}
                     </button>
@@ -2071,15 +2075,17 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                 />
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={syncWriterHistory}
-                  onChange={(e) => setSyncWriterHistory(e.target.checked)}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                Also update writer in past History records
-              </label>
+              {isSuperAdmin && (
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={syncWriterHistory}
+                    onChange={(e) => setSyncWriterHistory(e.target.checked)}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  Also update writer in past History records
+                </label>
+              )}
 
               <div className="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button

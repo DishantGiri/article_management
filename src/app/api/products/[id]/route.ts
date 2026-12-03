@@ -342,6 +342,46 @@ export async function PATCH(
       },
     });
 
+    // Record audit trail entry in ArticleHistory for product changes / Added By reassignment
+    if (activeUserId) {
+      try {
+        const prodChangeNotes: string[] = [];
+        if (validatedAddedById !== undefined && validatedAddedById !== existing.addedById) {
+          prodChangeNotes.push(
+            `Product Added By changed to ${updated?.addedBy?.name || "user"}`
+          );
+        }
+        if (isRenaming) {
+          prodChangeNotes.push(`Product renamed from "${existing.name}" to "${targetName}"`);
+        }
+        if (isSiteChanging && updated?.site?.name) {
+          prodChangeNotes.push(`Product site changed to ${updated.site.name}`);
+        }
+        if (prodChangeNotes.length === 0) {
+          prodChangeNotes.push(`Product details updated for "${updated?.name || existing.name}"`);
+        }
+        const linkedArticles = await prisma.article.findMany({
+          where: { productId: { in: siblingIds } },
+          select: { id: true, status: true, articleLink: true },
+        });
+        if (linkedArticles.length > 0) {
+          await prisma.articleHistory.createMany({
+            data: linkedArticles.map((art) => ({
+              articleId: art.id,
+              updatedById: activeUserId,
+              oldStatus: art.status,
+              newStatus: art.status,
+              oldLink: art.articleLink,
+              newLink: art.articleLink,
+              notes: prodChangeNotes.join(", "),
+            })),
+          });
+        }
+      } catch (histErr) {
+        console.error("Failed to log product update in ArticleHistory:", histErr);
+      }
+    }
+
     await Promise.all([
       delByPattern("products:*"),
       delByPattern("articles:*"),
