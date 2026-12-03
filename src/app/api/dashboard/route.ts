@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
               site: { select: { id: true, name: true } },
               category: { select: { id: true, name: true } },
               addedBy: { select: { name: true } },
-              article: { select: { status: true } },
+              articles: { select: { id: true, status: true, articleLink: true, writerId: true } },
             },
           })
         : Promise.resolve([]),
@@ -134,7 +134,15 @@ export async function GET(req: NextRequest) {
             },
             product: {
               include: {
-                site: { select: { id: true, name: true } },
+                site: {
+                  select: {
+                    id: true,
+                    name: true,
+                    allowCountrySpecific: true,
+                    articlesPerProduct: true,
+                    countries: true,
+                  },
+                },
                 category: { select: { id: true, name: true } },
                 linkLogs: { include: { geos: true } }
               },
@@ -164,7 +172,15 @@ export async function GET(req: NextRequest) {
           },
           product: {
             include: {
-              site: { select: { id: true, name: true } },
+              site: {
+                select: {
+                  id: true,
+                  name: true,
+                  allowCountrySpecific: true,
+                  articlesPerProduct: true,
+                  countries: true,
+                },
+              },
               category: { select: { id: true, name: true } },
               linkLogs: { include: { geos: true } }
             },
@@ -199,7 +215,7 @@ export async function GET(req: NextRequest) {
           include: {
             site: { select: { id: true, name: true } },
             category: { select: { id: true, name: true } },
-            article: { select: { status: true } },
+            articles: { select: { id: true, status: true, articleLink: true, writerId: true } },
           },
           take: 10,
         })
@@ -685,7 +701,7 @@ export async function GET(req: NextRequest) {
           include: {
             site: { select: { id: true, name: true } },
             category: { select: { id: true, name: true } },
-            article: { select: { id: true, status: true } },
+            articles: { select: { id: true, status: true, articleLink: true, writerId: true } },
             linkLogs: { select: { id: true, status: true } },
           },
         }),

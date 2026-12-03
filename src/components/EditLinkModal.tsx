@@ -60,7 +60,8 @@ interface EditLinkModalProps {
       trendLink?: string | null;
       previewLink?: string | null;
       site?: { name: string; url?: string | null; bridgeUrl?: string | null };
-      article?: { articleLink?: string | null };
+      article?: { articleLink?: string | null } | null;
+      articles?: Array<{ id?: string; country?: string | null; articleLink?: string | null }>;
     };
   } | null;
 }
@@ -139,6 +140,7 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
       trendLink: link.product.trendLink,
       previewLink: link.product.previewLink,
       article: link.product.article,
+      articles: link.product.articles,
     };
   }, [link]);
 
@@ -248,11 +250,20 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
         label: `Preview URL: ${selectedProduct.previewLink}`,
       });
     }
-    if (selectedProduct?.article?.articleLink) {
-      opts.push({
-        value: selectedProduct.article.articleLink,
-        label: `Article URL: ${selectedProduct.article.articleLink}`,
-      });
+    const productArticles = Array.isArray(selectedProduct?.articles) && selectedProduct.articles.length > 0
+      ? selectedProduct.articles
+      : selectedProduct?.article
+      ? [{ id: "primary", country: null, articleLink: selectedProduct.article.articleLink }]
+      : [];
+    const seenArticleUrls = new Set<string>();
+    for (const art of productArticles) {
+      if (art?.articleLink && !seenArticleUrls.has(art.articleLink)) {
+        seenArticleUrls.add(art.articleLink);
+        opts.push({
+          value: art.articleLink,
+          label: `${art.country ? `[${art.country}] ` : ""}Article URL: ${art.articleLink}`,
+        });
+      }
     }
     if (siteBaseUrl && productSlug) {
       opts.push({

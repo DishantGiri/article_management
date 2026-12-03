@@ -49,7 +49,13 @@ interface LinkLog {
   geos: { id?: string; geo: string; affiliateLink?: string | null; affiliateName?: string | null }[];
   addedBy: { name: string };
   updatedBy?: { name: string } | null;
-  product: { name: string; slug?: string | null; site?: { name: string }; article?: { articleLink?: string | null } };
+  product: {
+    name: string;
+    slug?: string | null;
+    site?: { name: string };
+    article?: { articleLink?: string | null } | null;
+    articles?: Array<{ id: string; country?: string | null; articleLink?: string | null }>;
+  };
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -960,16 +966,41 @@ function LinksPageContent() {
                         </span>
                       </td>
                       <td className="px-3 py-3.5">
-                        {l.product.article?.articleLink ? (
-                          <a href={ensureExternalUrl(l.product.article.articleLink)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6D8196] dark:text-sky-400 hover:text-[#4A4A4A] dark:hover:text-white transition">
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            Article
-                          </a>
-                        ) : (
-                          <span className="text-[12px] font-semibold text-slate-400 dark:text-slate-500">
-                            --
-                          </span>
-                        )}
+                        {(() => {
+                          const linkedArts = (l.product.articles || []).filter((a) => Boolean(a.articleLink));
+                          if (linkedArts.length > 1) {
+                            return (
+                              <div className="flex flex-wrap gap-1.5">
+                                {linkedArts.map((a) => (
+                                  <a
+                                    key={a.id}
+                                    href={ensureExternalUrl(a.articleLink!)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6D8196] dark:text-sky-400 hover:text-[#4A4A4A] dark:hover:text-white transition"
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                    {a.country ? a.country.toUpperCase() : "Article"}
+                                  </a>
+                                ))}
+                              </div>
+                            );
+                          }
+                          const singleUrl = linkedArts[0]?.articleLink || l.product.article?.articleLink;
+                          if (singleUrl) {
+                            return (
+                              <a href={ensureExternalUrl(singleUrl)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6D8196] dark:text-sky-400 hover:text-[#4A4A4A] dark:hover:text-white transition">
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                Article
+                              </a>
+                            );
+                          }
+                          return (
+                            <span className="text-[12px] font-semibold text-slate-400 dark:text-slate-500">
+                              --
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-3.5">
                         {l.bridgePageLink ? (

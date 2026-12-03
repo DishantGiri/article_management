@@ -6,7 +6,8 @@ import { sendRealtimeNotification } from "@/lib/notifier";
 import { isResearchSite } from "@/lib/researchSite";
 import { cleanUrl, getValidLogGeos, isValidLinkLog } from "@/lib/geo-link-parser";
 import { delByPattern } from "@/lib/redis";
-import { normalizeArticleStatus } from "@/lib/article-status";
+import { normalizeArticleStatus, pickPrimaryArticle } from "@/lib/article-status";
+import { clampArticlesPerProduct, parseSiteCountries } from "@/lib/geo-constants";
 
 // GET /api/products/[id]/site-availability
 // Returns all sites and indicates which ones have this product available
@@ -95,6 +96,8 @@ export async function GET(
         name: true,
         url: true,
         allowCountrySpecific: true,
+        articlesPerProduct: true,
+        countries: true,
       },
     });
 
@@ -113,10 +116,11 @@ export async function GET(
         category: { select: { id: true, name: true } },
         addedBy: { select: { id: true, name: true, role: true } },
         updatedBy: { select: { id: true, name: true, role: true } },
-        article: {
+        articles: {
           select: {
             id: true,
             status: true,
+            country: true,
             articleLink: true,
             completedAt: true,
             startedAt: true,
@@ -124,6 +128,7 @@ export async function GET(
             writerId: true,
             writer: { select: { id: true, name: true } },
           },
+          orderBy: { updatedAt: "desc" },
         },
         linkLogs: {
           include: {
@@ -166,11 +171,36 @@ export async function GET(
           target.includes(site.name.toLowerCase())
       );
       const validSiteLogs = match ? sanitizeSiteLogs(match.linkLogs, site.name) : [];
+      const formattedArticles = (match?.articles || []).map((a) => ({
+        id: a.id,
+        country: a.country || null,
+        status: normalizeArticleStatus(a.status, a.articleLink),
+        writerName: a.writer?.name || "Unassigned",
+        writerId: a.writer?.id || null,
+        articleLink: a.articleLink || null,
+        startedAt: a.startedAt || null,
+        completedAt: a.completedAt || null,
+        productCreatedAt: a.productCreatedAt || null,
+        isWritten: Boolean(
+          a.status === "COMPLETED" ||
+          a.status === "APPROVED" ||
+          a.status === "IN_PROGRESS" ||
+          a.status === "REDO" ||
+          a.status === "UPDATED" ||
+          a.articleLink ||
+          a.completedAt ||
+          a.writerId
+        ),
+      }));
+      const primaryFormattedArticle = pickPrimaryArticle(formattedArticles);
 
       return {
         siteId: site.id,
         siteName: site.name,
         siteUrl: site.url,
+        allowCountrySpecific: Boolean(site.allowCountrySpecific),
+        articlesPerProduct: clampArticlesPerProduct(site.articlesPerProduct ?? 1),
+        countries: parseSiteCountries(site.countries),
         isAvailable: Boolean(match),
         isResearchedTarget: isTarget,
         product: match
@@ -191,28 +221,8 @@ export async function GET(
               addedToSiteBy: match.updatedBy?.name || null,
               addedToSiteByRole: match.updatedBy?.role || null,
               updatedAt: match.updatedAt,
-              article: match.article
-                ? {
-                    id: match.article.id,
-                    status: normalizeArticleStatus(match.article.status, match.article.articleLink),
-                    writerName: match.article.writer?.name || "Unassigned",
-                    writerId: match.article.writer?.id || null,
-                    articleLink: match.article.articleLink || null,
-                    startedAt: match.article.startedAt || null,
-                    completedAt: match.article.completedAt || null,
-                    productCreatedAt: match.article.productCreatedAt || null,
-                    isWritten: Boolean(
-                      match.article.status === "COMPLETED" ||
-                      match.article.status === "APPROVED" ||
-                      match.article.status === "IN_PROGRESS" ||
-                      match.article.status === "REDO" ||
-                      match.article.status === "UPDATED" ||
-                      match.article.articleLink ||
-                      match.article.completedAt ||
-                      match.article.writerId
-                    ),
-                  }
-                : null,
+              articles: formattedArticles,
+              article: primaryFormattedArticle,
               linkCount: validSiteLogs.length,
               linkLogs: validSiteLogs,
             }
@@ -518,19 +528,46 @@ export async function POST(
         });
       }
 
-      // Check if article already exists for this product to prevent unique constraint error
-      let newArticle = await prisma.article.findUnique({
+      // Create PENDING article slot(s) respecting targetSite.articlesPerProduct & targetSite.countries
+      let existingArticles = await prisma.article.findMany({
         where: { productId: newProduct.id },
       });
-      if (!newArticle) {
-        newArticle = await prisma.article.create({
-          data: {
-            productId: newProduct.id,
-            status: "PENDING",
-            country: newProduct.country || null,
-          },
-        });
+      const maxArticles = clampArticlesPerProduct(targetSite.articlesPerProduct ?? 1);
+      const siteCountries = parseSiteCountries(targetSite.countries);
+
+      if (existingArticles.length === 0) {
+        if (newProduct.country && newProduct.country.trim()) {
+          const createdOne = await prisma.article.create({
+            data: {
+              productId: newProduct.id,
+              status: "PENDING",
+              country: newProduct.country.trim().toUpperCase(),
+            },
+          });
+          existingArticles = [createdOne];
+        } else if (maxArticles > 1) {
+          for (let i = 0; i < maxArticles; i++) {
+            const createdSlot = await prisma.article.create({
+              data: {
+                productId: newProduct.id,
+                status: "PENDING",
+                country: siteCountries[i] || null,
+              },
+            });
+            existingArticles.push(createdSlot);
+          }
+        } else {
+          const createdOne = await prisma.article.create({
+            data: {
+              productId: newProduct.id,
+              status: "PENDING",
+              country: null,
+            },
+          });
+          existingArticles = [createdOne];
+        }
       }
+      const newArticle = existingArticles[0];
 
       // Record in ArticleHistory for audit trail / site activity
       const adderName = session.user.name || "User";
@@ -639,7 +676,7 @@ export async function DELETE(
         where: { id: String(targetProductId) },
         include: {
           site: { select: { id: true, name: true } },
-          article: {
+          articles: {
             select: {
               id: true,
               status: true,
@@ -671,7 +708,7 @@ export async function DELETE(
           },
           include: {
             site: { select: { id: true, name: true } },
-            article: {
+            articles: {
               select: {
                 id: true,
                 status: true,
@@ -695,18 +732,19 @@ export async function DELETE(
       );
     }
 
-    const art = prodToDelete.article;
-    const isArticleWritten = Boolean(
-      art && (
-        art.status === "COMPLETED" ||
-        art.status === "APPROVED" ||
-        art.status === "IN_PROGRESS" ||
-        art.status === "REDO" ||
-        art.articleLink ||
-        art.completedAt ||
-        art.writerId
-      )
+    const prodArticles: any[] = Array.isArray(prodToDelete.articles) ? prodToDelete.articles : [];
+    const writtenArt = prodArticles.find(
+      (a) =>
+        a.status === "COMPLETED" ||
+        a.status === "APPROVED" ||
+        a.status === "IN_PROGRESS" ||
+        a.status === "REDO" ||
+        a.articleLink ||
+        a.completedAt ||
+        a.writerId
     );
+    const isArticleWritten = Boolean(writtenArt);
+    const art = writtenArt || prodArticles[0];
 
     if (isArticleWritten && !force) {
       return NextResponse.json(

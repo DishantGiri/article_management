@@ -50,8 +50,15 @@ export interface SiteAvailabilityItem {
     researchedBy?: string | null;
     addedToSiteBy?: string | null;
     addedToSiteByRole?: string | null;
+    articles?: Array<{
+      id: string;
+      country?: string | null;
+      status: string;
+      writerName?: string | null;
+    }>;
     article?: {
       id: string;
+      country?: string | null;
       status: string;
       writerName?: string | null;
     } | null;
@@ -687,17 +694,41 @@ export default function DuplicateProductPreviewModal({
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 min-w-0">
                             {site.isAvailable ? (
                               <div className="space-y-0.5">
-                                {site.product?.article ? (
-                                  <span className="flex items-center gap-1 truncate">
-                                    <FileText className="w-3 h-3 text-slate-400 shrink-0" />
-                                    <span>
-                                      Article: <strong>{site.product.article.status}</strong>
-                                      {site.product.article.writerName && ` (${site.product.article.writerName})`}
+                                {(() => {
+                                  const arts =
+                                    site.product?.articles && site.product.articles.length > 0
+                                      ? site.product.articles
+                                      : site.product?.article
+                                      ? [site.product.article]
+                                      : [];
+                                  if (arts.length === 0) {
+                                    return <span className="text-slate-400 italic">Ready for Article</span>;
+                                  }
+                                  if (arts.length === 1) {
+                                    const a = arts[0];
+                                    return (
+                                      <span className="flex items-center gap-1 truncate">
+                                        <FileText className="w-3 h-3 text-slate-400 shrink-0" />
+                                        <span>
+                                          Article{a.country ? ` (${a.country})` : ""}: <strong>{a.status}</strong>
+                                          {a.writerName && ` (${a.writerName})`}
+                                        </span>
+                                      </span>
+                                    );
+                                  }
+                                  return (
+                                    <span className="flex items-center gap-1 flex-wrap">
+                                      <FileText className="w-3 h-3 text-slate-400 shrink-0" />
+                                      {arts.map((a, i) => (
+                                        <span key={a.id} className="text-[10px] font-semibold">
+                                          {a.country || `#${i + 1}`}: <strong>{a.status}</strong>
+                                          {a.writerName ? ` (${a.writerName})` : ""}
+                                          {i < arts.length - 1 ? " · " : ""}
+                                        </span>
+                                      ))}
                                     </span>
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400 italic">Ready for Article</span>
-                                )}
+                                  );
+                                })()}
                                 {site.product?.addedBy && (
                                   <span className="block text-[10px] text-slate-400 truncate">
                                     Added by {site.product.addedBy}

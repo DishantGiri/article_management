@@ -126,7 +126,14 @@ async function main() {
     { name: "Daily Health Supplement", url: "https://dailyhealthsupplement.com", bridgeUrl: "https://getbestsupplement.com" },
     { name: "Supplement Tiger", url: "https://supplementtiger.com", bridgeUrl: "https://supplementdealshub.com" },
     { name: "Supplement Coach", url: "https://supplementcoach.de", bridgeUrl: "https://bestsupplementscoach.com" },
-    { name: "Supplement Vibes", url: "https://supplementvibes.com", bridgeUrl: "https://trackyoursupplement.com" },
+    {
+      name: "Supplement Vibes",
+      url: "https://supplementvibes.com",
+      bridgeUrl: "https://trackyoursupplement.com",
+      allowCountrySpecific: true,
+      articlesPerProduct: 2,
+      countries: "EN,DE",
+    },
     { name: "Supplement Dolphin", url: "https://supplementdolphin.com", bridgeUrl: "https://supplementanlayst.com" },
     { name: "Ryans Best Reviews", url: "https://ryansbestreviews.com", bridgeUrl: null },
     { name: "Justin Reviews", url: "https://justinreviews.org", bridgeUrl: "https://theunbiasedreviews.org" },
@@ -141,12 +148,22 @@ async function main() {
 
   const createdSites = [];
   const siteMap = new Map<string, any>();
-  for (const s of siteDefinitions) {
+  for (const s of siteDefinitions as Array<{
+    name: string;
+    url: string | null;
+    bridgeUrl: string | null;
+    allowCountrySpecific?: boolean;
+    articlesPerProduct?: number;
+    countries?: string;
+  }>) {
     const site = await prisma.site.create({
       data: {
         name: s.name,
         url: s.url,
         bridgeUrl: s.bridgeUrl,
+        allowCountrySpecific: Boolean(s.allowCountrySpecific),
+        articlesPerProduct: s.articlesPerProduct ?? 1,
+        countries: s.countries ?? null,
       },
     });
     createdSites.push(site);

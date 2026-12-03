@@ -6,9 +6,10 @@ import { authOptions } from "@/lib/auth";
 import { getUserAuthorizedSiteIds, isAdmin } from "@/lib/permissions";
 import { getOrCreateResearchSite } from "@/lib/researchSite";
 import { cached, delByPattern } from "@/lib/redis";
-import { searchEsIds, syncProductToEs } from "@/lib/elasticsearch";
+import { searchEsIds, syncProductToEs, syncArticleToEs } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
-import { normalizeArticleStatus } from "@/lib/article-status";
+import { normalizeArticleStatus, pickPrimaryArticle } from "@/lib/article-status";
+import { clampArticlesPerProduct, parseSiteCountries } from "@/lib/geo-constants";
 
 function isValidUrl(url?: string | null): boolean {
   if (!url || typeof url !== "string") return false;
@@ -301,11 +302,21 @@ export async function POST(req: NextRequest) {
         ]),
       },
       include: {
-        site: { select: { id: true, name: true, allowCountrySpecific: true } },
-        addedBy: { select: { name: true } },
-        article: {
+        site: {
           select: {
+            id: true,
+            name: true,
+            allowCountrySpecific: true,
+            articlesPerProduct: true,
+            countries: true,
+          },
+        },
+        addedBy: { select: { name: true } },
+        articles: {
+          select: {
+            id: true,
             country: true,
+            status: true,
             writer: { select: { name: true } },
           },
         },
@@ -314,19 +325,48 @@ export async function POST(req: NextRequest) {
     });
 
     // Check duplicate products:
-    // If the site has allowCountrySpecific = true:
-    // Only flag as duplicate if an existing product on that site has the SAME country (or both default).
-    // If the country differs, it is NOT a duplicate ("same name dosenot matter but if diff country then that is no dublitec product").
+    // Respect site's articlesPerProduct and country-specific rules:
+    // - If an existing product has room (< site.articlesPerProduct) and the incoming country isn't taken yet,
+    //   attach a new Article slot on the SAME Product instead of duplicating the Product or blocking.
     const duplicateConflicts: { item: IncomingProduct; existing: (typeof existingProducts)[0] }[] = [];
+    const extraSlotsToAttach: Array<{ productId: string; siteId: string; name: string; country: string | null }> = [];
+    const attachKeySet = new Set<string>();
+    const attachedSiteItemSet = new Set<string>();
 
     for (const item of productItems) {
       const itemCountry = (item.country || "").trim().toUpperCase();
       for (const ep of existingProducts) {
         if (ep.name.trim().toLowerCase() === item.name.toLowerCase()) {
-          const siteAllowsCountry = Boolean(ep.site?.allowCountrySpecific);
+          const maxArticles = clampArticlesPerProduct(ep.site?.articlesPerProduct ?? 1);
+          const siteCountries = parseSiteCountries(ep.site?.countries);
+          const siteAllowsCountry =
+            Boolean(ep.site?.allowCountrySpecific) ||
+            maxArticles > 1 ||
+            siteCountries.length > 0;
+          const existingArticles = ep.articles || [];
+          const hasFreeSlot = existingArticles.length < maxArticles;
+
           if (siteAllowsCountry) {
-            const epCountry = (ep.country || ep.article?.country || "").trim().toUpperCase();
-            if (epCountry === itemCountry) {
+            const takenCountries = existingArticles.map((a) =>
+              (a.country || ep.country || "").trim().toUpperCase()
+            );
+            const countryTaken = itemCountry
+              ? takenCountries.includes(itemCountry)
+              : takenCountries.some((c) => c === "");
+
+            if (hasFreeSlot && itemCountry && !countryTaken) {
+              const attachKey = `${ep.id}:::${itemCountry}`;
+              if (!attachKeySet.has(attachKey)) {
+                attachKeySet.add(attachKey);
+                extraSlotsToAttach.push({
+                  productId: ep.id,
+                  siteId: ep.siteId,
+                  name: ep.name,
+                  country: itemCountry,
+                });
+              }
+              attachedSiteItemSet.add(`${item.name.toLowerCase()}:::${ep.siteId}`);
+            } else {
               duplicateConflicts.push({ item, existing: ep });
             }
           } else {
@@ -465,6 +505,9 @@ export async function POST(req: NextRequest) {
             if (!targetSiteIds.has(site.id)) {
               continue;
             }
+            if (attachedSiteItemSet.has(`${item.name.toLowerCase()}:::${site.id}`)) {
+              continue;
+            }
             const finalSlug = item.slug && item.slug.trim()
               ? item.slug.trim().toLowerCase().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "")
               : item.name.toLowerCase().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -490,36 +533,79 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (productsToCreate.length === 0) {
+    const shouldCreateArticles = createArticle !== false && (!isProductResearcherUser || assignWriters === true);
+    const activeExtraSlots = shouldCreateArticles ? extraSlotsToAttach : [];
+
+    if (productsToCreate.length === 0 && activeExtraSlots.length === 0) {
       return NextResponse.json({ error: "No sites associated with the selected categories" }, { status: 400 });
     }
 
-    const createdProducts = await prisma.$transaction(
-      productsToCreate.map((p) =>
-        prisma.product.create({
-          data: p,
-          include: {
-            site: { select: { name: true, url: true, bridgeUrl: true, allowCountrySpecific: true } },
-            category: { select: { name: true } },
-            addedBy: { select: { id: true, name: true, role: true } },
-            updatedBy: { select: { id: true, name: true, role: true } },
-          },
-        })
-      )
-    );
-
-    // Determine whether to auto-create articles and assign to writers
-    const shouldCreateArticles = createArticle !== false && (!isProductResearcherUser || assignWriters === true);
+    const createdProducts =
+      productsToCreate.length > 0
+        ? await prisma.$transaction(
+            productsToCreate.map((p) =>
+              prisma.product.create({
+                data: p,
+                include: {
+                  site: {
+                    select: {
+                      name: true,
+                      url: true,
+                      bridgeUrl: true,
+                      allowCountrySpecific: true,
+                      articlesPerProduct: true,
+                      countries: true,
+                    },
+                  },
+                  category: { select: { name: true } },
+                  addedBy: { select: { id: true, name: true, role: true } },
+                  updatedBy: { select: { id: true, name: true, role: true } },
+                },
+              })
+            )
+          )
+        : [];
 
     if (shouldCreateArticles) {
-      // Auto-create a PENDING article for each product with matching country
-      await prisma.$transaction(
-        createdProducts.map((p) =>
+      // Auto-create PENDING article(s) for each product respecting site.articlesPerProduct and site.countries
+      const articleCreateOps: ReturnType<typeof prisma.article.create>[] = [];
+      for (const p of createdProducts) {
+        const maxArticles = clampArticlesPerProduct(p.site?.articlesPerProduct ?? 1);
+        const siteCountries = parseSiteCountries(p.site?.countries);
+        if (p.country && p.country.trim()) {
+          articleCreateOps.push(
+            prisma.article.create({
+              data: { productId: p.id, status: "PENDING", country: p.country.trim().toUpperCase() },
+            })
+          );
+        } else if (maxArticles > 1) {
+          for (let slotIdx = 0; slotIdx < maxArticles; slotIdx++) {
+            const slotCountry = siteCountries[slotIdx] || null;
+            articleCreateOps.push(
+              prisma.article.create({
+                data: { productId: p.id, status: "PENDING", country: slotCountry },
+              })
+            );
+          }
+        } else {
+          articleCreateOps.push(
+            prisma.article.create({
+              data: { productId: p.id, status: "PENDING", country: null },
+            })
+          );
+        }
+      }
+      for (const slot of activeExtraSlots) {
+        articleCreateOps.push(
           prisma.article.create({
-            data: { productId: p.id, status: "PENDING", country: p.country || null },
+            data: { productId: slot.productId, status: "PENDING", country: slot.country },
           })
-        )
-      );
+        );
+      }
+      if (articleCreateOps.length > 0) {
+        const createdArticles = await prisma.$transaction(articleCreateOps);
+        Promise.all(createdArticles.map((a) => syncArticleToEs(a.id))).catch(() => {});
+      }
 
       // Notify writers: collect ALL product names per writer, send one grouped notification
       const writerProductMap = new Map<string, string[]>();
@@ -720,7 +806,7 @@ export async function GET(req: NextRequest) {
       andConditions.push({
         OR: [
           { addedBy: { name: uTrim } },
-          { article: { writer: { name: uTrim } } },
+          { articles: { some: { writer: { name: uTrim } } } },
         ],
       });
     }
@@ -742,11 +828,13 @@ export async function GET(req: NextRequest) {
       const cleanStatus = status.trim().toUpperCase();
       if (cleanStatus === "NO_LINKS") {
         andConditions.push({
-          article: {
-            OR: [
-              { articleLink: { not: null } },
-              { status: { in: ["APPROVED", "COMPLETED"] } },
-            ],
+          articles: {
+            some: {
+              OR: [
+                { articleLink: { not: null } },
+                { status: { in: ["APPROVED", "COMPLETED"] } },
+              ],
+            },
           },
           linkLogs: {
             none: {
@@ -760,61 +848,69 @@ export async function GET(req: NextRequest) {
       } else if (cleanStatus === "REDIRECTED") {
         andConditions.push({
           OR: [
-            { article: { status: "REDIRECTED" as any } },
+            { articles: { some: { status: "REDIRECTED" as any } } },
             { linkLogs: { some: { status: "REDIRECTED" } } },
           ],
         });
       } else if (cleanStatus === "UPDATED") {
         andConditions.push({
-          article: {
-            OR: [
-              { status: "UPDATED" as any },
-              {
-                status: "PENDING",
-                AND: [
-                  { articleLink: { not: null } },
-                  { articleLink: { not: "" } },
-                ],
-              },
-            ],
+          articles: {
+            some: {
+              OR: [
+                { status: "UPDATED" as any },
+                {
+                  status: "PENDING",
+                  AND: [
+                    { articleLink: { not: null } },
+                    { articleLink: { not: "" } },
+                  ],
+                },
+              ],
+            },
           },
         });
       } else if (cleanStatus === "PENDING") {
         andConditions.push({
           OR: [
-            { article: null },
+            { articles: { none: {} } },
             {
-              article: {
-                status: "PENDING",
-                OR: [{ articleLink: null }, { articleLink: "" }],
+              articles: {
+                some: {
+                  status: "PENDING",
+                  OR: [{ articleLink: null }, { articleLink: "" }],
+                },
               },
             },
             {
-              article: {
-                writerId: null,
-                OR: [{ articleLink: null }, { articleLink: "" }],
+              articles: {
+                some: {
+                  writerId: null,
+                  OR: [{ articleLink: null }, { articleLink: "" }],
+                },
               },
             },
           ],
         });
       } else if (["IN_PROGRESS", "COMPLETED", "APPROVED"].includes(cleanStatus)) {
         andConditions.push({
-          article: {
-            status: cleanStatus as any,
-            writerId: { not: null },
+          articles: {
+            some: {
+              status: cleanStatus as any,
+              writerId: { not: null },
+            },
           },
         });
       } else if (cleanStatus === "REDO") {
         andConditions.push({
-          article: { status: "REDO" },
+          articles: { some: { status: "REDO" } },
         });
       }
     } else if (excludeCompletedForWriter) {
       andConditions.push({
         OR: [
-          { article: null },
-          { article: { status: { in: ["PENDING", "IN_PROGRESS", "REDO"] } } },
-          { article: { writerId: null } },
+          { articles: { none: {} } },
+          { articles: { some: { status: { in: ["PENDING", "IN_PROGRESS", "REDO"] } } } },
+          { articles: { some: { writerId: null } } },
         ],
       });
     }
@@ -882,17 +978,50 @@ export async function GET(req: NextRequest) {
             categoryId: true,
             country: true,
             addedAt: true,
-            site: { select: { id: true, name: true, url: true, bridgeUrl: true, allowCountrySpecific: true } },
+            site: {
+              select: {
+                id: true,
+                name: true,
+                url: true,
+                bridgeUrl: true,
+                allowCountrySpecific: true,
+                articlesPerProduct: true,
+                countries: true,
+              },
+            },
             category: { select: { id: true, name: true } },
-            article: { select: { id: true, status: true, articleLink: true, country: true, startedAt: true, completedAt: true, productCreatedAt: true } },
+            articles: {
+              select: {
+                id: true,
+                status: true,
+                articleLink: true,
+                country: true,
+                writerId: true,
+                startedAt: true,
+                completedAt: true,
+                productCreatedAt: true,
+              },
+            },
           },
           orderBy: { addedAt: "desc" },
         }),
       ]);
 
+      const formattedSlim = slimProducts.map((p) => {
+        const normalizedArticles = (p.articles || []).map((a) => ({
+          ...a,
+          status: normalizeArticleStatus(a.status, a.articleLink),
+        }));
+        return {
+          ...p,
+          articles: normalizedArticles,
+          article: pickPrimaryArticle(normalizedArticles),
+        };
+      });
+
       if (isPaginated) {
         return {
-          products: slimProducts,
+          products: formattedSlim,
           pagination: {
             total: totalSlim,
             page,
@@ -901,7 +1030,7 @@ export async function GET(req: NextRequest) {
           },
         };
       }
-      return slimProducts;
+      return formattedSlim;
     }
 
     // Paginate by UNIQUE product name in non-slim mode so every page returns `limit` distinct
@@ -926,9 +1055,9 @@ export async function GET(req: NextRequest) {
               productWhere,
               {
                 OR: [
-                  { article: null },
-                  { article: { status: "PENDING" } },
-                  { article: { writerId: null } },
+                  { articles: { none: {} } },
+                  { articles: { some: { status: "PENDING" } } },
+                  { articles: { some: { writerId: null } } },
                 ],
               },
             ],
@@ -983,11 +1112,33 @@ export async function GET(req: NextRequest) {
             AND: [productWhere, { name: { in: pageRawNames } }],
           },
           include: {
-            site: { select: { id: true, name: true, url: true, bridgeUrl: true, allowCountrySpecific: true } },
+            site: {
+              select: {
+                id: true,
+                name: true,
+                url: true,
+                bridgeUrl: true,
+                allowCountrySpecific: true,
+                articlesPerProduct: true,
+                countries: true,
+              },
+            },
             category: { select: { id: true, name: true } },
             addedBy: { select: { id: true, name: true, role: true } },
             updatedBy: { select: { id: true, name: true, role: true } },
-            article: { select: { id: true, status: true, articleLink: true, country: true, startedAt: true, completedAt: true, productCreatedAt: true, writer: { select: { id: true, name: true } } } },
+            articles: {
+              select: {
+                id: true,
+                status: true,
+                articleLink: true,
+                country: true,
+                writerId: true,
+                startedAt: true,
+                completedAt: true,
+                productCreatedAt: true,
+                writer: { select: { id: true, name: true } },
+              },
+            },
             linkLogs: { include: { geos: true } },
           },
           orderBy: { addedAt: "desc" },
@@ -1006,11 +1157,33 @@ export async function GET(req: NextRequest) {
         prisma.product.findMany({
           where: productWhere,
           include: {
-            site: { select: { id: true, name: true, url: true, bridgeUrl: true, allowCountrySpecific: true } },
+            site: {
+              select: {
+                id: true,
+                name: true,
+                url: true,
+                bridgeUrl: true,
+                allowCountrySpecific: true,
+                articlesPerProduct: true,
+                countries: true,
+              },
+            },
             category: { select: { id: true, name: true } },
             addedBy: { select: { id: true, name: true, role: true } },
             updatedBy: { select: { id: true, name: true, role: true } },
-            article: { select: { id: true, status: true, articleLink: true, country: true, startedAt: true, completedAt: true, productCreatedAt: true, writer: { select: { id: true, name: true } } } },
+            articles: {
+              select: {
+                id: true,
+                status: true,
+                articleLink: true,
+                country: true,
+                writerId: true,
+                startedAt: true,
+                completedAt: true,
+                productCreatedAt: true,
+                writer: { select: { id: true, name: true } },
+              },
+            },
             linkLogs: { include: { geos: true } },
           },
           orderBy: { addedAt: "desc" },
@@ -1067,14 +1240,15 @@ export async function GET(req: NextRequest) {
       const availableCount = liveSiteIds.size;
       const missingCount = Math.max(0, totalPublishingSites - availableCount);
 
+      const normalizedArticles = (p.articles || []).map((a: any) => ({
+        ...a,
+        status: normalizeArticleStatus(a.status, a.articleLink),
+      }));
+
       return {
         ...p,
-        article: p.article
-          ? {
-              ...p.article,
-              status: normalizeArticleStatus(p.article.status, p.article.articleLink),
-            }
-          : null,
+        articles: normalizedArticles,
+        article: pickPrimaryArticle(normalizedArticles),
         isResearchSite,
         availableCount,
         missingCount,

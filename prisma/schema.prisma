@@ -156,6 +156,8 @@ model Site {
   url                  String?
   bridgeUrl            String?  @db.Text
   allowCountrySpecific Boolean  @default(false)
+  articlesPerProduct   Int      @default(1)
+  countries            String?  @db.Text
   createdAt            DateTime @default(now())
 
   categories      Category[]
@@ -227,7 +229,7 @@ model Product {
   addedBy   User     @relation("ProductAddedBy", fields: [addedById], references: [id])
   updatedBy User?    @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
 
-  article         Article?
+  articles        Article[]
   linkLogs        LinkLog[]
   commissionSales CommissionSale[]
 
@@ -243,7 +245,7 @@ model Product {
 
 model Article {
   id                           String        @id @default(cuid())
-  productId                    String        @unique
+  productId                    String
   writerId                     String?
   country                      String?       @db.Text
   status                       ArticleStatus @default(PENDING)
@@ -265,6 +267,7 @@ model Article {
   specialApproval SpecialApproval?
   history         ArticleHistory[]
 
+  @@index([productId])
   @@index([writerId, status])
   @@index([status])
   @@index([updatedAt])

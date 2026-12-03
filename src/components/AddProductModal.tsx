@@ -38,12 +38,15 @@ import {
 
 import DuplicateProductPreviewModal from "@/components/DuplicateProductPreviewModal";
 import EditProductModal from "@/components/EditProductModal";
-import { getCountryFlag, TIER1_CODES, LATAM_COUNTRIES, COUNTRY_NAMES } from "@/lib/geo-constants";
+import { getCountryFlag, TIER1_CODES, LATAM_COUNTRIES, COUNTRY_NAMES, parseSiteCountries, clampArticlesPerProduct } from "@/lib/geo-constants";
 
 interface Site {
   id: string;
   name: string;
   allowCountrySpecific?: boolean;
+  articlesPerProduct?: number;
+  countries?: string[];
+  categories?: { id: string }[];
 }
 
 interface Category {
@@ -1248,7 +1251,20 @@ export default function AddProductModal({
   );
 
   const activeSites = previewSites.filter((site: any) => !excludedSiteIds.includes(site.id));
-  const hasCountrySpecificSite = activeSites.some((site: any) => Boolean(site.allowCountrySpecific));
+  const hasCountrySpecificSite = activeSites.some(
+    (site: any) =>
+      Boolean(site.allowCountrySpecific) ||
+      clampArticlesPerProduct(site.articlesPerProduct) > 1 ||
+      parseSiteCountries(site.countries).length > 0
+  );
+  const configuredSiteCountryOptions = Array.from(
+    new Set(
+      activeSites.flatMap((site: any) => parseSiteCountries(site.countries))
+    )
+  );
+  const multiArticleSites = activeSites.filter(
+    (site: any) => clampArticlesPerProduct(site.articlesPerProduct) > 1
+  );
 
   const canAddProduct =
     userRole === "SUPER_ADMIN" ||
@@ -2812,20 +2828,42 @@ export default function AddProductModal({
                         onChange={(val) => update("country", val)}
                         placeholder="Default / Global (Worldwide)"
                         className="w-full"
-                        options={[
-                          { value: "", label: "Default / Global (Worldwide)" },
-                          ...TIER1_CODES.map((code) => ({
-                            value: code,
-                            label: `${getCountryFlag(code)} ${COUNTRY_NAMES[code] || code} (${code})`,
-                          })),
-                          ...LATAM_COUNTRIES.map((c) => ({
-                            value: c.code,
-                            label: `${getCountryFlag(c.code)} ${c.name} (${c.code})`,
-                          })),
-                        ]}
+                        options={(() => {
+                          const baseSeen = new Set<string>();
+                          const opts: Array<{ value: string; label: string }> = [
+                            { value: "", label: "Default / Global (Worldwide)" },
+                          ];
+                          for (const code of configuredSiteCountryOptions) {
+                            if (baseSeen.has(code)) continue;
+                            baseSeen.add(code);
+                            opts.push({
+                              value: code,
+                              label: `${COUNTRY_NAMES[code] ? `${COUNTRY_NAMES[code]} (${code})` : code} · Site Configured`,
+                            });
+                          }
+                          for (const code of ["EN", "DE", "FR", "ES", ...TIER1_CODES]) {
+                            if (baseSeen.has(code)) continue;
+                            baseSeen.add(code);
+                            opts.push({
+                              value: code,
+                              label: `${getCountryFlag(code)} ${COUNTRY_NAMES[code] || code} (${code})`.trim(),
+                            });
+                          }
+                          for (const c of LATAM_COUNTRIES) {
+                            if (baseSeen.has(c.code)) continue;
+                            baseSeen.add(c.code);
+                            opts.push({
+                              value: c.code,
+                              label: `${getCountryFlag(c.code)} ${c.name} (${c.code})`.trim(),
+                            });
+                          }
+                          return opts;
+                        })()}
                       />
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Products with the same name on this site are allowed if they target different countries.
+                        {multiArticleSites.length > 0
+                          ? `Sites like ${multiArticleSites.map((s: any) => `${s.name} (${clampArticlesPerProduct(s.articlesPerProduct)} articles${parseSiteCountries(s.countries).length > 0 ? `: ${parseSiteCountries(s.countries).join(", ")}` : ""})`).join(", ")} automatically create all configured article slots when left as Default.`
+                          : "Products with the same name on this site are allowed if they target different countries."}
                       </p>
                     </div>
                   )}

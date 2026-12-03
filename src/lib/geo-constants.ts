@@ -37,7 +37,10 @@ export const LATAM_CODES = LATAM_COUNTRIES.map((c) => c.code);
 
 export const TIER1_CODES = ["US", "UK", "CA", "AU"];
 
+export const DEFAULT_SITE_COUNTRY_PRESETS = ["EN", "DE", "FR", "ES", "US", "UK", "CA", "AU"];
+
 export const COUNTRY_NAMES: Record<string, string> = {
+  EN: "English",
   US: "United States",
   UK: "United Kingdom",
   GB: "United Kingdom",
@@ -104,5 +107,43 @@ export function getGeoDisplayName(code: string): string {
 
 export function getCountryFlag(countryCode: string): string {
   return "";
+}
+
+/**
+ * Parse a site's stored countries (comma/newline/semicolon separated string or string array)
+ * into a deduplicated array of uppercase country/language codes (e.g. ["EN", "DE"]).
+ */
+export function parseSiteCountries(raw?: string | string[] | null): string[] {
+  const items = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+    ? raw.split(/[,;\n|]+/)
+    : [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of items) {
+    const clean = String(item || "").trim().toUpperCase();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    result.push(clean);
+  }
+  return result;
+}
+
+/**
+ * Serialize a list of country/language codes into canonical comma-separated string, or null.
+ */
+export function serializeSiteCountries(raw?: string | string[] | null): string | null {
+  const parsed = parseSiteCountries(raw);
+  return parsed.length > 0 ? parsed.join(",") : null;
+}
+
+/**
+ * Clamp site articlesPerProduct into [1, 20].
+ */
+export function clampArticlesPerProduct(val: unknown): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(1, Math.min(20, Math.floor(n)));
 }
 

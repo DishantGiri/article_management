@@ -4,6 +4,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { slugifySite } from "@/lib/siteUtils";
 import { cached, delByPattern } from "@/lib/redis";
+import {
+  clampArticlesPerProduct,
+  parseSiteCountries,
+  serializeSiteCountries,
+} from "@/lib/geo-constants";
 
 // GET /api/sites?categoryId=123  or  GET /api/sites  (all authorized)
 export async function GET(req: NextRequest) {
@@ -48,6 +53,8 @@ export async function GET(req: NextRequest) {
             url: true,
             bridgeUrl: true,
             allowCountrySpecific: true,
+            articlesPerProduct: true,
+            countries: true,
             categories: {
               select: { id: true, name: true }
             },
@@ -85,6 +92,8 @@ export async function GET(req: NextRequest) {
           url: site.url,
           bridgeUrl: site.bridgeUrl,
           allowCountrySpecific: site.allowCountrySpecific ?? false,
+          articlesPerProduct: site.articlesPerProduct ?? 1,
+          countries: parseSiteCountries(site.countries),
           categories: validCategories,
           productsCount: site._count.products,
           categoriesCount: validCategories.length,
@@ -114,7 +123,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name, url, bridgeUrl, categoryIds, allowCountrySpecific } = body;
+    const { name, url, bridgeUrl, categoryIds, allowCountrySpecific, articlesPerProduct, countries } = body;
 
     const trimmedName = typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
 
@@ -130,13 +139,20 @@ export async function POST(req: NextRequest) {
     }
 
     const trimmedBridgeUrl = typeof bridgeUrl === "string" ? bridgeUrl.trim() : null;
+    const normalizedCount = clampArticlesPerProduct(articlesPerProduct);
+    const parsedCountries = parseSiteCountries(countries);
+    const serializedCountries = serializeSiteCountries(parsedCountries);
+    const effectiveCountrySpecific =
+      Boolean(allowCountrySpecific) || normalizedCount > 1 || parsedCountries.length > 0;
 
     const site = await prisma.site.create({
       data: {
         name: trimmedName,
         url: typeof url === "string" && url.trim() ? url.trim() : null,
         bridgeUrl: trimmedBridgeUrl || null,
-        allowCountrySpecific: Boolean(allowCountrySpecific),
+        allowCountrySpecific: effectiveCountrySpecific,
+        articlesPerProduct: normalizedCount,
+        countries: serializedCountries,
         categories: {
           connect: Array.isArray(categoryIds) ? categoryIds.map((id: string) => ({ id: String(id) })) : []
         }
@@ -146,7 +162,14 @@ export async function POST(req: NextRequest) {
     await delByPattern("sites:*");
     await delByPattern("dashboard:*");
 
-    return NextResponse.json(site, { status: 201 });
+    return NextResponse.json(
+      {
+        ...site,
+        articlesPerProduct: site.articlesPerProduct ?? 1,
+        countries: parseSiteCountries(site.countries),
+      },
+      { status: 201 }
+    );
   } catch (err) {
     console.error("[POST /api/sites]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

@@ -71,7 +71,7 @@ import CustomSelect from "@/components/CustomSelect";
 import SearchInput from "@/components/SearchInput";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
 import TopHeader from "@/components/TopHeader";
-import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
+import { getCountryFlag, COUNTRY_NAMES, parseSiteCountries, clampArticlesPerProduct } from "@/lib/geo-constants";
 import { cleanUrl, getValidLogGeos, isValidLinkLog } from "@/lib/geo-link-parser";
 import { consolidateLinkLogs } from "@/lib/utils";
 
@@ -3107,7 +3107,11 @@ function WriterActiveFocusWorkspace({
   );
   const hasStartConflict = !!(activeRevisionConflict || activeWritingConflict);
 
-  const siteAllowsCountry = Boolean(article.product?.site?.allowCountrySpecific);
+  const siteCountries = parseSiteCountries(article.product?.site?.countries);
+  const siteAllowsCountry =
+    Boolean(article.product?.site?.allowCountrySpecific) ||
+    clampArticlesPerProduct(article.product?.site?.articlesPerProduct) > 1 ||
+    siteCountries.length > 0;
   const [selectedCountry, setSelectedCountry] = useState<string>(
     article.country || article.product?.country || ""
   );
@@ -3810,6 +3814,20 @@ function WriterActiveFocusWorkspace({
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-[#6D8196] focus:outline-none transition cursor-pointer"
                 >
                   <option value="">Default / Global (Worldwide)</option>
+                  {siteCountries.length > 0 && (
+                    <optgroup label={`Site Configured (${article.product?.site?.name || "Site"})`}>
+                      {siteCountries.map((code) => (
+                        <option key={`focus-site-${code}`} value={code}>
+                          {code}{COUNTRY_NAMES[code] ? ` - ${COUNTRY_NAMES[code]}` : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {!siteCountries.includes("EN") && (
+                    <optgroup label="Language">
+                      <option value="EN">EN - English</option>
+                    </optgroup>
+                  )}
                   <optgroup label="Tier 1 English Geos">
                     <option value="US">US - United States</option>
                     <option value="UK">UK - United Kingdom</option>
@@ -4504,6 +4522,11 @@ function WriterAvailableAssignments({
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-900/40 truncate max-w-[130px]">
                             <Tag className="w-2.5 h-2.5 shrink-0" />
                             <span className="truncate">{a.product.category.name}</span>
+                          </span>
+                        )}
+                        {(a.country || a.product.country) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 uppercase tracking-wider shrink-0">
+                            {a.country || a.product.country}
                           </span>
                         )}
                       </div>

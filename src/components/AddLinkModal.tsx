@@ -27,7 +27,12 @@ interface Product {
   };
   article?: {
     articleLink?: string | null;
-  };
+  } | null;
+  articles?: Array<{
+    id: string;
+    country?: string | null;
+    articleLink?: string | null;
+  }>;
 }
 
 interface DbAffiliate {
@@ -346,11 +351,20 @@ export default function AddLinkModal({
         label: `Preview URL: ${selectedProduct.previewLink}`,
       });
     }
-    if (selectedProduct?.article?.articleLink) {
-      opts.push({
-        value: selectedProduct.article.articleLink,
-        label: `Article URL: ${selectedProduct.article.articleLink}`,
-      });
+    const productArticles = Array.isArray(selectedProduct?.articles) && selectedProduct.articles.length > 0
+      ? selectedProduct.articles
+      : selectedProduct?.article
+      ? [{ id: "primary", country: null, articleLink: selectedProduct.article.articleLink }]
+      : [];
+    const seenArticleUrls = new Set<string>();
+    for (const art of productArticles) {
+      if (art?.articleLink && !seenArticleUrls.has(art.articleLink)) {
+        seenArticleUrls.add(art.articleLink);
+        opts.push({
+          value: art.articleLink,
+          label: `${art.country ? `[${art.country}] ` : ""}Article URL: ${art.articleLink}`,
+        });
+      }
     }
     if (siteBaseUrl && productSlug) {
       opts.push({

@@ -54,12 +54,13 @@ interface Product {
   previewLink?: string;
   remarks?: string;
   addedAt: string;
-  site: { id?: string; name: string; url?: string; allowCountrySpecific?: boolean };
+  site: { id?: string; name: string; url?: string; allowCountrySpecific?: boolean; articlesPerProduct?: number; countries?: string | string[] | null };
   category: { id?: string; name: string };
   addedBy: { id?: string; name: string; role?: string };
   updatedBy?: { id?: string; name: string; role?: string } | null;
   updatedAt?: string | null;
   article?: { id: string; status: string; country?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null };
+  articles?: Array<{ id: string; status: string; country?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null }>;
   linkLogs?: any[];
 }
 
@@ -1522,9 +1523,17 @@ function ProductsPageContent() {
                                 onClick={async (e) => {
                                   e.stopPropagation();
                                   if (!p.article || status !== "PENDING") return;
-                                  if ((p.availableCount || 0) > 1) {
+                                  const pendingArticlesCount = Array.isArray(p.articles)
+                                    ? p.articles.filter((art: any) => normalizeArticleStatus(art.status, art.articleLink) === "PENDING").length
+                                    : 1;
+                                  if ((p.availableCount || 0) > 1 || pendingArticlesCount > 1) {
                                     setSelectedProduct(p);
-                                    toast("This product is published on multiple sites. Please choose which site you want to write on from the site cards.", { icon: "🌐" });
+                                    toast(
+                                      pendingArticlesCount > 1
+                                        ? "This product has multiple article slots (e.g. EN / DE). Please choose which slot to write from the details modal."
+                                        : "This product is published on multiple sites. Please choose which site you want to write on from the site cards.",
+                                      { icon: "🌐" }
+                                    );
                                     return;
                                   }
                                   try {

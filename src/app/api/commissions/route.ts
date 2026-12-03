@@ -8,7 +8,7 @@ import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { searchEsIds } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
-import { normalizeArticleStatus } from "@/lib/article-status";
+import { normalizeArticleStatus, pickPrimaryArticle } from "@/lib/article-status";
 
 async function resolveHybridProductIds(query: string): Promise<Set<string> | null> {
   const q = query.trim();
@@ -306,16 +306,17 @@ function enrichProductRow(prod: any, settingsMap: Record<string, any>) {
   const catKey = resolveCategoryKey(prod.category?.name);
   const resolvedLinker = resolveEffectiveLinker(prod);
 
+  const primaryArticle = pickPrimaryArticle<any>(prod.articles);
   const linkerName = resolvedLinker?.name || "Unassigned";
   const linkerId = resolvedLinker?.id || null;
-  const writerName = prod.article?.writer?.name || "Unassigned";
-  const writerId = prod.article?.writer?.id || null;
-  const isUnassigned = !prod.article?.writerId || !prod.article?.writer;
+  const writerName = primaryArticle?.writer?.name || "Unassigned";
+  const writerId = primaryArticle?.writer?.id || null;
+  const isUnassigned = !primaryArticle?.writerId || !primaryArticle?.writer;
   const writerHasLeft = Boolean(
-    prod.article?.writer?.hasLeftCompany ||
-      (prod.article?.writer && !prod.article?.writer?.approved)
+    primaryArticle?.writer?.hasLeftCompany ||
+      (primaryArticle?.writer && !primaryArticle?.writer?.approved)
   );
-  const writerToPartyFund = Boolean(prod.article?.writer?.commissionToPartyFund);
+  const writerToPartyFund = Boolean(primaryArticle?.writer?.commissionToPartyFund);
 
   const totalSalesCount = prod.commissionSales.length;
   const hasFirstSale = prod.commissionSales.some((s: any) => s.saleType === "FIRST_SALE");
@@ -377,8 +378,8 @@ function enrichProductRow(prod: any, settingsMap: Record<string, any>) {
 
   const latestDate =
     prod.commissionSales[0]?.saleDate ||
-    prod.article?.completedAt ||
-    prod.article?.productCreatedAt ||
+    primaryArticle?.completedAt ||
+    primaryArticle?.productCreatedAt ||
     prod.addedAt;
 
   return {
@@ -396,8 +397,8 @@ function enrichProductRow(prod: any, settingsMap: Record<string, any>) {
     isUnassigned,
     writerHasLeft,
     writerToPartyFund,
-    articleStatus: normalizeArticleStatus(prod.article?.status, prod.article?.articleLink),
-    articleLink: prod.article?.articleLink || null,
+    articleStatus: normalizeArticleStatus(primaryArticle?.status, primaryArticle?.articleLink),
+    articleLink: primaryArticle?.articleLink || null,
     firstSalesCount,
     resalesCount,
     redirectSalesCount,
@@ -548,7 +549,7 @@ export async function GET(req: NextRequest) {
                       OR: [
                         { name: { contains: search } },
                         { site: { name: { contains: search } } },
-                        { article: { writer: { name: { contains: search } } } },
+                        { articles: { some: { writer: { name: { contains: search } } } } },
                         ...(hybridIds && hybridIds.length > 0 ? [{ id: { in: hybridIds } }] : []),
                       ],
                     }
@@ -559,7 +560,7 @@ export async function GET(req: NextRequest) {
                 site: { select: { id: true, name: true, url: true } },
                 category: { select: { id: true, name: true } },
                 addedBy: { select: { id: true, name: true, role: true } },
-                article: {
+                articles: {
                   select: {
                     id: true,
                     writerId: true,
@@ -645,9 +646,11 @@ export async function GET(req: NextRequest) {
                   addedAt: true,
                   site: { select: { name: true } },
                   category: { select: { name: true } },
-                  article: {
+                  articles: {
                     select: {
                       writerId: true,
+                      status: true,
+                      articleLink: true,
                       completedAt: true,
                       productCreatedAt: true,
                       writer: { select: { name: true } },
@@ -698,9 +701,10 @@ export async function GET(req: NextRequest) {
           const categoryKey = resolveCategoryKey(categoryName);
           if (categoryParam !== "ALL" && categoryKey !== categoryParam) continue;
 
-          const writerName = p.article?.writer?.name || "Unassigned";
+          const primaryArt = pickPrimaryArticle(p.articles);
+          const writerName = primaryArt?.writer?.name || "Unassigned";
           const isAssigned = Boolean(
-            p.article?.writerId &&
+            primaryArt?.writerId &&
               writerName.trim().toLowerCase() !== "unassigned" &&
               writerName.trim().toLowerCase() !== "n/a"
           );
@@ -736,8 +740,8 @@ export async function GET(req: NextRequest) {
 
           const latestDateMs = new Date(
             agg?.latestSaleDate ||
-              p.article?.completedAt ||
-              p.article?.productCreatedAt ||
+              primaryArt?.completedAt ||
+              primaryArt?.productCreatedAt ||
               p.addedAt
           ).getTime();
 
@@ -821,7 +825,7 @@ export async function GET(req: NextRequest) {
                   site: { select: { id: true, name: true, url: true } },
                   category: { select: { id: true, name: true } },
                   addedBy: { select: { id: true, name: true, role: true } },
-                  article: {
+                  articles: {
                     select: {
                       id: true,
                       writerId: true,
@@ -908,7 +912,7 @@ export async function GET(req: NextRequest) {
                 id: true,
                 name: true,
                 category: { select: { id: true, name: true } },
-                article: { select: { id: true, status: true, articleLink: true } },
+                articles: { select: { id: true, status: true, articleLink: true, writerId: true, completedAt: true } },
               },
             },
             site: { select: { id: true, name: true, url: true } },
@@ -922,7 +926,7 @@ export async function GET(req: NextRequest) {
                 site: { select: { id: true, name: true, url: true } },
                 category: { select: { id: true, name: true } },
                 addedBy: { select: { id: true, name: true, role: true } },
-                article: {
+                articles: {
                   select: {
                     id: true,
                     writerId: true,
@@ -957,6 +961,7 @@ export async function GET(req: NextRequest) {
 
       const salesList = allSalesFromDb.map((s) => {
         const catKey = resolveCategoryKey(s.product?.category?.name);
+        const primarySaleArt = pickPrimaryArticle(s.product?.articles);
         return {
           id: s.id,
           productId: s.productId,
@@ -966,8 +971,8 @@ export async function GET(req: NextRequest) {
           siteUrl: s.site?.url || null,
           categoryName: s.product?.category?.name || "Nutra",
           categoryKey: catKey,
-          articleLink: s.product?.article?.articleLink || null,
-          articleStatus: normalizeArticleStatus(s.product?.article?.status, s.product?.article?.articleLink),
+          articleLink: primarySaleArt?.articleLink || null,
+          articleStatus: normalizeArticleStatus(primarySaleArt?.status, primarySaleArt?.articleLink),
           saleType: s.saleType as "FIRST_SALE" | "RESALE" | "REDIRECT",
           saleDate: s.saleDate.toISOString(),
           writerId: s.writerId,
@@ -1071,7 +1076,7 @@ export async function POST(req: NextRequest) {
         site: true,
         category: true,
         addedBy: true,
-        article: {
+        articles: {
           include: {
             writer: {
               include: {
@@ -1103,8 +1108,10 @@ export async function POST(req: NextRequest) {
       saleType === "REDIRECT_SALE" ||
       body.isRedirect === true;
 
+    const primaryProdArticle = pickPrimaryArticle(product.articles);
+
     // Enforce: Commission cannot be recorded or calculated for an unassigned article (unless it's a redirect sale)
-    if (!isRedirectSale && (!product.article || !product.article.writerId || !product.article.writer)) {
+    if (!isRedirectSale && (!primaryProdArticle || !primaryProdArticle.writerId || !primaryProdArticle.writer)) {
       return NextResponse.json(
         { error: "Assign this article to a user before recording commission" },
         { status: 400 }
@@ -1210,7 +1217,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const writer = product.article?.writer;
+    const writer = primaryProdArticle?.writer;
 
     // Determine if writer has left the company or has commission routed to Party Fund
     const isWriterLeft =
@@ -1239,7 +1246,7 @@ export async function POST(req: NextRequest) {
     let tlAmount = baseTlAmount;
 
     const writerTlIds = getWriterTeamLeadIds(writer);
-    const approvingReviewerId = product.article?.reviews?.[0]?.reviewedById;
+    const approvingReviewerId = primaryProdArticle?.reviews?.[0]?.reviewedById;
     const effectiveTlId =
       approvingReviewerId && writerTlIds.includes(approvingReviewerId)
         ? approvingReviewerId

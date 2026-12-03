@@ -268,7 +268,7 @@ export async function POST(req: NextRequest) {
             where: {
               name: { in: candidateProductNames },
             },
-            include: { article: true, linkLogs: { include: { geos: true } } },
+            include: { articles: true, linkLogs: { include: { geos: true } } },
           })
         : [];
 
@@ -607,7 +607,7 @@ export async function POST(req: NextRequest) {
                 ? { remarks: effectiveProductRemarks }
                 : {}),
             },
-            include: { article: true, linkLogs: { include: { geos: true } } },
+            include: { articles: true, linkLogs: { include: { geos: true } } },
           });
           productMap.set(pKey, product);
           updatedProductsCount++;
@@ -629,31 +629,37 @@ export async function POST(req: NextRequest) {
               addedAt: addedDate,
               remarks: effectiveProductRemarks,
             },
-            include: { article: true, linkLogs: { include: { geos: true } } },
+            include: { articles: true, linkLogs: { include: { geos: true } } },
           });
           productMap.set(pKey, product);
           createdProductsCount++;
         }
 
         // 11. Update or create Article ("Publish Date" empty/NA -> leave completedAt & productCreatedAt empty)
-        if (product.article) {
-          const isArticleRepeatedInBatch = touchedArticleIdsInBatch.has(product.article.id);
+        const productArticles: any[] = Array.isArray(product.articles) ? product.articles : [];
+        const matchedArticle =
+          (countryVal
+            ? productArticles.find((a) => (a.country || "").trim().toUpperCase() === countryVal.trim().toUpperCase())
+            : null) || productArticles[0] || null;
+
+        if (matchedArticle) {
+          const isArticleRepeatedInBatch = touchedArticleIdsInBatch.has(matchedArticle.id);
           const nextWriterId = writerUser
             ? writerUser.id
             : !isArticleRepeatedInBatch && hasWriterCol && isPlaceholderName(rawWriter) && !writerNotFound
             ? null
-            : product.article.writerId;
+            : matchedArticle.writerId;
 
           const effectiveCompletedAt = explicitPublishDate || null;
           const resultingArticleLink =
             hasArticleLinkCol && (!isArticleRepeatedInBatch || articleLink)
               ? articleLink
-              : product.article.articleLink;
+              : matchedArticle.articleLink;
           const shouldSetMappedStatus =
             hasArticleStatusCol && (!isArticleRepeatedInBatch || (rawArticleStatus && !isPlaceholderName(rawArticleStatus)));
           const shouldPromotePendingToUpdated =
             !shouldSetMappedStatus &&
-            product.article.status === "PENDING" &&
+            matchedArticle.status === "PENDING" &&
             Boolean(resultingArticleLink && String(resultingArticleLink).trim().length > 0);
 
           const articleUpdateData: Record<string, any> = {
@@ -683,11 +689,12 @@ export async function POST(req: NextRequest) {
           }
 
           const updatedArticle = await prisma.article.update({
-            where: { id: product.article.id },
+            where: { id: matchedArticle.id },
             data: articleUpdateData,
           });
           touchedArticleIdsInBatch.add(updatedArticle.id);
-          product.article = updatedArticle;
+          const nextArticles = productArticles.map((a) => (a.id === updatedArticle.id ? updatedArticle : a));
+          product.articles = nextArticles;
           productMap.set(pKey, product);
           if (writerUser) assignedWritersCount++;
         } else {
@@ -695,6 +702,7 @@ export async function POST(req: NextRequest) {
           const createdArticle = await prisma.article.create({
             data: {
               productId: product.id,
+              country: countryVal || null,
               writerId: writerUser ? writerUser.id : null,
               articleLink,
               status: mappedArticleStatus,
@@ -704,7 +712,7 @@ export async function POST(req: NextRequest) {
             },
           });
           touchedArticleIdsInBatch.add(createdArticle.id);
-          product.article = createdArticle;
+          product.articles = [...productArticles, createdArticle];
           productMap.set(pKey, product);
           if (writerUser) assignedWritersCount++;
         }

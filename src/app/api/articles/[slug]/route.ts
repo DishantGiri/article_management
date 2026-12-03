@@ -9,6 +9,7 @@ import { delByPattern } from "@/lib/redis";
 import { syncArticleToEs } from "@/lib/elasticsearch";
 import { getWriterTeamLeadIds, isWriterAssignedToTlFilter } from "@/lib/team-lead-helpers";
 import { normalizeArticleStatus } from "@/lib/article-status";
+import { clampArticlesPerProduct, parseSiteCountries } from "@/lib/geo-constants";
 
 async function notifyWriterTeamLeads(
   writerId: string,
@@ -81,6 +82,18 @@ export async function GET(
             site: true,
             category: true,
             addedBy: { select: { name: true } },
+            articles: {
+              select: {
+                id: true,
+                country: true,
+                status: true,
+                articleLink: true,
+                writerId: true,
+                updatedAt: true,
+                writer: { select: { id: true, name: true } },
+              },
+              orderBy: { updatedAt: "desc" },
+            },
             linkLogs: {
               include: { geos: true, addedBy: { select: { name: true } } },
               orderBy: { addedAt: "desc" },
@@ -160,6 +173,12 @@ export async function GET(
 
     if (article?.product?.linkLogs) {
       (article.product as any).linkLogs = consolidateLinkLogs(article.product.linkLogs);
+    }
+    if (article?.product?.articles) {
+      (article.product as any).articles = article.product.articles.map((sa) => ({
+        ...sa,
+        status: normalizeArticleStatus(sa.status, sa.articleLink),
+      }));
     }
     (article as any).status = normalizeArticleStatus(article.status, article.articleLink);
 
@@ -256,7 +275,15 @@ export async function PATCH(
       include: {
         product: {
           include: {
-            site: { select: { id: true, name: true, allowCountrySpecific: true } },
+            site: {
+              select: {
+                id: true,
+                name: true,
+                allowCountrySpecific: true,
+                articlesPerProduct: true,
+                countries: true,
+              },
+            },
           },
         },
         writer: { select: { id: true, name: true } },
@@ -541,26 +568,49 @@ export async function PATCH(
           },
         });
 
-        const siteAllowsCountry = Boolean(existing.product?.site?.allowCountrySpecific);
+        const maxArticles = clampArticlesPerProduct(existing.product?.site?.articlesPerProduct ?? 1);
+        const siteCountries = parseSiteCountries(existing.product?.site?.countries);
+        const siteAllowsCountry =
+          Boolean(existing.product?.site?.allowCountrySpecific) ||
+          maxArticles > 1 ||
+          siteCountries.length > 0;
         const currentTargetCountry = (
           country !== undefined
             ? (country || "")
             : (existing.country || existing.product?.country || "")
         ).trim().toUpperCase();
 
-        const duplicateArticle = otherArticles.find((a) => {
-          const nameMatch =
-            a.product?.name?.trim().toLowerCase() === currentProductName.toLowerCase() &&
-            a.product?.siteId === currentSiteId;
-          if (!nameMatch) return false;
+        // Enforce: on multi-article products, two articles for the same product must be written by different writers
+        const sameWriterSibling = otherArticles.find(
+          (a) => a.productId === existing.productId && a.writerId === String(writerId)
+        );
+        if (sameWriterSibling) {
+          const siblingLabel = sameWriterSibling.country || "existing";
+          return NextResponse.json(
+            {
+              error: `You have already claimed or written the ${siblingLabel} article for "${currentProductName}". A different writer must write the second article.`,
+            },
+            { status: 400 }
+          );
+        }
 
-          // If country-specific articles are enabled on this site:
-          // Only conflict if the country matches!
+        const matchingNameArticles = otherArticles.filter(
+          (a) =>
+            a.product?.name?.trim().toLowerCase() === currentProductName.toLowerCase() &&
+            a.product?.siteId === currentSiteId
+        );
+
+        const duplicateArticle = matchingNameArticles.find((a) => {
           if (siteAllowsCountry) {
             const otherCountry = (a.country || a.product?.country || "").trim().toUpperCase();
-            return otherCountry === currentTargetCountry;
+            if (currentTargetCountry && otherCountry) {
+              return otherCountry === currentTargetCountry;
+            }
+            if (!currentTargetCountry && !otherCountry) {
+              return matchingNameArticles.length >= maxArticles;
+            }
+            return false;
           }
-
           return true;
         });
 
@@ -583,6 +633,36 @@ export async function PATCH(
           }
 
           return NextResponse.json({ error: errorMsg }, { status: 400 });
+        }
+
+        if (matchingNameArticles.length >= maxArticles) {
+          const siteName = existing.product?.site?.name || "this site";
+          return NextResponse.json(
+            {
+              error: `All ${maxArticles} article${maxArticles === 1 ? "" : "s"} allowed per product on ${siteName} have already been claimed or completed.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
+    // Prevent country collision with sibling articles on the same product when changing country
+    if (country !== undefined) {
+      const normalizedTargetCountry = country ? String(country).trim().toUpperCase() : "";
+      if (normalizedTargetCountry) {
+        const siblings = await prisma.article.findMany({
+          where: { productId: existing.productId, id: { not: id } },
+          select: { id: true, country: true },
+        });
+        const conflictSibling = siblings.find(
+          (s) => (s.country || "").trim().toUpperCase() === normalizedTargetCountry
+        );
+        if (conflictSibling) {
+          return NextResponse.json(
+            { error: `Another article for "${existing.product?.name || "this product"}" already targets ${normalizedTargetCountry}.` },
+            { status: 400 }
+          );
         }
       }
     }
@@ -687,6 +767,18 @@ export async function PATCH(
             site: true,
             category: true,
             addedBy: { select: { name: true } },
+            articles: {
+              select: {
+                id: true,
+                country: true,
+                status: true,
+                articleLink: true,
+                writerId: true,
+                updatedAt: true,
+                writer: { select: { id: true, name: true } },
+              },
+              orderBy: { updatedAt: "desc" },
+            },
             linkLogs: {
               include: { geos: true, addedBy: { select: { name: true } } },
               orderBy: { addedAt: "desc" },

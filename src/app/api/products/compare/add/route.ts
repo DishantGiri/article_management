@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { getUserAuthorizedSiteIds } from "@/lib/permissions";
 import { delByPattern } from "@/lib/redis";
+import { clampArticlesPerProduct, parseSiteCountries } from "@/lib/geo-constants";
 
 export async function POST(req: NextRequest) {
   try {
@@ -137,14 +138,16 @@ export async function POST(req: NextRequest) {
           },
         },
         include: {
-          article: true,
+          articles: true,
         },
       });
 
       if (existing) {
         if (targetSite.allowCountrySpecific) {
-          const exCountry = (existing.country || existing.article?.country || "").trim().toUpperCase();
-          if (exCountry === normCountry) {
+          const exCountries = (existing.articles || []).map((a) =>
+            (a.country || existing.country || "").trim().toUpperCase()
+          );
+          if (exCountries.length === 0 || exCountries.includes(normCountry)) {
             skippedResults.push({
               name: prodName,
               reason: `Already exists on ${targetSite.name} for country ${prodCountry || "Default"}`,
@@ -238,6 +241,24 @@ export async function POST(req: NextRequest) {
       });
 
       createdResults.push(created);
+
+      const maxArticles = clampArticlesPerProduct(targetSite.articlesPerProduct ?? 1);
+      const siteCountries = parseSiteCountries(targetSite.countries);
+      if (prodCountry) {
+        await prisma.article.create({
+          data: { productId: created.id, status: "PENDING", country: prodCountry.toUpperCase() },
+        });
+      } else if (maxArticles > 1) {
+        for (let i = 0; i < maxArticles; i++) {
+          await prisma.article.create({
+            data: { productId: created.id, status: "PENDING", country: siteCountries[i] || null },
+          });
+        }
+      } else {
+        await prisma.article.create({
+          data: { productId: created.id, status: "PENDING", country: null },
+        });
+      }
 
       // Dispatch notifications to writers on this site
       const accesses = await prisma.siteAccess.findMany({

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { clampArticlesPerProduct, parseSiteCountries } from "@/lib/geo-constants";
 
 export async function POST(req: NextRequest) {
   try {
@@ -69,9 +70,17 @@ export async function POST(req: NextRequest) {
           country: true,
           remarks: true,
           siteId: true,
-          site: { select: { id: true, name: true, allowCountrySpecific: true } },
+          site: {
+            select: {
+              id: true,
+              name: true,
+              allowCountrySpecific: true,
+              articlesPerProduct: true,
+              countries: true,
+            },
+          },
           addedBy: { select: { name: true, role: true } },
-          article: {
+          articles: {
             select: {
               country: true,
               writer: { select: { name: true } },
@@ -142,11 +151,25 @@ export async function POST(req: NextRequest) {
 
       for (const ep of existingProducts) {
         if (ep.name.trim().toLowerCase() === itemLower) {
-          const siteAllowsCountry = Boolean(ep.site?.allowCountrySpecific);
-          const epCountry = (ep.country || ep.article?.country || "").trim().toUpperCase();
-          const countryMatches = !siteAllowsCountry || !epCountry || !itemCountry || epCountry === itemCountry;
+          const maxArticles = clampArticlesPerProduct(ep.site?.articlesPerProduct ?? 1);
+          const siteCountries = parseSiteCountries(ep.site?.countries);
+          const siteAllowsCountry =
+            Boolean(ep.site?.allowCountrySpecific) ||
+            maxArticles > 1 ||
+            siteCountries.length > 0;
+          const epArticles = ep.articles || [];
+          const takenCountries = epArticles.map((a) =>
+            (a.country || ep.country || "").trim().toUpperCase()
+          );
+          const hasFreeSlot = epArticles.length < maxArticles;
+          const countryMatches = !siteAllowsCountry
+            ? true
+            : itemCountry
+            ? takenCountries.includes(itemCountry) || !hasFreeSlot
+            : takenCountries.length === 0 || !hasFreeSlot || takenCountries.some((c) => c === "");
 
           if (countryMatches) {
+            const epCountry = takenCountries.find(Boolean) || (ep.country || "").trim().toUpperCase();
             const remarksResearcher = ep.remarks?.match(/Researched by:\s*([^.\n,]+)/i)?.[1]?.trim();
             const researcher =
               remarksResearcher ||

@@ -38,7 +38,7 @@ import { consolidateLinkLogs } from "@/lib/utils";
 import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
 import FormattedRemarks, { formatRemarkDate } from "@/components/FormattedRemarks";
-import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
+import { getCountryFlag, COUNTRY_NAMES, parseSiteCountries, clampArticlesPerProduct } from "@/lib/geo-constants";
 import { normalizeArticleStatus } from "@/lib/article-status";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
@@ -65,10 +65,25 @@ interface Article {
     remarks?: string;
     productCategory?: string;
     trendLevel?: string;
-    site: { id: string; name: string; allowCountrySpecific?: boolean };
+    site: {
+      id: string;
+      name: string;
+      allowCountrySpecific?: boolean;
+      articlesPerProduct?: number;
+      countries?: string | string[] | null;
+    };
     category: { id: string; name: string };
     addedBy: { id?: string; name: string; role?: string };
     addedAt: string;
+    articles?: Array<{
+      id: string;
+      country?: string | null;
+      status: string;
+      articleLink?: string | null;
+      writerId?: string | null;
+      updatedAt?: string;
+      writer?: { id: string; name: string } | null;
+    }>;
     linkLogs: {
       id: string;
       affiliateName: string;
@@ -176,6 +191,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
   const [newArticleStatus, setNewArticleStatus] = useState("");
   const [statusChangeReason, setStatusChangeReason] = useState("");
   const [savingStatus, setSavingStatus] = useState(false);
+  const [addingSlot, setAddingSlot] = useState(false);
   const { data: session, status } = useSession();
 
   const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
@@ -307,6 +323,31 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
       toast.error(e.message || "Failed to release article to site pool");
     } finally {
       setSavingWriter(false);
+    }
+  };
+
+  const handleAddArticleSlot = async (preferredCountry?: string) => {
+    if (!article?.product?.id || addingSlot) return;
+    setAddingSlot(true);
+    try {
+      const res = await fetch("/api/articles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: article.product.id,
+          country: preferredCountry || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to add article slot");
+      toast.success(
+        `Added ${data.country ? `${data.country} ` : ""}article slot for "${product.name}"`
+      );
+      await reloadArticleDetails();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to add article slot");
+    } finally {
+      setAddingSlot(false);
     }
   };
 
@@ -937,6 +978,70 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
           </div>
         </div>
 
+        {/* ─── SAME PRODUCT ARTICLES (Multi-Article / Country Slots e.g. EN & DE) ─── */}
+        {(() => {
+          const siteMaxArticles = clampArticlesPerProduct(product.site?.articlesPerProduct ?? 1);
+          const siteCountries = parseSiteCountries(product.site?.countries);
+          const siblingArticles = product.articles && product.articles.length > 0 ? product.articles : [];
+          if (siteMaxArticles <= 1 && siblingArticles.length <= 1) return null;
+
+          const usedCountries = new Set(
+            siblingArticles.map((sa) => (sa.country || "").trim().toUpperCase()).filter(Boolean)
+          );
+          const nextSuggestedCountry = siteCountries.find((c) => !usedCountries.has(c));
+          const canAddSlot = siblingArticles.length < siteMaxArticles;
+
+          return (
+            <div className="p-4 bg-indigo-50/40 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/50 rounded-2xl space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100">
+                    Articles for &quot;{product.name}&quot; on {product.site.name} ({siblingArticles.length} / {siteMaxArticles})
+                  </span>
+                  {siteCountries.length > 0 && (
+                    <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-900/50 px-2 py-0.5 rounded-full">
+                      Configured: {siteCountries.join(", ")}
+                    </span>
+                  )}
+                </div>
+                {canAddSlot && (
+                  <button
+                    type="button"
+                    disabled={addingSlot}
+                    onClick={() => handleAddArticleSlot(nextSuggestedCountry)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                  >
+                    + Add {nextSuggestedCountry ? `${nextSuggestedCountry} ` : ""}Article Slot
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {siblingArticles.map((sa, idx) => {
+                  const isCurrent = sa.id === article.id;
+                  return (
+                    <Link
+                      key={sa.id}
+                      href={`/articles/${sa.id}-${product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
+                        isCurrent
+                          ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                          : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400"
+                      }`}
+                    >
+                      <span className="uppercase">{sa.country || `Article #${idx + 1}`}</span>
+                      <span className={`text-[10px] font-semibold ${isCurrent ? "text-indigo-100" : "text-slate-400"}`}>
+                        · {sa.writer?.name || "Open Pool"} · {sa.status}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
         {/* ─── DIRECT LINKS SECTION (Prominent document & product links) ─── */}
         <div className="p-4 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700 rounded-2xl space-y-4">
           <div className="flex items-center justify-between">
@@ -1037,50 +1142,72 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
 
           {/* Links Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {/* Target Country / Market Card (when site allows country-specific articles) */}
-            {product.site.allowCountrySpecific && (
-              <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-750 shadow-2xs flex flex-col justify-between space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-[#6D8196]" />
-                    Target Country / Market
-                  </span>
-                  {updatingCountry && (
-                    <span className="text-[10px] text-[#6D8196] font-bold animate-pulse">Saving...</span>
-                  )}
+            {/* Target Country / Market Card (when site allows country-specific or multiple articles) */}
+            {(product.site.allowCountrySpecific ||
+              clampArticlesPerProduct(product.site?.articlesPerProduct ?? 1) > 1 ||
+              parseSiteCountries(product.site?.countries).length > 0) && (() => {
+              const configuredSiteCountries = parseSiteCountries(product.site?.countries);
+              const knownPresetCodes = new Set(["US", "UK", "CA", "AU", "MX", "BR", "AR", "CO", "CL", "PE", "EC", "DE", "FR", "ES"]);
+              const extraSiteCountries = configuredSiteCountries.filter((c) => !knownPresetCodes.has(c) || c === "DE" || c === "EN");
+
+              return (
+                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-750 shadow-2xs flex flex-col justify-between space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-[#6D8196]" />
+                      Target Country / Market
+                    </span>
+                    {updatingCountry && (
+                      <span className="text-[10px] text-[#6D8196] font-bold animate-pulse">Saving...</span>
+                    )}
+                  </div>
+                  <div>
+                    <select
+                      value={article.country || product.country || ""}
+                      disabled={updatingCountry}
+                      onChange={(e) => handleCountryChange(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-[#6D8196] focus:outline-none transition cursor-pointer"
+                    >
+                      <option value="">Default / Global (Worldwide)</option>
+                      {configuredSiteCountries.length > 0 && (
+                        <optgroup label={`Site Configured (${product.site.name})`}>
+                          {configuredSiteCountries.map((code) => (
+                            <option key={`site-${code}`} value={code}>
+                              {code}{COUNTRY_NAMES[code] ? ` - ${COUNTRY_NAMES[code]}` : ""}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {extraSiteCountries.length === 0 && !configuredSiteCountries.includes("EN") && (
+                        <optgroup label="Language">
+                          <option value="EN">EN - English</option>
+                        </optgroup>
+                      )}
+                      <optgroup label="Tier 1 English Geos">
+                        <option value="US">US - United States</option>
+                        <option value="UK">UK - United Kingdom</option>
+                        <option value="CA">CA - Canada</option>
+                        <option value="AU">AU - Australia</option>
+                      </optgroup>
+                      <optgroup label="Latin America (LATAM)">
+                        <option value="MX">MX - Mexico</option>
+                        <option value="BR">BR - Brazil</option>
+                        <option value="AR">AR - Argentina</option>
+                        <option value="CO">CO - Colombia</option>
+                        <option value="CL">CL - Chile</option>
+                        <option value="PE">PE - Peru</option>
+                        <option value="EC">EC - Ecuador</option>
+                      </optgroup>
+                      <optgroup label="Europe">
+                        <option value="DE">DE - Germany</option>
+                        <option value="FR">FR - France</option>
+                        <option value="ES">ES - Spain</option>
+                      </optgroup>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <select
-                    value={article.country || product.country || ""}
-                    disabled={updatingCountry}
-                    onChange={(e) => handleCountryChange(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-[#6D8196] focus:outline-none transition cursor-pointer"
-                  >
-                    <option value="">Default / Global (Worldwide)</option>
-                    <optgroup label="Tier 1 English Geos">
-                      <option value="US">US - United States</option>
-                      <option value="UK">UK - United Kingdom</option>
-                      <option value="CA">CA - Canada</option>
-                      <option value="AU">AU - Australia</option>
-                    </optgroup>
-                    <optgroup label="Latin America (LATAM)">
-                      <option value="MX">MX - Mexico</option>
-                      <option value="BR">BR - Brazil</option>
-                      <option value="AR">AR - Argentina</option>
-                      <option value="CO">CO - Colombia</option>
-                      <option value="CL">CL - Chile</option>
-                      <option value="PE">PE - Peru</option>
-                      <option value="EC">EC - Ecuador</option>
-                    </optgroup>
-                    <optgroup label="Europe">
-                      <option value="DE">DE - Germany</option>
-                      <option value="FR">FR - France</option>
-                      <option value="ES">ES - Spain</option>
-                    </optgroup>
-                  </select>
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Article Document Link Card */}
             <div className="p-3.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between space-y-2">

@@ -4,6 +4,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { slugifySite } from "@/lib/siteUtils";
 import { delByPattern } from "@/lib/redis";
+import {
+  clampArticlesPerProduct,
+  parseSiteCountries,
+  serializeSiteCountries,
+} from "@/lib/geo-constants";
 
 // GET /api/sites/[id] - retrieve site details and all articles by ID or slug
 export async function GET(
@@ -157,6 +162,8 @@ export async function GET(
         url: site.url,
         bridgeUrl: site.bridgeUrl,
         allowCountrySpecific: site.allowCountrySpecific ?? false,
+        articlesPerProduct: site.articlesPerProduct ?? 1,
+        countries: parseSiteCountries(site.countries),
         categories: site.categories,
         createdAt: site.createdAt,
       },
@@ -195,7 +202,7 @@ export async function PATCH(
     }
 
     const body = await req.json();
-    const { name, url, bridgeUrl, categoryIds, allowCountrySpecific } = body;
+    const { name, url, bridgeUrl, categoryIds, allowCountrySpecific, articlesPerProduct, countries } = body;
 
     const currentSite = await prisma.site.findUnique({
       where: { id: siteId },
@@ -233,11 +240,36 @@ export async function PATCH(
     const categoriesSame =
       currentCatIds.length === newCatIds.length &&
       currentCatIds.every((cid, idx) => cid === newCatIds[idx]);
-    const countrySpecificSame =
-      allowCountrySpecific === undefined ||
-      Boolean(allowCountrySpecific) === Boolean(currentSite.allowCountrySpecific);
+    const nextArticlesPerProduct =
+      articlesPerProduct !== undefined
+        ? clampArticlesPerProduct(articlesPerProduct)
+        : (currentSite.articlesPerProduct ?? 1);
+    const currentCountries = parseSiteCountries(currentSite.countries);
+    const nextCountries =
+      countries !== undefined ? parseSiteCountries(countries) : currentCountries;
+    const nextSerializedCountries = serializeSiteCountries(nextCountries);
+    const nextCountrySpecific =
+      allowCountrySpecific !== undefined
+        ? Boolean(allowCountrySpecific) || nextArticlesPerProduct > 1 || nextCountries.length > 0
+        : Boolean(currentSite.allowCountrySpecific) || nextArticlesPerProduct > 1 || nextCountries.length > 0;
 
-    if (nameSame && urlSame && bridgeUrlSame && categoriesSame && countrySpecificSame) {
+    const countrySpecificSame =
+      nextCountrySpecific === Boolean(currentSite.allowCountrySpecific);
+    const articlesPerProductSame =
+      nextArticlesPerProduct === (currentSite.articlesPerProduct ?? 1);
+    const countriesSame =
+      currentCountries.length === nextCountries.length &&
+      currentCountries.every((c, idx) => c === nextCountries[idx]);
+
+    if (
+      nameSame &&
+      urlSame &&
+      bridgeUrlSame &&
+      categoriesSame &&
+      countrySpecificSame &&
+      articlesPerProductSame &&
+      countriesSame
+    ) {
       return NextResponse.json({ error: "No changes made." }, { status: 400 });
     }
 
@@ -247,17 +279,27 @@ export async function PATCH(
         ...(name ? { name: trimmedName } : {}),
         ...(url !== undefined ? { url: trimmedUrl } : {}),
         ...(bridgeUrl !== undefined ? { bridgeUrl: trimmedBridgeUrl } : {}),
-        ...(allowCountrySpecific !== undefined ? { allowCountrySpecific: Boolean(allowCountrySpecific) } : {}),
+        allowCountrySpecific: nextCountrySpecific,
+        articlesPerProduct: nextArticlesPerProduct,
+        ...(countries !== undefined ? { countries: nextSerializedCountries } : {}),
         ...(Array.isArray(categoryIds)
           ? { categories: { set: categoryIds.map((cid: string) => ({ id: String(cid) })) } }
           : {}),
       },
     });
 
-    await delByPattern("sites:*");
-    await delByPattern("dashboard:*");
+    await Promise.all([
+      delByPattern("sites:*"),
+      delByPattern("dashboard:*"),
+      delByPattern("articles:*"),
+      delByPattern("products:*"),
+    ]);
 
-    return NextResponse.json(updated);
+    return NextResponse.json({
+      ...updated,
+      articlesPerProduct: updated.articlesPerProduct ?? 1,
+      countries: parseSiteCountries(updated.countries),
+    });
   } catch (err) {
     console.error("[PATCH /api/sites/[id]]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

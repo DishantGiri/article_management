@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getUserAuthorizedSiteIds, isAdmin } from "@/lib/permissions";
 import { searchEsIds } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
+import { pickPrimaryArticle } from "@/lib/article-status";
 
 export const LINK_LOG_INCLUDE = {
   geos: true,
@@ -12,7 +13,7 @@ export const LINK_LOG_INCLUDE = {
       name: true,
       slug: true,
       site: { select: { id: true, name: true, url: true, bridgeUrl: true } },
-      article: { select: { articleLink: true } },
+      articles: { select: { id: true, country: true, status: true, articleLink: true } },
     },
   },
 } as const;
@@ -170,8 +171,15 @@ export function consolidateProductLinkLogs(rawArr: any[]): any[] {
   for (const item of rawArr) {
     const key = item.productId ? `prod-${item.productId}` : `link-${item.id}`;
     if (!map.has(key)) {
+      const normalizedProduct = item.product
+        ? {
+            ...item.product,
+            article: item.product.article || pickPrimaryArticle(item.product.articles),
+          }
+        : item.product;
       map.set(key, {
         ...item,
+        product: normalizedProduct,
         allLinkIds: [item.id],
         geos: [
           ...(item.geos || []).map((g: any) => ({

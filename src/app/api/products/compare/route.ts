@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { pickPrimaryArticle } from "@/lib/article-status";
 
 export async function GET(req: NextRequest) {
   try {
@@ -89,12 +90,14 @@ export async function GET(req: NextRequest) {
       include: {
         site: { select: { id: true, name: true, url: true, allowCountrySpecific: true } },
         category: { select: { id: true, name: true } },
-        article: {
+        articles: {
           select: {
             id: true,
             status: true,
             articleLink: true,
             country: true,
+            writerId: true,
+            completedAt: true,
             writer: { select: { id: true, name: true } },
           },
         },
@@ -201,6 +204,7 @@ export async function GET(req: NextRequest) {
       const hasAccepted = (p.linkLogs || []).some((l) => l.status === "ACCEPTED");
       const hasBridge = (p.linkLogs || []).some((l) => Boolean(l.bridgePageLink));
 
+      const primaryArt = pickPrimaryArticle(p.articles);
       group.sites[p.siteId] = {
         id: p.id,
         name: p.name,
@@ -216,9 +220,9 @@ export async function GET(req: NextRequest) {
         trendLink: p.trendLink,
         previewLink: p.previewLink,
         remarks: p.remarks,
-        status: p.article?.status || "PENDING",
-        writerName: p.article?.writer?.name || null,
-        articleLink: p.article?.articleLink || null,
+        status: primaryArt?.status || "PENDING",
+        writerName: primaryArt?.writer?.name || null,
+        articleLink: primaryArt?.articleLink || null,
         linksCount: p.linkLogs?.length || 0,
         hasAcceptedLinks: hasAccepted,
         hasBridgePage: hasBridge,

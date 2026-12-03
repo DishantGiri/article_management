@@ -64,7 +64,14 @@ export interface AssignmentProduct {
   previewLink?: string;
   remarks?: string;
   addedAt: string;
-  site?: { id?: string; name: string; url?: string; allowCountrySpecific?: boolean } | null;
+  site?: {
+    id?: string;
+    name: string;
+    url?: string;
+    allowCountrySpecific?: boolean;
+    articlesPerProduct?: number;
+    countries?: string[] | string | null;
+  } | null;
   category: { id?: string; name: string };
   addedBy: { id?: string; name: string; role?: string };
   researchedBy?: string | null;
@@ -81,6 +88,17 @@ export interface AssignmentProduct {
     productCreatedAt?: string | null;
     writer?: { id?: string; name: string };
   };
+  articles?: Array<{
+    id: string;
+    status: string;
+    priority?: string;
+    country?: string | null;
+    articleLink?: string | null;
+    startedAt?: string | null;
+    completedAt?: string | null;
+    productCreatedAt?: string | null;
+    writer?: { id?: string; name: string };
+  }>;
   linkLogs?: Array<{
     id: string;
     productId?: string;
@@ -105,6 +123,9 @@ export interface SiteAvailabilityItem {
   siteId: string;
   siteName: string;
   siteUrl?: string | null;
+  allowCountrySpecific?: boolean;
+  articlesPerProduct?: number;
+  countries?: string[];
   isAvailable: boolean;
   isResearchedTarget?: boolean;
   product?: {
@@ -125,8 +146,21 @@ export interface SiteAvailabilityItem {
     addedToSiteBy?: string | null;
     addedToSiteByRole?: string | null;
     updatedAt?: string | null;
+    articles?: Array<{
+      id: string;
+      country?: string | null;
+      status: string;
+      writerName?: string;
+      writerId?: string | null;
+      articleLink?: string | null;
+      startedAt?: string | null;
+      completedAt?: string | null;
+      productCreatedAt?: string | null;
+      isWritten?: boolean;
+    }>;
     article?: {
       id: string;
+      country?: string | null;
       status: string;
       writerName?: string;
       writerId?: string | null;
@@ -1039,47 +1073,66 @@ export default function AssignmentDetailsModal({
               </div>
             )}
 
-            {/* Article Assignment Info (if exists) */}
-            {product.article && (
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
-                    <User className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900 dark:text-slate-100">
-                        {product.article.writer?.name || "Unassigned Writer"}
-                      </span>
-                      {(() => {
-                        const modalStatus = normalizeArticleStatus(product.article.status, product.article.articleLink);
-                        return (
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${ARTICLE_STATUS_STYLES[modalStatus]?.bg || "bg-slate-100"
-                              } ${ARTICLE_STATUS_STYLES[modalStatus]?.text || "text-slate-700"}`}
-                          >
-                            {formatArticleStatusLabel(modalStatus)}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Article ID #{product.article.id} • Assigned for content creation
-                    </span>
-                  </div>
-                </div>
+            {/* Article Assignment Info (supports single or multi-article e.g. EN & DE) */}
+            {(() => {
+              const prodArts =
+                Array.isArray(product.articles) && product.articles.length > 0
+                  ? product.articles
+                  : product.article
+                  ? [product.article]
+                  : [];
+              if (prodArts.length === 0) return null;
+              return (
+                <div className="space-y-2">
+                  {prodArts.map((artItem, idx) => {
+                    const modalStatus = normalizeArticleStatus(artItem.status, artItem.articleLink);
+                    return (
+                      <div
+                        key={artItem.id}
+                        className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/60 flex flex-wrap items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
+                            <User className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-slate-900 dark:text-slate-100">
+                                {artItem.writer?.name || "Unassigned Writer"}
+                              </span>
+                              {(artItem.country || prodArts.length > 1) && (
+                                <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                                  {artItem.country || `Slot #${idx + 1}`}
+                                </span>
+                              )}
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${ARTICLE_STATUS_STYLES[modalStatus]?.bg || "bg-slate-100"
+                                  } ${ARTICLE_STATUS_STYLES[modalStatus]?.text || "text-slate-700"}`}
+                              >
+                                {formatArticleStatusLabel(modalStatus)}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Article ID #{artItem.id} • {artItem.country ? `${artItem.country} edition` : "Assigned for content creation"}
+                            </span>
+                          </div>
+                        </div>
 
-                {currentUserRole !== "WRITER" && currentUserRole !== "LINKER" && (
-                  <Link
-                    href={`/articles/${product.article.id}`}
-                    className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-600 shadow-2xs transition flex items-center gap-1.5"
-                  >
-                    <span>View Article</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </Link>
-                )}
-              </div>
-            )}
+                        {currentUserRole !== "WRITER" && currentUserRole !== "LINKER" && (
+                          <Link
+                            href={`/articles/${artItem.id}`}
+                            className="px-3 py-1.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-600 shadow-2xs transition flex items-center gap-1.5"
+                          >
+                            <span>View Article</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
 
           {/* ─── WEBSITE NETWORK AVAILABILITY & LINKER PUBLISHING ─── */}
@@ -1257,13 +1310,37 @@ export default function AssignmentDetailsModal({
                         <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-slate-500 dark:text-slate-400 pl-4">
                           {site.isAvailable ? (
                             <>
-                              {site.product?.article ? (
-                                <span className="font-semibold text-slate-600 dark:text-slate-300">
-                                  Article: <strong>{site.product.article.status}</strong> ({site.product.article.writerName})
-                                </span>
-                              ) : (
-                                <span className="text-slate-400 font-medium">Ready for Writer</span>
-                              )}
+                              {(() => {
+                                const siteArts =
+                                  site.product?.articles && site.product.articles.length > 0
+                                    ? site.product.articles
+                                    : site.product?.article
+                                    ? [site.product.article]
+                                    : [];
+                                if (siteArts.length === 0) {
+                                  return <span className="text-slate-400 font-medium">Ready for Writer</span>;
+                                }
+                                if (siteArts.length === 1) {
+                                  const a0 = siteArts[0];
+                                  return (
+                                    <span className="font-semibold text-slate-600 dark:text-slate-300">
+                                      Article{a0.country ? ` (${a0.country})` : ""}: <strong>{a0.status}</strong> ({a0.writerName})
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <span className="inline-flex items-center gap-1 flex-wrap font-semibold text-slate-600 dark:text-slate-300">
+                                    {siteArts.map((sa, idx) => (
+                                      <span
+                                        key={sa.id}
+                                        className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[9px] font-bold"
+                                      >
+                                        {sa.country || `#${idx + 1}`}: {sa.status} ({sa.writerName})
+                                      </span>
+                                    ))}
+                                  </span>
+                                );
+                              })()}
                               {site.product?.addedAt && (
                                 <span className="text-slate-500 dark:text-slate-400" title="Product Added Date">
                                   • Add:{" "}
@@ -1414,25 +1491,89 @@ export default function AssignmentDetailsModal({
                               </Link>
                             )}
 
-                            {/* Site-Specific Start Writing button for Writer / Team Lead */}
+                            {/* Site-Specific Start Writing buttons for Writer / Team Lead (per article slot, e.g. EN & DE) */}
                             {(currentUserRole === "WRITER" || currentUserRole === "TEAM_LEAD") &&
-                              site.product?.article &&
-                              site.product.article.status === "PENDING" && (
+                              (() => {
+                                const siteArts =
+                                  site.product?.articles && site.product.articles.length > 0
+                                    ? site.product.articles
+                                    : site.product?.article
+                                    ? [site.product.article]
+                                    : [];
+                                const pendingSlots = siteArts.filter((a) => a.status === "PENDING");
+                                if (pendingSlots.length > 0) {
+                                  return pendingSlots.map((slot, sIdx) => (
+                                    <button
+                                      key={slot.id}
+                                      type="button"
+                                      disabled={startingWritingArticleId === slot.id}
+                                      onClick={() =>
+                                        handleStartWritingForArticle(
+                                          slot.id,
+                                          `${site.siteName}${slot.country ? ` (${slot.country})` : ""}`
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
+                                      title={`Start writing${slot.country ? ` ${slot.country}` : ""} article for ${site.siteName}`}
+                                    >
+                                      {startingWritingArticleId === slot.id ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      ) : (
+                                        <PlayCircle className="w-3 h-3" />
+                                      )}
+                                      <span>
+                                        {pendingSlots.length > 1 || slot.country
+                                          ? `Write ${slot.country || `#${sIdx + 1}`}`
+                                          : "Start Writing"}
+                                      </span>
+                                    </button>
+                                  ));
+                                }
+                                return null;
+                              })()}
+
+                            {/* Add remaining article slot when site.articlesPerProduct > existing slots */}
+                            {site.product &&
+                              (site.product.articles?.length ?? (site.product.article ? 1 : 0)) <
+                                (site.articlesPerProduct ?? 1) && (
                                 <button
                                   type="button"
-                                  disabled={startingWritingArticleId === site.product.article.id}
-                                  onClick={() => handleStartWritingForArticle(site.product!.article!.id, site.siteName)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
-                                  title={`Start writing article for ${site.siteName}`}
+                                  onClick={async () => {
+                                    try {
+                                      const existingCodes = new Set(
+                                        (site.product?.articles || [])
+                                          .map((a) => (a.country || "").trim().toUpperCase())
+                                          .filter(Boolean)
+                                      );
+                                      const nextCountry = (site.countries || []).find(
+                                        (c) => !existingCodes.has(c.toUpperCase())
+                                      );
+                                      const res = await fetch("/api/articles", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          productId: site.product!.id,
+                                          country: nextCountry || undefined,
+                                        }),
+                                      });
+                                      const d = await res.json().catch(() => ({}));
+                                      if (!res.ok) throw new Error(d.error || "Failed to add article slot");
+                                      toast.success(
+                                        `Added ${d.country ? `${d.country} ` : ""}article slot on ${site.siteName}`
+                                      );
+                                      fetchSiteAvailability(true);
+                                      onUpdate?.();
+                                    } catch (e: any) {
+                                      toast.error(e.message || "Failed to add article slot");
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 text-[11px] font-bold transition shadow-2xs cursor-pointer"
+                                  title={`Add another article slot (max ${site.articlesPerProduct}) on ${site.siteName}`}
                                 >
-                                  {startingWritingArticleId === site.product.article.id ? (
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                  ) : (
-                                    <PlayCircle className="w-3 h-3" />
-                                  )}
-                                  <span>Start Writing</span>
+                                  <Plus className="w-3 h-3" />
+                                  <span>Add Slot</span>
                                 </button>
-                            )}
+                              )}
                           </>
                         ) : (
                           canManageSites && (
