@@ -18,6 +18,7 @@ import AssignmentDetailsModal from "@/components/AssignmentDetailsModal";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { normalizeArticleStatus, formatArticleStatusLabel } from "@/lib/article-status";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 interface Article {
   id: string;
@@ -155,10 +156,10 @@ function ArticlesContent() {
   const isManager = currentUserRole === "SUPER_ADMIN" || currentUserRole === "ADMIN" || currentUserRole === "TEAM_LEAD";
   const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
 
-  const fetchArticlesList = useCallback(async (targetPage = currentPage) => {
+  const fetchArticlesList = useCallback(async (targetPage = currentPage, silent = false) => {
     const uid = session?.user?.id || currentUserId;
     if (!uid) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const q = new URLSearchParams({
         userId: String(uid),
@@ -184,9 +185,29 @@ function ArticlesContent() {
     } catch {
       // ignore
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [session?.user?.id, currentUserId, currentPage, itemsPerPage, search, isExact, statusFilter, writerFilter, siteFilter, currentUserRole]);
+
+  useRealtimeSync((msg) => {
+    if (msg.type === "ARTICLE_STATUS_UPDATED" && msg.data?.id) {
+      const updated = msg.data;
+      setArticles((prev) =>
+        prev.map((a) =>
+          a.id === updated.id
+            ? {
+                ...a,
+                status: normalizeArticleStatus(updated.status, updated.articleLink) as Article["status"],
+                ...(updated.articleLink !== undefined ? { articleLink: updated.articleLink } : {}),
+                ...(updated.writer !== undefined ? { writer: updated.writer } : {}),
+                ...(updated.priority !== undefined ? { priority: updated.priority } : {}),
+              }
+            : a
+        )
+      );
+    }
+    fetchArticlesList(currentPage, true);
+  });
 
   // Fetch dashboard stats once per session/role (not on every page change or keystroke)
   useEffect(() => {

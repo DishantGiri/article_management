@@ -25,6 +25,7 @@ import { cleanOptionalText, getValidLogGeos, isValidLinkLog } from "@/lib/geo-li
 import { getActiveWorkspace } from "@/lib/workspace";
 import { useImport } from "@/context/ImportContext";
 import { normalizeArticleStatus, formatArticleStatusLabel } from "@/lib/article-status";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 interface Category {
   id: string;
@@ -426,8 +427,9 @@ function ProductsPageContent() {
       const msg = (e as CustomEvent).detail;
       if (msg?.type === "ARTICLE_STATUS_UPDATED" && msg.data) {
         const updated = msg.data;
+        const nextStatus = normalizeArticleStatus(updated.status, updated.articleLink);
         setProducts((prev) => {
-          if (currentUserRole === "WRITER" && (updated.status === "COMPLETED" || updated.status === "APPROVED")) {
+          if (currentUserRole === "WRITER" && (nextStatus === "COMPLETED" || nextStatus === "APPROVED")) {
             return prev.filter((p) => p.id !== updated.productId);
           }
           return prev.map((p) =>
@@ -436,7 +438,7 @@ function ProductsPageContent() {
                   ...p,
                   article: {
                     id: updated.id,
-                    status: updated.status,
+                    status: nextStatus,
                     writer: updated.writer,
                   },
                 }
@@ -449,7 +451,7 @@ function ProductsPageContent() {
                 ...prev,
                 article: {
                   id: updated.id,
-                  status: updated.status,
+                  status: nextStatus,
                   writer: updated.writer,
                 },
               }
@@ -460,6 +462,10 @@ function ProductsPageContent() {
     window.addEventListener("live-notification", handleLiveNotif);
     return () => window.removeEventListener("live-notification", handleLiveNotif);
   }, [currentUserRole]);
+
+  useRealtimeSync(() => {
+    refreshProductsData(false, currentPage);
+  });
 
   const uniqueSites = useMemo(() => {
     return Array.from(

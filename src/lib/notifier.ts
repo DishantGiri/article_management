@@ -35,7 +35,15 @@ export async function sendRealtimeNotification(
 }
 
 export async function broadcastRealtimeNotification(
-  notification: { id?: string; message: string; type: string; createdAt?: Date; senderId?: string | null; data?: any }
+  notification: {
+    id?: string;
+    message?: string;
+    type: string;
+    createdAt?: Date;
+    senderId?: string | null;
+    silent?: boolean;
+    data?: unknown;
+  }
 ) {
   // Always call /notify on localhost directly - never through the public domain/Nginx.
   // Fire-and-forget with a short timeout so API responses are never blocked.
@@ -58,8 +66,9 @@ export async function broadcastRealtimeNotification(
       broadcast: true,
       senderId: notification.senderId ?? null,
       id: notification.id,
-      message: notification.message,
+      message: notification.message ?? "",
       type: notification.type,
+      silent: notification.silent ?? false,
       createdAt: notification.createdAt || new Date(),
       data: notification.data,
     }),
@@ -68,4 +77,28 @@ export async function broadcastRealtimeNotification(
       console.error("Failed to broadcast notification to WebSocket server:", err);
     })
     .finally(() => clearTimeout(timeout));
+}
+
+/**
+ * Broadcasts a silent state-sync event to all connected WebSocket clients so
+ * active views refresh status/rows immediately without showing toast popups or playing sounds.
+ */
+export async function broadcastRealtimeEvent(event: {
+  id?: string;
+  type:
+    | "ARTICLE_STATUS_UPDATED"
+    | "LINK_STATUS_UPDATED"
+    | "PRODUCT_UPDATED"
+    | string;
+  senderId?: string | null;
+  data?: unknown;
+}) {
+  return broadcastRealtimeNotification({
+    id: event.id,
+    type: event.type,
+    senderId: event.senderId ?? null,
+    message: "",
+    silent: true,
+    data: event.data,
+  });
 }

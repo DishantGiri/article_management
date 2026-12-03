@@ -49,6 +49,7 @@ import DateRangePicker from "@/components/DateRangePicker";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton, FilterSegmentedTabs } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 // Flat Commission Sale for the Commission List view
 export interface CommissionSaleItem {
@@ -361,6 +362,12 @@ export default function CommissionsPage() {
       ? [productPage, debouncedSearch, statusFilter, assignmentFilter, categoryFilter, productSortBy]
       : [null, null, null, null, null, null]),
   ]);
+
+  useRealtimeSync(() => {
+    if (status !== "loading" && canAccess) {
+      fetchData(activeSiteTab, startDate, endDate, true, productPage);
+    }
+  });
 
   // Settle Product Payout
   const handleExecuteProductPayout = async () => {

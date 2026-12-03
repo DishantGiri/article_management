@@ -75,8 +75,8 @@ app.prepare().then(() => {
           }
 
           const payload = JSON.parse(body);
-          const { recipientId, senderId, message, id, createdAt, type, broadcast, data } = payload;
-          const payloadStr = JSON.stringify({ id, senderId, message, createdAt, type, data });
+          const { recipientId, senderId, message, id, createdAt, type, broadcast, silent, data } = payload;
+          const payloadStr = JSON.stringify({ id, senderId, message, createdAt, type, silent, data });
 
           if (broadcast) {
             let broadcastCount = 0;

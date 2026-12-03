@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendRealtimeNotification, broadcastRealtimeNotification } from "@/lib/notifier";
+import { sendRealtimeNotification, broadcastRealtimeNotification, broadcastRealtimeEvent } from "@/lib/notifier";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { canUserAddLinkOnSite } from "@/lib/permissions";
@@ -526,6 +526,18 @@ export async function PATCH(
 
     syncLinkLogToEs(updated.id).catch(() => {});
 
+    broadcastRealtimeEvent({
+      id: updated.id,
+      type: "LINK_STATUS_UPDATED",
+      senderId: activeUserId,
+      data: {
+        id: updated.id,
+        productId: updated.productId,
+        status: updated.status,
+        action: "UPDATED",
+      },
+    }).catch(() => {});
+
     return NextResponse.json(updated);
   } catch (err) {
     console.error("[PATCH /api/links/:id]", err);
@@ -575,6 +587,17 @@ export async function DELETE(
     ]);
 
     deleteLinkLogFromEs(id).catch(() => {});
+
+    broadcastRealtimeEvent({
+      id,
+      type: "LINK_STATUS_UPDATED",
+      senderId: String(session.user.id),
+      data: {
+        id,
+        productId: existing.productId,
+        action: "DELETED",
+      },
+    }).catch(() => {});
 
     return NextResponse.json({ success: true });
   } catch (err) {

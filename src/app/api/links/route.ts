@@ -6,6 +6,7 @@ import { canUserAddLinkOnSite, isAdmin } from "@/lib/permissions";
 import { isResearchSite } from "@/lib/researchSite";
 import { cached, delByPattern } from "@/lib/redis";
 import { syncLinkLogToEs } from "@/lib/elasticsearch";
+import { broadcastRealtimeEvent } from "@/lib/notifier";
 import {
   LINK_LOG_INCLUDE,
   buildLinkLogWhere,
@@ -560,6 +561,17 @@ export async function POST(req: NextRequest) {
     ]);
 
     Promise.all(createdLinks.map((link) => syncLinkLogToEs(link.id))).catch(() => {});
+
+    broadcastRealtimeEvent({
+      type: "LINK_STATUS_UPDATED",
+      senderId: String(session.user.id),
+      data: {
+        productId: product.id,
+        status: createdLinks[0]?.status,
+        linkLogIds: createdLinks.map((l) => l.id),
+        action: "CREATED",
+      },
+    }).catch(() => {});
 
     return NextResponse.json(createdLinks.length === 1 ? createdLinks[0] : createdLinks, { status: 201 });
   } catch (err: any) {

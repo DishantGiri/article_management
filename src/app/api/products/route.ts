@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, Prisma } from "@/lib/prisma";
-import { sendRealtimeNotification } from "@/lib/notifier";
+import { broadcastRealtimeEvent, sendRealtimeNotification } from "@/lib/notifier";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { getUserAuthorizedSiteIds, isAdmin } from "@/lib/permissions";
@@ -568,6 +568,15 @@ export async function POST(req: NextRequest) {
     ]);
 
     Promise.all(createdProducts.map((p) => syncProductToEs(p.id))).catch(() => {});
+
+    broadcastRealtimeEvent({
+      type: "PRODUCT_UPDATED",
+      senderId: activeUserId || undefined,
+      data: {
+        productIds: createdProducts.map((p) => p.id),
+        action: "CREATED",
+      },
+    }).catch(() => {});
 
     return NextResponse.json(createdProducts, { status: 201 });
   } catch (err) {

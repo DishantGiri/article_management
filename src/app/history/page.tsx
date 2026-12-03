@@ -30,6 +30,7 @@ import { formatRemarkDate } from "@/components/FormattedRemarks";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 interface HistoryRecord {
   id: string;
@@ -108,21 +109,27 @@ export default function HistoryPage() {
   const [editWrittenById, setEditWrittenById] = useState("");
   const [savingAttribution, setSavingAttribution] = useState(false);
 
-  const loadHistory = useCallback(() => {
+  const loadHistory = useCallback((silent = false) => {
     if (!session?.user?.id) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     fetch("/api/history")
       .then((r) => r.json())
       .then((data) => {
         setHistory(Array.isArray(data) ? data : []);
       })
       .catch((err) => console.error(err))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
   }, [session?.user?.id]);
 
   useEffect(() => {
-    loadHistory();
+    loadHistory(false);
   }, [loadHistory]);
+
+  useRealtimeSync(() => {
+    loadHistory(true);
+  });
 
   useEffect(() => {
     if (!isSuperAdmin || allUsers.length > 0) return;

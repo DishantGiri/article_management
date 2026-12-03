@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendRealtimeNotification } from "@/lib/notifier";
+import { broadcastRealtimeEvent, sendRealtimeNotification } from "@/lib/notifier";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { canUserReviewOnSite, canUserWriteOnSite } from "@/lib/permissions";
@@ -720,25 +720,16 @@ export async function PATCH(
     ]).catch(() => {});
     syncArticleToEs(updated.id).catch(() => {});
 
-    try {
-      const baseUrl = (process.env.NEXTAUTH_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || "3022"}`).replace(/\/$/, "");
-      const secret = process.env.NEXTAUTH_SECRET;
-      fetch(`${baseUrl}/notify`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${secret}`
-        },
-        body: JSON.stringify({
-          broadcast: true,
-          type: "ARTICLE_STATUS_UPDATED",
-          silent: true, // Silent state sync for table rows & dashboard counters; no alert/sound for other writers
-          id: updated.id,
-          createdAt: new Date().toISOString(),
-          data: updated,
-        }),
-      }).catch((e) => console.error("WS Notification failed", e));
-    } catch (e) { }
+    const normalizedUpdatedForBroadcast = {
+      ...updated,
+      status: normalizeArticleStatus(updated.status, updated.articleLink),
+    };
+    broadcastRealtimeEvent({
+      id: updated.id,
+      type: "ARTICLE_STATUS_UPDATED",
+      senderId: activeUserId,
+      data: normalizedUpdatedForBroadcast,
+    }).catch(() => {});
 
     // If status is changed to REDO or APPROVED by TL/Admin, record an ArticleReview entry
     if (status === "REDO" || (status === "APPROVED" && ["TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes(activeUserRole))) {

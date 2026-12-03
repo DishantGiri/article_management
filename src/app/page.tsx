@@ -454,7 +454,13 @@ export default function DashboardPage() {
 
     const handleLiveNotif = (e: Event) => {
       const notif = (e as CustomEvent).detail;
-      if (notif.type === "ARTICLE_STATUS_UPDATED" || notif.type === "LINK_STATUS_UPDATED") {
+      if (
+        notif.type === "ARTICLE_STATUS_UPDATED" ||
+        notif.type === "LINK_STATUS_UPDATED" ||
+        notif.type === "LINK_ISSUE" ||
+        notif.type === "PRODUCT_UPDATED" ||
+        notif.type === "PRODUCT_ADDED"
+      ) {
         // Invalidate client cache for this user so live updates reflect immediately
         dashboardCache.clear();
         fetchDashboardRef.current(false, undefined, true);

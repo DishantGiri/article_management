@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendRealtimeNotification } from "@/lib/notifier";
+import { broadcastRealtimeEvent, sendRealtimeNotification } from "@/lib/notifier";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { delByPattern } from "@/lib/redis";
@@ -202,25 +202,12 @@ export async function POST(req: NextRequest) {
     }
 
     // 6. Broadcast general status update via WebSockets
-    try {
-      const baseUrl = (process.env.NEXTAUTH_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || "3022"}`).replace(/\/$/, "");
-      const secret = process.env.NEXTAUTH_SECRET;
-      fetch(`${baseUrl}/notify`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${secret}`
-        },
-        body: JSON.stringify({
-          broadcast: true,
-          type: "ARTICLE_STATUS_UPDATED",
-          silent: true,
-          id: updatedArticle.id,
-          createdAt: new Date().toISOString(),
-          data: updatedArticle,
-        }),
-      }).catch((e) => console.error("WS Notification failed", e));
-    } catch (e) { }
+    broadcastRealtimeEvent({
+      id: updatedArticle.id,
+      type: "ARTICLE_STATUS_UPDATED",
+      senderId: String(reviewedById),
+      data: updatedArticle,
+    }).catch(() => {});
 
     return NextResponse.json({ success: true, review, article: updatedArticle });
   } catch (err) {

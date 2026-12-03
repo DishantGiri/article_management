@@ -26,6 +26,7 @@ import { useSession } from "next-auth/react";
 import { getCountryFlag } from "@/lib/geo-constants";
 import { getActiveWorkspace } from "@/lib/workspace";
 import { isResearchSite } from "@/lib/researchSiteUtils";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 const ensureExternalUrl = (url: string | null | undefined) => {
   if (!url) return "";
@@ -401,6 +402,10 @@ function LinksPageContent() {
     window.addEventListener("workspace-changed", handleWorkspaceChanged);
     return () => window.removeEventListener("workspace-changed", handleWorkspaceChanged);
   }, [refreshLinksData]);
+
+  useRealtimeSync(() => {
+    refreshLinksData(false);
+  });
 
   const activeFiltersCount = [
     Boolean(search),

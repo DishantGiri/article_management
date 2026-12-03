@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { delByPattern } from "@/lib/redis";
 import { deleteProductFromEs, syncProductToEs } from "@/lib/elasticsearch";
+import { broadcastRealtimeEvent } from "@/lib/notifier";
 
 // GET /api/products/[id] - retrieve product details
 export async function GET(
@@ -354,6 +355,16 @@ export async function PATCH(
       syncProductToEs(updated.id).catch(() => {});
     }
 
+    broadcastRealtimeEvent({
+      id: updated?.id || id,
+      type: "PRODUCT_UPDATED",
+      senderId: activeUserId,
+      data: {
+        id: updated?.id || id,
+        action: "UPDATED",
+      },
+    }).catch(() => {});
+
     return NextResponse.json(updated);
   } catch (err) {
     console.error("[PATCH /api/products/:id]", err);
@@ -419,6 +430,16 @@ export async function DELETE(
     ]);
 
     deleteProductFromEs(targetId).catch(() => {});
+
+    broadcastRealtimeEvent({
+      id: targetId,
+      type: "PRODUCT_UPDATED",
+      senderId: String(session.user.id),
+      data: {
+        id: targetId,
+        action: "DELETED",
+      },
+    }).catch(() => {});
 
     return NextResponse.json({
       success: true,

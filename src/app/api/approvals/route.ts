@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendRealtimeNotification } from "@/lib/notifier";
+import { broadcastRealtimeEvent, sendRealtimeNotification } from "@/lib/notifier";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { delByPattern } from "@/lib/redis";
@@ -9,26 +9,11 @@ import { syncArticleToEs } from "@/lib/elasticsearch";
 import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
 
 function broadcastArticleStatusUpdate(updated: unknown, id: string) {
-  try {
-    const baseUrl = (process.env.NEXTAUTH_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || "3022"}`).replace(/\/$/, "");
-    const secret = process.env.NEXTAUTH_SECRET;
-    fetch(`${baseUrl}/notify`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${secret}`,
-      },
-      body: JSON.stringify({
-        broadcast: true,
-        type: "ARTICLE_STATUS_UPDATED",
-        id,
-        createdAt: new Date().toISOString(),
-        data: updated,
-      }),
-    }).catch(() => {});
-  } catch {
-    // Ignore broadcast errors
-  }
+  broadcastRealtimeEvent({
+    id,
+    type: "ARTICLE_STATUS_UPDATED",
+    data: updated,
+  }).catch(() => {});
 }
 
 // POST /api/approvals - Team Lead approves/rejects edit request on an approved article

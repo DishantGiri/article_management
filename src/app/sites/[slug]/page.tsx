@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -33,6 +33,7 @@ import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { useSession } from "next-auth/react";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 interface SiteCategory {
   id: string;
@@ -183,19 +184,19 @@ export default function SiteDetailPage() {
     setDatePreset("ALL");
   };
 
-  useEffect(() => {
+  const loadSiteDetails = useCallback((silent = false) => {
     if (!slugParam) return;
-
-    let isMounted = true;
-    setLoading(true);
-    setError(null);
-    setAccessDenied(false);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+      setAccessDenied(false);
+    }
 
     fetch(`/api/sites/${encodeURIComponent(slugParam)}`)
       .then(async (res) => {
         if (res.status === 403) {
           const errData = await res.json().catch(() => ({}));
-          if (isMounted) {
+          if (!silent) {
             setAccessDenied(true);
             setError(errData.error || "Access Denied: You are not assigned to this site.");
           }
@@ -203,7 +204,7 @@ export default function SiteDetailPage() {
         }
 
         if (res.status === 404) {
-          if (isMounted) setError("Site not found.");
+          if (!silent) setError("Site not found.");
           return null;
         }
 
@@ -215,25 +216,29 @@ export default function SiteDetailPage() {
         return res.json();
       })
       .then((data) => {
-        if (!isMounted || !data) return;
+        if (!data) return;
         setSite(data.site);
         setStats(data.stats);
         setArticles(Array.isArray(data.articles) ? data.articles : []);
       })
       .catch((err: any) => {
-        if (isMounted) {
+        if (!silent) {
           console.error("Error loading site detail:", err);
           setError(err.message || "An unexpected error occurred.");
         }
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (!silent) setLoading(false);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, [slugParam]);
+
+  useEffect(() => {
+    loadSiteDetails(false);
+  }, [loadSiteDetails]);
+
+  useRealtimeSync(() => {
+    loadSiteDetails(true);
+  });
 
   // Articles filtered by date range
   const dateFilteredArticles = useMemo(() => {

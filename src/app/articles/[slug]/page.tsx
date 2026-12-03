@@ -40,6 +40,7 @@ import CustomSelect from "@/components/CustomSelect";
 import FormattedRemarks, { formatRemarkDate } from "@/components/FormattedRemarks";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
 import { normalizeArticleStatus } from "@/lib/article-status";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 interface Article {
   id: string;
@@ -201,6 +202,23 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
       }
     }
   };
+
+  useRealtimeSync((msg) => {
+    if (!article) return;
+    const targetArticleId = msg.data?.id;
+    const targetProductId = msg.data?.productId || (msg.type === "PRODUCT_UPDATED" ? msg.data?.id : undefined);
+    const productIds: string[] = Array.isArray(msg.data?.productIds) ? msg.data.productIds : [];
+    const currentProductId = article.product?.id;
+    const matchesCurrent =
+      (!targetArticleId && !targetProductId && productIds.length === 0) ||
+      targetArticleId === article.id ||
+      (targetProductId && currentProductId && targetProductId === currentProductId) ||
+      (currentProductId && productIds.includes(currentProductId));
+
+    if (matchesCurrent) {
+      reloadArticleDetails();
+    }
+  });
 
   const handleChangeAddedBy = async () => {
     if (!article?.product?.id || !newAddedById || !currentUserId) return;
