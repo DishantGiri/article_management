@@ -171,6 +171,10 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
   const [newWriterId, setNewWriterId] = useState("");
   const [syncWriterHistory, setSyncWriterHistory] = useState(true);
   const [savingWriter, setSavingWriter] = useState(false);
+  const [showChangeStatusModal, setShowChangeStatusModal] = useState(false);
+  const [newArticleStatus, setNewArticleStatus] = useState("");
+  const [statusChangeReason, setStatusChangeReason] = useState("");
+  const [savingStatus, setSavingStatus] = useState(false);
   const { data: session, status } = useSession();
 
   const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
@@ -246,6 +250,40 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
       toast.error(e.message || "Failed to change article writer");
     } finally {
       setSavingWriter(false);
+    }
+  };
+
+  const openChangeStatusModal = () => {
+    if (!article) return;
+    setNewArticleStatus(normalizeArticleStatus(article.status, article.articleLink));
+    setStatusChangeReason("");
+    setShowChangeStatusModal(true);
+  };
+
+  const handleChangeStatus = async () => {
+    if (!article?.id || !newArticleStatus || !currentUserId) return;
+    setSavingStatus(true);
+    try {
+      const trimmedReason = statusChangeReason.trim();
+      const res = await fetch(`/api/articles/${article.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: newArticleStatus,
+          superAdminStatusOverride: true,
+          ...(trimmedReason ? { notes: trimmedReason, suggestion: trimmedReason } : {}),
+          callerId: currentUserId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to change article status");
+      toast.success(`Article status updated to ${data.status || newArticleStatus}!`);
+      setShowChangeStatusModal(false);
+      await reloadArticleDetails();
+    } catch (e: any) {
+      toast.error(e.message || "Failed to change article status");
+    } finally {
+      setSavingStatus(false);
     }
   };
 
@@ -655,7 +693,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {/* Status Badge */}
           {(() => {
             const displayStatus = normalizeArticleStatus(article.status, article.articleLink);
@@ -671,7 +709,9 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                           ? "bg-indigo-50 text-indigo-700 border-indigo-200"
                           : displayStatus === "UPDATED"
                             ? "bg-cyan-50 text-cyan-700 border-cyan-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
+                            : displayStatus === "REDIRECTED"
+                              ? "bg-purple-50 text-purple-700 border-purple-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
                   }`}
               >
                 <span
@@ -685,7 +725,9 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                             ? "bg-indigo-500"
                             : displayStatus === "UPDATED"
                               ? "bg-cyan-500"
-                              : "bg-amber-500"
+                              : displayStatus === "REDIRECTED"
+                                ? "bg-purple-500"
+                                : "bg-amber-500"
                     }`}
                 />
                 {displayStatus === "IN_PROGRESS"
@@ -698,10 +740,23 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                         ? "Approved"
                         : displayStatus === "UPDATED"
                           ? "Updated"
-                          : "Pending Writer"}
+                          : displayStatus === "REDIRECTED"
+                            ? "Redirected"
+                            : "Pending Writer"}
               </span>
             );
           })()}
+
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={openChangeStatusModal}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800/60 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-xs font-bold transition cursor-pointer shadow-2xs"
+              title="Change Article Status (Super Admin)"
+            >
+              Change
+            </button>
+          )}
         </div>
       </div>
 
@@ -1072,9 +1127,21 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                   </p>
                 </div>
 
-                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg">
-                  {normalizeArticleStatus(article.status, article.articleLink)}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2.5 py-1 rounded-lg">
+                    {normalizeArticleStatus(article.status, article.articleLink)}
+                  </span>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={openChangeStatusModal}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800/60 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-[10px] font-bold transition cursor-pointer"
+                      title="Change Article Status (Super Admin)"
+                    >
+                      Change
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* STATE 1: READY FOR REVIEW (COMPLETED OR UPDATED) */}
@@ -1270,6 +1337,19 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                       </p>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* STATE 6: REDIRECTED */}
+              {article.status === "REDIRECTED" && (
+                <div className="p-4 bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800/60 rounded-2xl space-y-2">
+                  <div className="flex items-center gap-2 text-purple-800 dark:text-purple-300 font-bold text-xs">
+                    <ExternalLink className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <span>Article Marked as Redirected</span>
+                  </div>
+                  <p className="text-xs text-purple-900 dark:text-purple-100 font-medium leading-relaxed">
+                    This article is currently marked as Redirected. Super Admin can update its status anytime using the Change button.
+                  </p>
                 </div>
               )}
             </div>
@@ -1900,6 +1980,105 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                   className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
                 >
                   {savingWriter ? "Saving..." : "Save Writer"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showChangeStatusModal && (
+        <div
+          onClick={() => !savingStatus && setShowChangeStatusModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 dark:border-slate-800 animate-in zoom-in-95 duration-150"
+          >
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                  Change Article Status
+                </h3>
+                <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                  Directly override workflow status for &quot;{product.name}&quot;
+                </p>
+              </div>
+              <button
+                onClick={() => setShowChangeStatusModal(false)}
+                disabled={savingStatus}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs flex items-center justify-between">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Current Status</span>
+                <span className="font-extrabold text-slate-800 dark:text-slate-100">
+                  {normalizeArticleStatus(article.status, article.articleLink)}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  New Article Status <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={newArticleStatus}
+                  onChange={(val) => setNewArticleStatus(val)}
+                  placeholder="Select status..."
+                  options={[
+                    { value: "PENDING", label: "Pending (Pending Writer)" },
+                    { value: "IN_PROGRESS", label: "In Progress" },
+                    { value: "UPDATED", label: "Updated" },
+                    { value: "COMPLETED", label: "Completed (Awaiting Review)" },
+                    { value: "APPROVED", label: "Approved" },
+                    { value: "REDO", label: "Redo / Needs Changes" },
+                    { value: "REDIRECTED", label: "Redirected" },
+                  ]}
+                />
+                {newArticleStatus === "PENDING" && article.articleLink && article.articleLink.trim().length > 0 && (
+                  <p className="text-[11px] text-cyan-700 dark:text-cyan-300 font-medium mt-1.5">
+                    Note: Because a document link exists on this article, it will automatically normalize to UPDATED.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                  Reason / Audit Note <span className="text-slate-400 font-medium">(optional)</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={statusChangeReason}
+                  onChange={(e) => setStatusChangeReason(e.target.value)}
+                  placeholder="Optional note recorded in article history..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/30 resize-none"
+                />
+              </div>
+
+              <div className="flex gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  onClick={() => setShowChangeStatusModal(false)}
+                  disabled={savingStatus}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleChangeStatus}
+                  disabled={
+                    savingStatus ||
+                    !newArticleStatus ||
+                    newArticleStatus === normalizeArticleStatus(article.status, article.articleLink)
+                  }
+                  className="flex-1 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-xs"
+                >
+                  {savingStatus ? "Updating..." : "Update Status"}
                 </button>
               </div>
             </div>

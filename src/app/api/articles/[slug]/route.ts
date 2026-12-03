@@ -170,6 +170,16 @@ export async function GET(
   }
 }
 
+const VALID_ARTICLE_STATUSES = [
+  "PENDING",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "UPDATED",
+  "APPROVED",
+  "REDO",
+  "REDIRECTED",
+] as const;
+
 // PATCH /api/articles/[slug] - update status, writer, article link, priority, special approval request
 export async function PATCH(
   req: NextRequest,
@@ -198,11 +208,29 @@ export async function PATCH(
       flagForUpdate,
       country,
       superAdminReassign,
+      superAdminStatusOverride,
       syncHistory = true,
     } = body;
 
     const activeUserId = String(session.user.id);
     const activeUserRole = session.user.role || "";
+    const isStatusOverride = Boolean(superAdminStatusOverride);
+
+    if (isStatusOverride) {
+      if (activeUserRole !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          { error: "Forbidden: Only Super Admin can directly override article status." },
+          { status: 403 }
+        );
+      }
+      const normalizedRequested = status ? String(status).trim().toUpperCase() : "";
+      if (!normalizedRequested || !VALID_ARTICLE_STATUSES.includes(normalizedRequested as any)) {
+        return NextResponse.json(
+          { error: "Invalid article status specified." },
+          { status: 400 }
+        );
+      }
+    }
 
     const existing = await prisma.article.findUnique({
       where: { id },
@@ -303,7 +331,7 @@ export async function PATCH(
       }
     }
 
-    if ((status === "APPROVED" || status === "REDO") && existing.status === "REDO" && !redoStarted) {
+    if (!isStatusOverride && (status === "APPROVED" || status === "REDO") && existing.status === "REDO" && !redoStarted) {
       return NextResponse.json(
         { error: "A revision has already been requested. Please wait for the writer to fix the problem and resubmit before sending another command." },
         { status: 400 }
@@ -357,14 +385,14 @@ export async function PATCH(
     }
 
 
-    if ((status === "APPROVED" || status === "REDO") && existing.status === "PENDING") {
+    if (!isStatusOverride && (status === "APPROVED" || status === "REDO") && existing.status === "PENDING") {
       return NextResponse.json(
         { error: "Cannot review an article that is still pending and has not been written yet." },
         { status: 400 }
       );
     }
 
-    if ((status === "APPROVED" || status === "REDO") && existing.status === "IN_PROGRESS") {
+    if (!isStatusOverride && (status === "APPROVED" || status === "REDO") && existing.status === "IN_PROGRESS") {
       return NextResponse.json(
         { error: "Cannot review an article while the writer is actively working on it. Wait for completion." },
         { status: 400 }
@@ -373,7 +401,7 @@ export async function PATCH(
 
     // Cannot approve, redo, or complete an article without an assigned writer
     const effectiveWriterId = writerId !== undefined ? (writerId ? String(writerId) : null) : existing.writerId;
-    if ((status === "APPROVED" || status === "REDO" || status === "COMPLETED") && !effectiveWriterId) {
+    if (!isStatusOverride && (status === "APPROVED" || status === "REDO" || status === "COMPLETED") && !effectiveWriterId) {
       return NextResponse.json(
         { error: "Cannot review, approve, or complete an article without an assigned writer." },
         { status: 400 }
@@ -395,7 +423,7 @@ export async function PATCH(
     }
 
     // Business rules for starting an article (when a writer picks up a pending article)
-    if (status === "IN_PROGRESS" && writerId && !flagForUpdate && !superAdminReassign) {
+    if (status === "IN_PROGRESS" && writerId && !flagForUpdate && !superAdminReassign && !isStatusOverride) {
       if (!["WRITER", "TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes(activeUserRole)) {
         return NextResponse.json(
           { error: "You do not have permission to write articles." },
@@ -540,7 +568,7 @@ export async function PATCH(
       }
     }
 
-    if (status === "COMPLETED" && !articleLink && !existing.articleLink) {
+    if (!isStatusOverride && status === "COMPLETED" && !articleLink && !existing.articleLink) {
       // Check if special approval exists
       const approval = await prisma.specialApproval.findUnique({ where: { articleId: id } });
       if (!approval) {
@@ -573,6 +601,15 @@ export async function PATCH(
         writingTimeMin = (existing.writingTimeMin || 0) + elapsedMin;
       }
       productCreatedAt = completedAt;
+    } else if (
+      isStatusOverride &&
+      (status === "COMPLETED" || status === "APPROVED") &&
+      !existing.completedAt
+    ) {
+      completedAt = new Date();
+      if (!existing.productCreatedAt) {
+        productCreatedAt = completedAt;
+      }
     }
 
     // If country is specified, update product country as well
@@ -587,7 +624,7 @@ export async function PATCH(
     // Convert PENDING -> UPDATED only when the article has a non-empty articleLink
     const resultingArticleLink = articleLink !== undefined ? articleLink : existing.articleLink;
     const hasNonEmptyArticleLink = Boolean(resultingArticleLink && String(resultingArticleLink).trim().length > 0);
-    let effectiveStatus = status;
+    let effectiveStatus = status ? String(status).trim().toUpperCase() : status;
     if (
       hasNonEmptyArticleLink &&
       (effectiveStatus === "PENDING" || (!effectiveStatus && existing.status === "PENDING"))
@@ -605,10 +642,12 @@ export async function PATCH(
         ...(priority !== undefined ? { priority: priority as "LOW" | "MEDIUM" | "HIGH" } : {}),
         ...(specialApprovalRequested !== undefined ? { specialApprovalRequested } : {}),
         ...(specialApprovalRequestReason !== undefined ? { specialApprovalRequestReason } : {}),
-        ...(status === "COMPLETED" ? { specialApprovalRequested: false, specialApprovalRequestReason: null } : {}),
-        ...((status === "IN_PROGRESS" && !existing.startedAt) || flagForUpdate ? { startedAt: new Date() } : {}),
+        ...(["COMPLETED", "APPROVED", "PENDING", "UPDATED", "REDIRECTED"].includes(String(effectiveStatus || ""))
+          ? { specialApprovalRequested: false, specialApprovalRequestReason: null }
+          : {}),
+        ...((effectiveStatus === "IN_PROGRESS" && !existing.startedAt) || flagForUpdate ? { startedAt: new Date() } : {}),
         ...(flagForUpdate ? { specialApprovalRequested: false, specialApprovalRequestReason: null } : {}),
-        ...(status === "REDO" ? { startedAt: null, specialApprovalRequested: false, specialApprovalRequestReason: null } : {}),
+        ...(effectiveStatus === "REDO" ? { startedAt: null, specialApprovalRequested: false, specialApprovalRequestReason: null } : {}),
         ...(redoStarted && existing.status === "REDO" && !existing.startedAt ? { startedAt: new Date() } : {}),
         ...(completedAt ? { completedAt } : {}),
         ...(writingTimeMin !== undefined ? { writingTimeMin } : {}),
@@ -669,7 +708,7 @@ export async function PATCH(
     Promise.all([
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
-      ...(writerId !== undefined && existing.writerId !== updated.writerId
+      ...((writerId !== undefined && existing.writerId !== updated.writerId) || existing.status !== updated.status
         ? [
             delByPattern("history:*"),
             delByPattern("commissions:*"),
@@ -824,10 +863,11 @@ export async function PATCH(
       }
     }
 
-    // Notify Team Lead if Writer started the article (ONLY sent to Team Lead)
+    // Notify Team Lead if Writer started the article (ONLY sent to Team Lead; skipped for direct Super Admin overrides)
     const isStartingArticle =
-      (status === "IN_PROGRESS" && existing.status !== "IN_PROGRESS") ||
-      (redoStarted && existing.status === "REDO" && !existing.startedAt);
+      !isStatusOverride &&
+      ((status === "IN_PROGRESS" && existing.status !== "IN_PROGRESS") ||
+        (redoStarted && existing.status === "REDO" && !existing.startedAt));
 
     if (isStartingArticle) {
       try {
@@ -919,8 +959,8 @@ export async function PATCH(
       }
     }
 
-    // Notify Team Lead if Writer completed the article (ONLY sent to Team Lead)
-    if (status === "COMPLETED" && existing.status !== "COMPLETED") {
+    // Notify Team Lead if Writer completed the article (ONLY sent to Team Lead; skipped for direct Super Admin overrides)
+    if (!isStatusOverride && status === "COMPLETED" && existing.status !== "COMPLETED") {
       try {
         const writerIdToQuery = updated.writerId || existing.writerId || activeUserId;
         if (writerIdToQuery) {
@@ -1008,8 +1048,9 @@ export async function PATCH(
       }
 
       if (changeNotes.length > 0 || notes) {
+        const noteLabel = isStatusOverride ? "Super Admin note" : "Writer remarks";
         const finalNotes = notes
-          ? `${changeNotes.join(", ")}${changeNotes.length > 0 ? ". " : ""}Writer remarks: ${notes}`
+          ? `${changeNotes.join(", ")}${changeNotes.length > 0 ? ". " : ""}${noteLabel}: ${notes}`
           : changeNotes.join(", ");
 
         // If this is ONLY a priority change without other alterations, avoid flooding history:
