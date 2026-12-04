@@ -674,8 +674,8 @@ function NoticeBoardContent() {
 
       {/* Create / Edit Modal */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white dark:bg-slate-900 border border-[#CBCBCB]/80 dark:border-slate-700 rounded-2xl w-full max-w-xl p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 border border-[#CBCBCB]/80 dark:border-slate-700 rounded-2xl w-full max-w-xl p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-[#CBCBCB]/40 dark:border-slate-800">
               <h2 className="text-lg font-bold text-[#4A4A4A] dark:text-white flex items-center gap-2">
                 <Megaphone className="w-5 h-5 text-[#6D8196]" />
@@ -824,8 +824,8 @@ function NoticeBoardContent() {
 
       {/* View Acknowledgments Modal */}
       {viewingAcksNotice && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white dark:bg-slate-900 border border-[#CBCBCB]/80 dark:border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 border border-[#CBCBCB]/80 dark:border-slate-700 rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-[#CBCBCB]/40 dark:border-slate-800">
               <div>
                 <h2 className="text-base font-bold text-[#4A4A4A] dark:text-white flex items-center gap-2">

@@ -3,6 +3,7 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
+import { formatShortId } from "@/lib/utils";
 import {
   User,
   Mail,
@@ -831,7 +832,7 @@ export default function SettingsPage() {
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between py-1 border-b border-slate-100">
                   <span className="text-slate-500 font-medium">User ID</span>
-                  <span className="font-bold text-slate-800">#{session?.user?.id || 1}</span>
+                  <span title={String(session?.user?.id || "")} className="font-bold font-mono text-slate-800">{formatShortId(session?.user?.id || 1)}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-100">
                   <span className="text-slate-500 font-medium">Account Status</span>

@@ -607,7 +607,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
       {/* Sidebar Drawer */}
       <aside
         className={`fixed top-0 bottom-0 left-0 z-50 ${
-          isCollapsed ? "w-64 lg:w-20" : "w-64"
+          isCollapsed ? "w-[min(16rem,85vw)] lg:w-20" : "w-[min(16rem,85vw)] lg:w-64"
         } bg-white dark:bg-slate-900 flex flex-col border-r border-[#CBCBCB]/50 dark:border-slate-800 shadow-xs transition-all duration-300 ease-in-out lg:z-40 lg:translate-x-0 ${
           isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
         }`}
@@ -1037,7 +1037,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
 
       {/* Real-time compact notification banner */}
       {toast && (
-        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:bottom-5 sm:right-5 z-[99999] animate-fadeIn max-w-[380px] mx-auto sm:mx-0 w-auto flex justify-end">
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:bottom-5 sm:right-5 z-[99999] animate-fadeIn max-w-[calc(100vw-2rem)] sm:max-w-[380px] mx-auto sm:mx-0 w-auto flex justify-end">
           <ArchedNotificationCard
             category={toast.category}
             type={toast.type}

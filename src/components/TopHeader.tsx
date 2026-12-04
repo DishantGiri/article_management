@@ -232,7 +232,7 @@ export default function TopHeader({
           >
             {getGreeting()}, {currentUser?.name || "Anjali"}
           </h1>
-          <p className="text-xs text-slate-400 dark:text-slate-400 font-normal truncate">
+          <p className="text-xs text-slate-400 dark:text-slate-400 font-normal line-clamp-2 sm:line-clamp-none sm:truncate">
             {getRoleSubtitle()}
           </p>
         </div>
@@ -242,7 +242,7 @@ export default function TopHeader({
           {extraActions}
 
           {/* Search Pill Input */}
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[140px] sm:flex-initial group">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0 sm:min-w-[140px] sm:flex-initial group">
             <span title="Smart Search: Elasticsearch · Fuzzy · Phonetic (Ctrl+K)" className="pointer-events-none">
               <Search className="w-4 h-4 text-zinc-400 group-focus-within:text-zinc-700 dark:group-focus-within:text-zinc-200 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors" />
             </span>
@@ -656,7 +656,7 @@ export default function TopHeader({
       {/* ─── SUPPORT MODAL ─── */}
       {showSupportModal && (
         <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 max-w-md w-full shadow-2xl space-y-4">
+          <div className="bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 sm:p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 flex items-center justify-center font-bold">
@@ -737,7 +737,7 @@ export default function TopHeader({
       {/* ─── CHANGELOG MODAL ─── */}
       {showChangelogModal && (
         <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 max-w-md w-full shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+          <div className="bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 sm:p-6 max-w-md w-full shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 flex items-center justify-center font-bold">

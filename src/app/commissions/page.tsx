@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
+import { formatShortId } from "@/lib/utils";
 import {
   ReceiptText,
   Search,
@@ -623,7 +624,7 @@ export default function CommissionsPage() {
 
       if (!res.ok) throw new Error("Failed to update status");
 
-      toast.success(`Sale #${saleId} marked as ${nextStatus}!`);
+      toast.success(`Sale ${formatShortId(saleId)} marked as ${nextStatus}!`);
 
       // Update in sales state
       setSales((prev) =>
@@ -944,7 +945,7 @@ export default function CommissionsPage() {
 
   if (!hasLoadedInitial && (status === "loading" || loading)) {
     return (
-      <div className="p-6 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950" suppressHydrationWarning>
+      <div className="p-4 sm:p-6 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950" suppressHydrationWarning>
         <LoadingScreen
           message={status === "loading" ? "Authenticating..." : "Loading commissions dashboard..."}
           subtext={
@@ -1545,8 +1546,8 @@ export default function CommissionsPage() {
                       >
                         {/* Sale ID & Date */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="font-extrabold text-slate-800 dark:text-slate-100">
-                            #{sale.id}
+                          <div title={sale.id} className="font-extrabold font-mono text-slate-800 dark:text-slate-100">
+                            {formatShortId(sale.id)}
                           </div>
                           <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
                             <Calendar className="w-3 h-3 text-slate-400" />
@@ -2443,7 +2444,7 @@ export default function CommissionsPage() {
 
                       {/* Fund Distribution Breakdown (All 6 Pools) */}
                       {brk && (
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800 text-[10px]">
+                        <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-6 gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800 text-[10px]">
                           <div className={`p-2 rounded-xl border text-center transition ${isRedirect ? "bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 shadow-2xs" : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"}`}>
                             <span className="text-slate-400 block font-semibold truncate">Link / PR</span>
                             <span className={`font-extrabold ${isRedirect ? "text-amber-700 dark:text-amber-300 font-black" : "text-sky-600 dark:text-sky-400"}`}>
@@ -2606,13 +2607,13 @@ export default function CommissionsPage() {
 
       {/* ─── MODAL: FULL SALE BREAKDOWN & DETAILS ───────────────────── */}
       {detailsSale && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-black text-[#4A4A4A] dark:text-white">
-                    Sale #{detailsSale.id} Details
+                  <h3 title={detailsSale.id} className="text-base font-black text-[#4A4A4A] dark:text-white">
+                    Sale {formatShortId(detailsSale.id)} Details
                   </h3>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
@@ -2783,8 +2784,8 @@ export default function CommissionsPage() {
 
       {/* ─── MODAL: PRODUCT SALES HISTORY (For By Products view) ──────── */}
       {historyProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-2xl w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 max-w-2xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <h3 className="text-base font-black text-[#4A4A4A] dark:text-white">

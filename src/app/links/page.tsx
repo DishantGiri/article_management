@@ -1195,12 +1195,12 @@ function LinksPageContent() {
                         </span>
                       </td>
                       {/* Added By (fades on hover) */}
-                      <td className="px-3.5 py-3.5 transition-opacity duration-200 group-hover:opacity-0">
+                      <td className="px-3.5 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
                         <span className="text-[13px] font-medium text-slate-600 dark:text-slate-300">{l.addedBy?.name || "-"}</span>
                       </td>
 
                       {/* Modified By (fades on hover) */}
-                      <td className="px-3.5 py-3.5 transition-opacity duration-200 group-hover:opacity-0">
+                      <td className="px-3.5 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
                         {l.updatedBy?.name ? (
                           <span className="text-[11px] font-semibold text-[#3D4F61] dark:text-sky-200 bg-[#6D8196]/10 dark:bg-[#6D8196]/25 px-2 py-0.5 rounded-md border border-[#6D8196]/20 dark:border-[#6D8196]/40">
                             {l.updatedBy.name}
@@ -1212,7 +1212,7 @@ function LinksPageContent() {
 
                       {/* Date & Hover Action Slider Pill (matching product table) */}
                       <td className="px-3.5 py-3.5 relative whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 transition-opacity duration-200 group-hover:opacity-0">
+                        <div className="flex items-center gap-1.5 transition-opacity duration-200 lg:group-hover:opacity-0">
                           <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
                             {new Date(l.addedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                           </span>
@@ -1232,8 +1232,8 @@ function LinksPageContent() {
                           )}
                         </div>
 
-                        {/* Action Slider Pill that opens from the right on row hover */}
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2 z-30 flex items-center gap-2.5 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-md rounded-xl px-3 py-1.5 opacity-0 translate-x-12 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 group-hover:pointer-events-auto transition-all duration-300 ease-out whitespace-nowrap">
+                        {/* Action Slider Pill: visible inline on mobile/touch, hover slide-over on desktop */}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 lg:flex-nowrap lg:mt-0 lg:absolute lg:right-3 lg:top-1/2 lg:-translate-y-1/2 z-30 lg:gap-2.5 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-xs lg:shadow-md rounded-xl px-2.5 lg:px-3 py-1 lg:py-1.5 lg:opacity-0 lg:translate-x-12 lg:pointer-events-none lg:group-hover:opacity-100 lg:group-hover:translate-x-0 lg:group-hover:pointer-events-auto transition-all duration-300 ease-out whitespace-nowrap">
                           {/* Details */}
                           <button
                             type="button"

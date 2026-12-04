@@ -33,6 +33,7 @@ import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { useSession } from "next-auth/react";
+import { formatShortId } from "@/lib/utils";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 interface SiteCategory {
@@ -338,7 +339,7 @@ export default function SiteDetailPage() {
   // Loading Screen
   if (loading) {
     return (
-      <div className="p-6 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950">
+      <div className="p-4 sm:p-6 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950">
         <LoadingScreen
           message="Loading site articles..."
           subtext="Retrieving article records, writer assignments, and live URLs"
@@ -438,8 +439,8 @@ export default function SiteDetailPage() {
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#4A4A4A] dark:text-white">
                   {site.name}
                 </h1>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                  Site ID: #{site.id}
+                <span title={site.id} className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-mono">
+                  Site ID: {formatShortId(site.id)}
                 </span>
                 {roleName === "ADMIN" || roleName === "SUPER_ADMIN" ? (
                   <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 flex items-center gap-1">
@@ -835,8 +836,8 @@ export default function SiteDetailPage() {
                               {art.productCategory}
                             </span>
                             <span className="text-slate-300 dark:text-slate-600">&bull;</span>
-                            <span className="text-slate-400 dark:text-slate-500">
-                              Product ID #{art.productId}
+                            <span title={art.productId} className="text-slate-400 dark:text-slate-500 font-mono">
+                              Product ID {formatShortId(art.productId)}
                             </span>
                           </div>
                         </div>

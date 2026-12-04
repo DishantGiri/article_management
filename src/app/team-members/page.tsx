@@ -251,7 +251,7 @@ export default function TeamMembersPage() {
 
   if (error) {
     return (
-      <div className="p-8 max-w-lg mx-auto my-20 text-center bg-white rounded-2xl border border-rose-200 shadow-sm">
+      <div className="p-5 sm:p-8 max-w-lg mx-3 sm:mx-auto my-8 sm:my-20 text-center bg-white rounded-2xl border border-rose-200 shadow-sm">
         <Users className="w-10 h-10 text-rose-500 mx-auto mb-3" />
         <h2 className="text-base font-bold text-slate-900">Unable to Load Team Analytics</h2>
         <p className="text-xs text-slate-500 mt-1 mb-6">{error}</p>

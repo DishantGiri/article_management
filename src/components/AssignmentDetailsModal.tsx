@@ -46,7 +46,7 @@ import SearchInput from "@/components/SearchInput";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { getCountryFlag, COUNTRY_NAMES } from "@/lib/geo-constants";
 import { cleanOptionalText, cleanUrl, getValidLogGeos, isValidLinkLog } from "@/lib/geo-link-parser";
-import { consolidateLinkLogs } from "@/lib/utils";
+import { consolidateLinkLogs, formatShortId } from "@/lib/utils";
 import { isResearchSite } from "@/lib/researchSiteUtils";
 
 export interface AssignmentProduct {
@@ -824,8 +824,11 @@ export default function AssignmentDetailsModal({
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                   Assignment Details
                 </h2>
-                <span className="text-[11px] font-mono font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                  #{product.id}
+                <span
+                  title={product.id}
+                  className="text-[11px] font-mono font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700"
+                >
+                  {formatShortId(product.id)}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -844,11 +847,11 @@ export default function AssignmentDetailsModal({
         </div>
 
         {/* Modal Scrollable Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800 dark:text-slate-200">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 sm:space-y-6 flex-1 text-slate-800 dark:text-slate-200">
           {/* Product Title & Metadata Section */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex-1 min-w-[240px]">
+              <div className="flex-1 min-w-0 sm:min-w-[240px]">
                 <div className="flex items-center gap-2 group">
                   <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                     {product.name}
@@ -1173,8 +1176,8 @@ export default function AssignmentDetailsModal({
                                 {formatArticleStatusLabel(modalStatus)}
                               </span>
                             </div>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Article ID #{artItem.id} • {artItem.country ? `${artItem.country} edition` : "Assigned for content creation"}
+                            <span title={artItem.id} className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Article ID {formatShortId(artItem.id)} • {artItem.country ? `${artItem.country} edition` : "Assigned for content creation"}
                             </span>
                           </div>
                         </div>
@@ -1788,7 +1791,7 @@ export default function AssignmentDetailsModal({
                             : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
                           }`}
                       >
-                        <span>{log.affiliateName || `Network #${log.id}`}</span>
+                        <span title={log.id}>{log.affiliateName || `Network ${formatShortId(log.id)}`}</span>
                         {log.siteName && (
                           <span
                             className={`text-[9px] px-1.5 py-0.2 rounded font-semibold ${isActive ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
@@ -1987,8 +1990,8 @@ export default function AssignmentDetailsModal({
                     </span>
                   </div>
 
-                  <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
-                    Log #{currentLog.id}
+                  <span title={currentLog.id} className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                    Log {formatShortId(currentLog.id)}
                   </span>
                 </div>
 

@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { getActiveWorkspace, setActiveWorkspace } from "@/lib/workspace";
 import { normalizeArticleStatus } from "@/lib/article-status";
+import { formatShortId } from "@/lib/utils";
 import {
   Package,
   Clock,
@@ -526,7 +527,7 @@ export default function DashboardPage() {
 
   if (!data) {
     return (
-      <div className="p-8 max-w-lg mx-auto text-center space-y-4 my-12 bg-white rounded-2xl border border-rose-100 shadow-sm" suppressHydrationWarning>
+      <div className="p-4 sm:p-8 max-w-lg mx-auto text-center space-y-4 my-8 sm:my-12 bg-white rounded-2xl border border-rose-100 shadow-sm" suppressHydrationWarning>
         <div className="w-12 h-12 bg-rose-50 text-rose-500 rounded-xl flex items-center justify-center mx-auto">
           <AlertTriangle className="w-6 h-6" />
         </div>
@@ -849,8 +850,8 @@ export default function DashboardPage() {
 
       {/* ─── MODAL: INDIVIDUAL UNPAID COMMISSION BREAKDOWN ────────── */}
       {showCommissionDetailsModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-5 animate-scaleIn">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 max-w-lg w-full shadow-2xl space-y-5 animate-scaleIn max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 flex items-center justify-center">
@@ -2976,7 +2977,7 @@ function WriterFocusStudio({
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>{art.product?.name}</span>
-                    <span className="text-[10px] opacity-75 font-mono">#{art.id}</span>
+                    <span title={art.id} className="text-[10px] opacity-75 font-mono">{formatShortId(art.id)}</span>
                     {art.startedAt && (
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" title="Revision Started" />
                     )}
@@ -3016,7 +3017,7 @@ function WriterFocusStudio({
                 >
                   <span className={`w-2 h-2 rounded-full ${isRedo ? "bg-rose-400" : "bg-emerald-400"} animate-pulse`} />
                   <span>{art.product?.name}</span>
-                  <span className="text-[10px] opacity-75 font-mono">#{art.id}</span>
+                  <span title={art.id} className="text-[10px] opacity-75 font-mono">{formatShortId(art.id)}</span>
                   {isRedo ? (
                     <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${isSelected ? "bg-rose-700 text-white" : "bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300"}`}>
                       {art.startedAt ? "Revising" : "Revision"}
@@ -3325,8 +3326,8 @@ function WriterActiveFocusWorkspace({
               )}
             </div>
 
-            <span className="text-[11px] font-mono font-bold text-slate-400 dark:text-slate-500">
-              ART-#{article.id}
+            <span title={article.id} className="text-[11px] font-mono font-bold text-slate-400 dark:text-slate-500">
+              ART-{formatShortId(article.id)}
             </span>
           </div>
 
@@ -3933,8 +3934,8 @@ function WriterActiveFocusWorkspace({
 
       {/* Special Approval Modal */}
       {showApprovalModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4 border border-slate-100 dark:border-slate-800 animate-scaleIn">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-4 sm:p-6 space-y-4 border border-slate-100 dark:border-slate-800 animate-scaleIn max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-slate-900 dark:text-white">Request Special Approval (Move to Pending)</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
               Cannot complete this article right now? Explain why below. Once your Team Lead approves, this article moves to <strong>Pending</strong> so you can write other articles and continue this one anytime.
@@ -3964,8 +3965,8 @@ function WriterActiveFocusWorkspace({
 
       {/* Report Link Issue Modal */}
       {reportingLink && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4 border border-slate-100 dark:border-slate-800 animate-scaleIn">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-4 sm:p-6 space-y-4 border border-slate-100 dark:border-slate-800 animate-scaleIn max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-rose-500" />
@@ -4418,7 +4419,7 @@ function WriterAvailableAssignments({
                 value={searchQuery}
                 onChange={handleSearchChange}
                 placeholder="Search name, slug, site..."
-                className="min-w-[200px] flex-1 sm:w-60 sm:flex-initial"
+                className="w-full sm:w-60 sm:flex-initial sm:min-w-[200px]"
               />
 
               {/* Site Filter */}
@@ -4541,8 +4542,8 @@ function WriterAvailableAssignments({
                             <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-500" /> High Priority
                           </span>
                         ) : (
-                          <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200/60 dark:border-slate-800">
-                            #{a.product.id}
+                          <span title={a.product.id} className="text-[10px] font-mono text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-200/60 dark:border-slate-800">
+                            {formatShortId(a.product.id)}
                           </span>
                         )}
                       </div>

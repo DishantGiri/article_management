@@ -3,6 +3,7 @@
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useRouter, useParams } from "next/navigation";
+import { formatShortId } from "@/lib/utils";
 import {
   FileText,
   LayoutGrid,
@@ -651,7 +652,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
 
   if (!article) {
     return (
-      <div className="p-8 max-w-xl mx-auto my-20 text-center bg-white rounded-2xl border border-rose-200 shadow-sm">
+      <div className="p-5 sm:p-8 max-w-xl mx-auto my-8 sm:my-20 mx-3 sm:mx-auto text-center bg-white rounded-2xl border border-rose-200 shadow-sm">
         <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
         <h2 className="text-base font-bold text-slate-900">Article Access Denied or Not Found</h2>
         <p className="text-xs text-slate-500 mt-1 mb-6">
@@ -787,7 +788,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-400">
             <Link href="/articles" className="hover:text-slate-700 dark:hover:text-slate-200 transition">Articles</Link>
             <span>/</span>
-            <span className="text-slate-700 dark:text-slate-100 font-bold truncate max-w-[200px] sm:max-w-none">{product.name || `Article #${article.id}`}</span>
+            <span className="text-slate-700 dark:text-slate-100 font-bold truncate max-w-[200px] sm:max-w-none">{product.name || `Article ${formatShortId(article.id)}`}</span>
           </div>
         </div>
 
@@ -906,7 +907,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
 
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                {product.name || `Article #${article.id}`}
+                {product.name || `Article ${formatShortId(article.id)}`}
               </h1>
               <p className="text-xs text-slate-400 font-medium mt-1 flex flex-wrap items-center gap-2">
                 <span>Added by {product.addedBy?.name || "Team"}</span>

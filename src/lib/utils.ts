@@ -5,6 +5,25 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/**
+ * Formats long CUIDs as compact `#...xxxxx` (last 5 chars by default) while keeping
+ * short numeric/human IDs as `#<id>`.
+ */
+export function formatShortId(
+  id: string | number | null | undefined,
+  tailChars = 5,
+  withHash = true
+): string {
+  if (id === null || id === undefined) return "";
+  const raw = String(id).trim();
+  if (!raw) return "";
+  const prefix = withHash ? "#" : "";
+  if (raw.length <= Math.max(8, tailChars + 2)) {
+    return `${prefix}${raw}`;
+  }
+  return `${prefix}...${raw.slice(-tailChars)}`;
+}
+
 export function generateSlug(text: string): string {
   if (!text) return "";
   return text

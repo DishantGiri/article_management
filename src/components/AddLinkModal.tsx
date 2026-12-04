@@ -11,6 +11,7 @@ import toast from "react-hot-toast";
 import { LATAM_CODES, COUNTRY_NAMES, getGeoDisplayName, getCountryFlag } from "@/lib/geo-constants";
 import { isResearchSite } from "@/lib/researchSiteUtils";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { formatShortId } from "@/lib/utils";
 
 interface Product {
   id: string;
@@ -201,7 +202,7 @@ export default function AddLinkModal({
       return {
         productId: p.id,
         siteId: p.site.id,
-        siteName: p.site.name || `Site #${p.site.id}`,
+        siteName: p.site.name || `Site ${formatShortId(p.site.id)}`,
         siteUrl: p.site.url,
         hasLogs,
         linkCount,
@@ -1248,8 +1249,8 @@ export default function AddLinkModal({
 
                 <div className="text-right shrink-0 pl-3">
                   <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 block">ID on {selectedProduct.site?.name || "Site"}</span>
-                  <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                    #{selectedProduct.id}
+                  <span title={selectedProduct.id} className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {formatShortId(selectedProduct.id)}
                   </span>
                 </div>
               </div>
@@ -1852,8 +1853,8 @@ export default function AddLinkModal({
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   Site: <span className="text-blue-600 dark:text-blue-400">{selectedProduct.site?.name || "Unassigned"}</span>
-                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                    Product ID: #{selectedProduct.id}
+                  <span title={selectedProduct.id} className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                    Product ID: {formatShortId(selectedProduct.id)}
                   </span>
                 </h3>
               </div>

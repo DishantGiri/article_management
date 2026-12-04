@@ -428,17 +428,17 @@ export default function UserLinksView({
       {/* Filter and Control Bar */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0 sm:min-w-[280px]">
             {/* Search Input */}
             <SearchInput
               value={searchInput}
               onChange={setSearchInput}
               placeholder="Search user, product, site, or affiliate..."
-              className="flex-1 min-w-[220px]"
+              className="w-full sm:flex-1 sm:min-w-[220px]"
             />
 
             {/* Filter by Specific User */}
-            <div className="w-48 shrink-0">
+            <div className="w-full sm:w-48 shrink-0">
               <CustomSelect
                 value={selectedUserFilter}
                 onChange={(val) => {
@@ -789,7 +789,7 @@ export default function UserLinksView({
                                 {/* URLs & Routing Columns */}
                                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-wrap md:flex-nowrap shrink-0">
                                   {/* Affiliate Link with Country Selector */}
-                                  <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1 min-w-[200px] max-w-[280px]">
+                                  <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1 w-full sm:w-auto sm:min-w-[200px] sm:max-w-[280px]">
                                     <div className="flex items-center justify-between gap-1 text-[10px]">
                                       <span className="font-bold text-slate-600 dark:text-slate-300 truncate">
                                         {activeAffiliateName}

@@ -416,7 +416,7 @@ function CommissionSettingsContent() {
 
   if (!hasLoadedInitial && (loading || status === "loading")) {
     return (
-      <div className="p-6 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950">
+      <div className="p-4 sm:p-6 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950">
         <LoadingScreen
           message="Loading commission settings..."
           subtext="Retrieving Nutra and E-Commerce commission configurations"

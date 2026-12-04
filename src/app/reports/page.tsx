@@ -457,7 +457,7 @@ export default function ReportsPage() {
                   value: String(u.id),
                   label: `${u.name} (${u.role ? u.role.replace("_", " ") : "NO ROLE"})`,
                 }))}
-                className="w-full sm:w-auto min-w-[200px]"
+                className="w-full sm:w-auto min-w-0 sm:min-w-[200px]"
                 triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl border border-[#CBCBCB] bg-white text-xs font-bold text-[#4A4A4A] hover:border-[#6D8196] shadow-2xs cursor-pointer"
                 portal={true}
               />

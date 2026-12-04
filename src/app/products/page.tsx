@@ -1477,7 +1477,7 @@ function ProductsPageContent() {
                         </td>
 
                         {/* Added By (fades on hover) */}
-                        <td className="px-4 py-3.5 transition-opacity duration-200 group-hover:opacity-0">
+                        <td className="px-4 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
                           <span className="text-xs font-medium text-slate-600 dark:text-slate-300 block">{p.addedBy?.name || "-"}</span>
                           {p.addedBy?.role && (
                             <span className="text-[10px] text-slate-400 block">({p.addedBy.role.replace(/_/g, " ")})</span>
@@ -1495,7 +1495,7 @@ function ProductsPageContent() {
                         </td>
 
                         {/* Links (fades on hover) */}
-                        <td className="px-4 py-3.5 text-center transition-opacity duration-200 group-hover:opacity-0">
+                        <td className="px-4 py-3.5 text-center transition-opacity duration-200 lg:group-hover:opacity-0">
                           {(() => {
                             const validLogs = (p.linkLogs || []).filter((l: any) => isValidLinkLog(l));
                             const geoCodes = Array.from(
@@ -1521,12 +1521,12 @@ function ProductsPageContent() {
 
                         {/* Date & Hover Action Slider */}
                         <td className="px-4 py-3.5 relative whitespace-nowrap">
-                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 transition-opacity duration-200 group-hover:opacity-0">
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 transition-opacity duration-200 lg:group-hover:opacity-0">
                             {formatTableDate(p.addedAt)}
                           </span>
 
-                          {/* Action Slider Pill that opens from the right on row hover */}
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 flex items-center gap-3.5 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-md rounded-xl px-3.5 py-1.5 opacity-0 translate-x-12 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 group-hover:pointer-events-auto transition-all duration-300 ease-out whitespace-nowrap">
+                          {/* Action Slider Pill: visible inline on mobile/touch, hover slide-over on desktop */}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2.5 lg:flex-nowrap lg:mt-0 lg:absolute lg:right-4 lg:top-1/2 lg:-translate-y-1/2 z-30 lg:gap-3.5 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-xs lg:shadow-md rounded-xl px-2.5 lg:px-3.5 py-1 lg:py-1.5 lg:opacity-0 lg:translate-x-12 lg:pointer-events-none lg:group-hover:opacity-100 lg:group-hover:translate-x-0 lg:group-hover:pointer-events-auto transition-all duration-300 ease-out whitespace-nowrap">
                             {/* Preview */}
                             <button
                               type="button"
@@ -1813,7 +1813,7 @@ function ProductsPageContent() {
                             <span className="text-xs text-slate-400 dark:text-slate-500 italic">Not submitted</span>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 transition-opacity duration-200 group-hover:opacity-0">
+                        <td className="px-4 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
                           <span
                             className="text-xs font-medium text-slate-500 dark:text-slate-400"
                             title={a.startedAt ? "Article Write Date" : "Last Updated"}
@@ -1823,14 +1823,14 @@ function ProductsPageContent() {
                         </td>
                         <td className="px-4 py-3.5 relative whitespace-nowrap">
                           <span
-                            className="text-xs font-medium text-slate-500 dark:text-slate-400 transition-opacity duration-200 group-hover:opacity-0"
+                            className="text-xs font-medium text-slate-500 dark:text-slate-400 transition-opacity duration-200 lg:group-hover:opacity-0"
                             title={a.completedAt || a.productCreatedAt ? "Publish Date" : "Product Added Date"}
                           >
                             {formatTableDate(a.completedAt || a.productCreatedAt || a.product?.addedAt)}
                           </span>
 
-                          {/* Slider Action pill on hover */}
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 flex items-center gap-3.5 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-md rounded-xl px-3.5 py-1.5 opacity-0 translate-x-12 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 group-hover:pointer-events-auto transition-all duration-300 ease-out whitespace-nowrap">
+                          {/* Slider Action pill: visible inline on mobile/touch, hover slide-over on desktop */}
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2.5 lg:flex-nowrap lg:mt-0 lg:absolute lg:right-4 lg:top-1/2 lg:-translate-y-1/2 z-30 lg:gap-3.5 bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 shadow-xs lg:shadow-md rounded-xl px-2.5 lg:px-3.5 py-1 lg:py-1.5 lg:opacity-0 lg:translate-x-12 lg:pointer-events-none lg:group-hover:opacity-100 lg:group-hover:translate-x-0 lg:group-hover:pointer-events-auto transition-all duration-300 ease-out whitespace-nowrap">
                             {status === "IN_PROGRESS" || status === "REDO" ? (
                               <button
                                 onClick={() => { router.push("/#writer-tracker"); }}
@@ -1944,8 +1944,8 @@ function ProductsPageContent() {
         const hasAnyBeforeRemark = linkLogsWithRemarks.length > 0;
 
         return (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fadeIn">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 border border-slate-100 dark:border-slate-800 animate-scaleIn max-h-[92vh] overflow-y-auto">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4 animate-fadeIn">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg p-4 sm:p-6 space-y-4 border border-slate-100 dark:border-slate-800 animate-scaleIn max-h-[92vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-xs">

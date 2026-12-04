@@ -631,7 +631,7 @@ export default function AffiliatesPage() {
 
   if (!hasLoadedInitial && (loading || status === "loading")) {
     return (
-      <div className="min-h-screen bg-[#FAF9F5] dark:bg-slate-950 p-8 flex items-center justify-center">
+      <div className="min-h-screen bg-[#FAF9F5] dark:bg-slate-950 p-4 sm:p-8 flex items-center justify-center">
         <LoadingScreen message="Loading affiliate insights & products..." size="lg" />
       </div>
     );
@@ -647,7 +647,7 @@ export default function AffiliatesPage() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div>
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#6D8196]/15 dark:bg-[#6D8196]/30 border border-[#6D8196]/30 dark:border-[#6D8196]/50 flex items-center justify-center text-[#3D4F61] dark:text-sky-300">
@@ -1715,9 +1715,9 @@ export default function AffiliatesPage() {
 
       {/* ADD / EDIT AFFILIATE NETWORK MODAL (with Multi-Select Owners Dropdown) */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 overflow-visible">
-            <div className="px-6 py-4 bg-[#4A4A4A] dark:bg-slate-800 text-white flex items-center justify-between rounded-t-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-3 sm:p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 overflow-visible max-h-[92vh] flex flex-col">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#4A4A4A] dark:bg-slate-800 text-white flex items-center justify-between rounded-t-2xl shrink-0">
               <h2 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
                 <Tag className="w-4 h-4" />
                 <span>{editingAffiliate ? "Edit Affiliate Network & Owners" : "Add New Affiliate Network"}</span>
@@ -1734,7 +1734,7 @@ export default function AffiliatesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveAffiliate} className="p-6 space-y-4">
+            <form onSubmit={handleSaveAffiliate} className="p-4 sm:p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-1.5">
                   Affiliate Network Name
@@ -1895,9 +1895,9 @@ export default function AffiliatesPage() {
 
       {/* ADD / EDIT AFFILIATE OWNER ONLY MODAL */}
       {showOwnerModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-4 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="px-6 py-4 bg-indigo-700 dark:bg-indigo-900 text-white flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-3 sm:p-4 animate-fadeIn">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-800 overflow-hidden max-h-[92vh] overflow-y-auto">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-indigo-700 dark:bg-indigo-900 text-white flex items-center justify-between">
               <h2 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
                 <UserCheck className="w-4 h-4" />
                 <span>{editingOwner ? "Edit Affiliate Owner" : "Create Affiliate Owner"}</span>
@@ -1914,7 +1914,7 @@ export default function AffiliatesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveOwner} className="p-6 space-y-4">
+            <form onSubmit={handleSaveOwner} className="p-4 sm:p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-1.5">
                   Affiliate Owner Name

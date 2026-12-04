@@ -838,38 +838,229 @@ export default function UserManualTab() {
     return own.length > 0 ? own : [userActiveRole];
   }, [isGlobalViewer, showAllRoles, assignedRolesSet, userActiveRole]);
 
-  // Filter manual sections + status tables using Fuse.js library
+  const isSearching = Boolean(searchQuery.trim());
+
+  const matchesManualQuery = (fields: (string | null | undefined)[], query: string): boolean => {
+    const trimmed = query.trim().toLowerCase();
+    if (!trimmed) return true;
+    const clean = fields.filter((f): f is string => Boolean(f && f.trim()));
+    if (clean.length === 0) return false;
+    const joined = clean.join(" ").toLowerCase();
+    if (joined.includes(trimmed)) return true;
+    const tokens = trimmed.split(/\s+/).filter(Boolean);
+    if (tokens.length > 1 && tokens.every((t) => joined.includes(t))) return true;
+    return fuzzyMatchAny(clean, query);
+  };
+
+  // Filter manual sections, pages, checklist, pipeline stages, and status tables
+  const sectionMatchesQuery = (sec: ManualSection, roleLabel: string, query: string) =>
+    matchesManualQuery(
+      [
+        roleLabel,
+        sec.title,
+        sec.summary,
+        sec.badge,
+        sec.quickLink?.label,
+        sec.quickLink?.href,
+        ...sec.steps.flatMap((s) => [s.title, s.detail]),
+        ...(sec.tips || []),
+      ],
+      query
+    );
+
   const filteredSections = useMemo(() => {
     if (!searchQuery.trim()) return activeManual.sections;
     return activeManual.sections.filter((sec) =>
-      fuzzyMatchAny(
-        [
-          sec.title,
-          sec.summary,
-          sec.badge,
-          ...sec.steps.flatMap((s) => [s.title, s.detail]),
-          ...(sec.tips || []),
-        ],
-        searchQuery
-      )
+      sectionMatchesQuery(sec, activeManual.label, searchQuery)
     );
-  }, [activeManual.sections, searchQuery]);
+  }, [activeManual.sections, activeManual.label, searchQuery]);
+
+  const otherRoleSectionMatches = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const results: Array<{ role: RoleManualData; section: ManualSection }> = [];
+    for (const rKey of ROLE_ORDER) {
+      if (rKey === selectedRole) continue;
+      const roleData = ROLE_MANUALS[rKey];
+      if (!roleData) continue;
+      for (const sec of roleData.sections) {
+        if (sectionMatchesQuery(sec, roleData.label, searchQuery)) {
+          results.push({ role: roleData, section: sec });
+        }
+      }
+    }
+    return results;
+  }, [selectedRole, searchQuery]);
+
+  const filteredAccessiblePages = useMemo(() => {
+    if (!searchQuery.trim()) return activeManual.accessiblePages;
+    return activeManual.accessiblePages.filter((pg) =>
+      matchesManualQuery([pg.label, pg.href, pg.note], searchQuery)
+    );
+  }, [activeManual.accessiblePages, searchQuery]);
+
+  const filteredChecklist = useMemo(() => {
+    if (!searchQuery.trim()) return activeManual.dailyChecklist;
+    return activeManual.dailyChecklist.filter((item) =>
+      matchesManualQuery([item], searchQuery)
+    );
+  }, [activeManual.dailyChecklist, searchQuery]);
+
+  const filteredPipelineStages = useMemo(() => {
+    if (!searchQuery.trim()) return PIPELINE_STAGES;
+    return PIPELINE_STAGES.filter((stage) =>
+      matchesManualQuery([stage.step, stage.title, stage.owner, stage.desc], searchQuery)
+    );
+  }, [searchQuery]);
 
   const filteredArticleStatuses = useMemo(() => {
     if (!searchQuery.trim()) return ARTICLE_STATUS_DOCS;
-    return ARTICLE_STATUS_DOCS.filter((s) => fuzzyMatchAny([s.status, s.meaning], searchQuery));
+    return ARTICLE_STATUS_DOCS.filter((s) =>
+      matchesManualQuery([s.status, s.meaning], searchQuery)
+    );
   }, [searchQuery]);
 
   const filteredLinkStatuses = useMemo(() => {
     if (!searchQuery.trim()) return LINK_STATUS_DOCS;
-    return LINK_STATUS_DOCS.filter((s) => fuzzyMatchAny([s.status, s.meaning], searchQuery));
+    return LINK_STATUS_DOCS.filter((s) =>
+      matchesManualQuery([s.status, s.meaning], searchQuery)
+    );
   }, [searchQuery]);
+
+  const matchesOverview = useMemo(() => {
+    if (!searchQuery.trim()) return true;
+    return (
+      matchesManualQuery([activeManual.label, activeManual.tagline, activeManual.overview], searchQuery) ||
+      filteredAccessiblePages.length > 0
+    );
+  }, [activeManual.label, activeManual.tagline, activeManual.overview, filteredAccessiblePages.length, searchQuery]);
+
+  const matchesShortcuts = useMemo(() => {
+    if (!searchQuery.trim()) return true;
+    return matchesManualQuery(
+      [
+        "Smart Search Elasticsearch Fuse.js Ctrl+K Win+K Cmd+K Esc",
+        "Workspace Role Switcher Sidebar multi-role",
+        "Quick Navigation Preferences Ctrl+P Cmd+P Settings Dark Light theme alert sounds",
+      ],
+      searchQuery
+    );
+  }, [searchQuery]);
+
+  const totalSearchMatches =
+    filteredSections.length +
+    otherRoleSectionMatches.length +
+    filteredAccessiblePages.length +
+    filteredChecklist.length +
+    filteredPipelineStages.length +
+    filteredArticleStatuses.length +
+    filteredLinkStatuses.length +
+    (matchesShortcuts && isSearching ? 1 : 0);
 
   const toggleSection = (id: string) => {
     setExpandedSections((prev) => ({
       ...prev,
       [id]: !(prev[id] ?? true),
     }));
+  };
+
+  const renderSectionCard = (
+    sec: ManualSection,
+    opts?: { keyPrefix?: string; roleMeta?: RoleManualData }
+  ) => {
+    const key = opts?.keyPrefix ? `${opts.keyPrefix}-${sec.id}` : sec.id;
+    const isOpen = isSearching ? true : (expandedSections[sec.id] ?? true);
+    const RoleIcon = opts?.roleMeta?.icon;
+    return (
+      <div
+        key={key}
+        className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs overflow-hidden"
+      >
+        <div
+          onClick={() => toggleSection(sec.id)}
+          className="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition select-none"
+        >
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              {opts?.roleMeta && RoleIcon && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedRole(opts.roleMeta!.key);
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border cursor-pointer hover:opacity-85 transition ${opts.roleMeta.badgeClass}`}
+                  title={`Switch to ${opts.roleMeta.label} Guide`}
+                >
+                  <RoleIcon className="w-3 h-3" />
+                  <span>{opts.roleMeta.label}</span>
+                </button>
+              )}
+              <h4 className="text-sm sm:text-base font-extrabold text-[#4A4A4A] dark:text-white">
+                {sec.title}
+              </h4>
+              {sec.badge && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#6D8196]/15 text-[#3D4F61] dark:text-sky-300 border border-[#6D8196]/25">
+                  {sec.badge}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#737373] dark:text-slate-400">{sec.summary}</p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {sec.quickLink && (
+              <Link
+                href={sec.quickLink.href}
+                onClick={(e) => e.stopPropagation()}
+                className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#6D8196]/10 hover:bg-[#6D8196]/20 text-[#3D4F61] dark:text-sky-300 text-xs font-bold transition"
+              >
+                <span>{sec.quickLink.label}</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            )}
+            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center">
+              {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </div>
+          </div>
+        </div>
+
+        {isOpen && (
+          <div className="px-4 sm:px-5 pb-5 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+              {sec.steps.map((st, idx) => (
+                <div
+                  key={idx}
+                  className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1"
+                >
+                  <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                    {st.title}
+                  </h5>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {st.detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {sec.tips && sec.tips.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/50 space-y-1.5">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 block">
+                  Helpful Tips
+                </span>
+                <ul className="space-y-1 text-xs text-blue-800 dark:text-blue-200">
+                  {sec.tips.map((tip, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -965,325 +1156,331 @@ export default function UserManualTab() {
         </div>
       </div>
 
-      {/* ─── ROLE OVERVIEW & DAILY CHECKLIST ───────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#6D8196]" />
-            <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
-              Role Responsibilities & Access
-            </h3>
+      {/* ─── SEARCH RESULTS BANNER (SHOWN ABOVE THE FOLD WHEN SEARCHING) ── */}
+      {isSearching && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#6D8196]/35 dark:border-sky-800/60 px-4 py-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-extrabold text-[#4A4A4A] dark:text-white">
+              Search results for &ldquo;{searchQuery.trim()}&rdquo;:
+            </span>
+            <span className="px-2 py-0.5 rounded-full font-bold bg-[#6D8196]/15 text-[#3D4F61] dark:text-sky-300">
+              {filteredSections.length} in {activeManual.label}
+            </span>
+            {otherRoleSectionMatches.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                {otherRoleSectionMatches.length} in other roles
+              </span>
+            )}
+            {(filteredArticleStatuses.length + filteredLinkStatuses.length) > 0 && (
+              <span className="px-2 py-0.5 rounded-full font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                {filteredArticleStatuses.length + filteredLinkStatuses.length} statuses
+              </span>
+            )}
           </div>
-          <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-slate-300 leading-relaxed">
-            {activeManual.overview}
+          <button
+            type="button"
+            onClick={() => setSearchQuery("")}
+            className="text-xs font-bold text-[#6D8196] dark:text-sky-400 hover:underline cursor-pointer"
+          >
+            Clear Search
+          </button>
+        </div>
+      )}
+
+      {isSearching && totalSearchMatches === 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
+          <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
+            No manual sections, statuses, or workflows match &ldquo;{searchQuery.trim()}&rdquo;.
           </p>
-
-          <div className="pt-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2.5">
-              Pages Available for {activeManual.label}
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {activeManual.accessiblePages.map((pg) => (
-                <Link
-                  key={pg.href + pg.label}
-                  href={pg.href}
-                  className="p-3 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#6D8196] transition group flex items-start justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-[#6D8196] dark:group-hover:text-sky-400 block">
-                      {pg.label}
-                    </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">
-                      {pg.note}
-                    </span>
-                  </div>
-                  <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#6D8196] shrink-0 mt-0.5" />
-                </Link>
-              ))}
-            </div>
-          </div>
+          <p className="text-xs text-slate-400">
+            Try keywords like &ldquo;pending&rdquo;, &ldquo;writer&rdquo;, &ldquo;link&rdquo;, &ldquo;commission&rdquo;, &ldquo;backup&rdquo;, or &ldquo;redo&rdquo;.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSearchQuery("")}
+            className="mt-2 inline-flex items-center px-3.5 py-1.5 rounded-xl bg-[#6D8196] text-white text-xs font-bold hover:bg-[#5A6D81] transition cursor-pointer"
+          >
+            Clear Search
+          </button>
         </div>
+      )}
 
-        {/* Daily Checklist */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center gap-2">
-            <ListChecks className="w-4 h-4 text-emerald-600" />
-            <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
-              Daily Quick Checklist
-            </h3>
-          </div>
-          <ul className="space-y-2.5">
-            {activeManual.dailyChecklist.map((item, idx) => (
-              <li
-                key={idx}
-                className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed"
-              >
-                <span className="w-5 h-5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-[10px] font-extrabold shrink-0 mt-0.5">
-                  {idx + 1}
-                </span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* ─── END-TO-END WORKFLOW PIPELINE ──────────────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Workflow className="w-4 h-4 text-[#6D8196]" />
-            <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
-              End-to-End Platform Workflow
-            </h3>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-400">
-            Stages involving <strong className="text-[#6D8196] dark:text-sky-400">{activeManual.label}</strong> are highlighted
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-          {PIPELINE_STAGES.map((stage, idx) => {
-            const isRoleInvolved = stage.roles.includes(selectedRole);
-            return (
-              <div
-                key={stage.step}
-                className={`relative p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2 ${
-                  isRoleInvolved
-                    ? `${stage.color} ring-2 ring-[#6D8196]/25 shadow-2xs`
-                    : "bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 opacity-75"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1.5">
-                    <span className="text-[10px] font-black uppercase tracking-widest opacity-75">
-                      Stage {stage.step}
-                    </span>
-                    {isRoleInvolved && (
-                      <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-white/70 dark:bg-slate-900/70 uppercase">
-                        Active
-                      </span>
-                    )}
-                  </div>
-                  <h4 className="text-xs font-extrabold leading-snug">{stage.title}</h4>
-                  <p className="text-[11px] opacity-85 mt-1 leading-relaxed">{stage.desc}</p>
-                </div>
-                <div className="pt-2 border-t border-current/10 flex items-center justify-between text-[10px] font-bold">
-                  <span className="truncate">{stage.owner}</span>
-                  {idx < PIPELINE_STAGES.length - 1 && (
-                    <ArrowRight className="w-3 h-3 hidden md:block shrink-0 opacity-60" />
-                  )}
-                </div>
+      {/* ─── DETAILED ROLE WORKFLOW SECTIONS (PRIORITIZED FIRST WHEN SEARCHING) */}
+      {(!isSearching || filteredSections.length > 0 || otherRoleSectionMatches.length > 0) && (
+        <div className="space-y-4">
+          {(!isSearching || filteredSections.length > 0) && (
+            <>
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#6D8196]" />
+                  <span>Step-by-Step Functions & Workflows ({activeManual.label})</span>
+                </h3>
+                {isSearching && (
+                  <span className="text-xs font-semibold text-slate-500">
+                    {filteredSections.length} matching guide section{filteredSections.length !== 1 ? "s" : ""}
+                  </span>
+                )}
               </div>
-            );
-          })}
-        </div>
-      </div>
 
-      {/* ─── DETAILED ROLE WORKFLOW SECTIONS ───────────────────────────── */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#6D8196]" />
-            <span>Step-by-Step Functions & Workflows ({activeManual.label})</span>
-          </h3>
-          {searchQuery && (
-            <span className="text-xs font-semibold text-slate-500">
-              {filteredSections.length} matching guide section{filteredSections.length !== 1 ? "s" : ""}
-            </span>
+              {filteredSections.length === 0 ? (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    No guide sections match &ldquo;{searchQuery}&rdquo; in {activeManual.label}.
+                  </p>
+                </div>
+              ) : (
+                filteredSections.map((sec) => renderSectionCard(sec))
+              )}
+            </>
+          )}
+
+          {isSearching && otherRoleSectionMatches.length > 0 && (
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider flex items-center gap-2">
+                  <Users className="w-4 h-4 text-indigo-500" />
+                  <span>Matching Guides in Other Roles</span>
+                </h3>
+                <span className="text-xs font-semibold text-slate-500">
+                  {otherRoleSectionMatches.length} match{otherRoleSectionMatches.length !== 1 ? "es" : ""}
+                </span>
+              </div>
+              <div className="space-y-3">
+                {otherRoleSectionMatches.map(({ role, section }) =>
+                  renderSectionCard(section, { keyPrefix: role.key, roleMeta: role })
+                )}
+              </div>
+            </div>
           )}
         </div>
+      )}
 
-        {filteredSections.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center">
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              No guide sections match &ldquo;{searchQuery}&rdquo; for {activeManual.label}.
-            </p>
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="mt-2 text-xs font-bold text-[#6D8196] hover:underline cursor-pointer"
-            >
-              Clear Search
-            </button>
+      {/* ─── ROLE OVERVIEW & DAILY CHECKLIST ───────────────────────────── */}
+      {(!isSearching || matchesOverview || filteredChecklist.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {(!isSearching || matchesOverview) && (
+            <div className={`${!isSearching || filteredChecklist.length > 0 ? "lg:col-span-2" : "lg:col-span-3"} bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4`}>
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#6D8196]" />
+                <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
+                  Role Responsibilities & Access
+                </h3>
+              </div>
+              <p className="text-xs sm:text-sm text-[#5A5A5A] dark:text-slate-300 leading-relaxed">
+                {activeManual.overview}
+              </p>
+
+              {filteredAccessiblePages.length > 0 && (
+                <div className="pt-2">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2.5">
+                    Pages Available for {activeManual.label}
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {filteredAccessiblePages.map((pg) => (
+                      <Link
+                        key={pg.href + pg.label}
+                        href={pg.href}
+                        className="p-3 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 hover:border-[#6D8196] transition group flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-[#6D8196] dark:group-hover:text-sky-400 block">
+                            {pg.label}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug block mt-0.5">
+                            {pg.note}
+                          </span>
+                        </div>
+                        <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#6D8196] shrink-0 mt-0.5" />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Daily Checklist */}
+          {(!isSearching || filteredChecklist.length > 0) && (
+            <div className={`${!isSearching || matchesOverview ? "" : "lg:col-span-3"} bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4`}>
+              <div className="flex items-center gap-2">
+                <ListChecks className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
+                  Daily Quick Checklist
+                </h3>
+              </div>
+              <ul className="space-y-2.5">
+                {filteredChecklist.map((item, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-[10px] font-extrabold shrink-0 mt-0.5">
+                      {idx + 1}
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── END-TO-END WORKFLOW PIPELINE ──────────────────────────────── */}
+      {(!isSearching || filteredPipelineStages.length > 0) && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Workflow className="w-4 h-4 text-[#6D8196]" />
+              <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
+                End-to-End Platform Workflow
+              </h3>
+            </div>
+            <span className="text-[11px] font-semibold text-slate-400">
+              Stages involving <strong className="text-[#6D8196] dark:text-sky-400">{activeManual.label}</strong> are highlighted
+            </span>
           </div>
-        ) : (
-          filteredSections.map((sec) => {
-            const isOpen = expandedSections[sec.id] ?? true;
-            return (
-              <div
-                key={sec.id}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs overflow-hidden"
-              >
+
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+            {filteredPipelineStages.map((stage, idx) => {
+              const isRoleInvolved = stage.roles.includes(selectedRole);
+              return (
                 <div
-                  onClick={() => toggleSection(sec.id)}
-                  className="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition select-none"
+                  key={stage.step}
+                  className={`relative p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2 ${
+                    isRoleInvolved
+                      ? `${stage.color} ring-2 ring-[#6D8196]/25 shadow-2xs`
+                      : "bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 opacity-75"
+                  }`}
                 >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="text-sm sm:text-base font-extrabold text-[#4A4A4A] dark:text-white">
-                        {sec.title}
-                      </h4>
-                      {sec.badge && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-[#6D8196]/15 text-[#3D4F61] dark:text-sky-300 border border-[#6D8196]/25">
-                          {sec.badge}
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-widest opacity-75">
+                        Stage {stage.step}
+                      </span>
+                      {isRoleInvolved && (
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-white/70 dark:bg-slate-900/70 uppercase">
+                          Active
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#737373] dark:text-slate-400">{sec.summary}</p>
+                    <h4 className="text-xs font-extrabold leading-snug">{stage.title}</h4>
+                    <p className="text-[11px] opacity-85 mt-1 leading-relaxed">{stage.desc}</p>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {sec.quickLink && (
-                      <Link
-                        href={sec.quickLink.href}
-                        onClick={(e) => e.stopPropagation()}
-                        className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#6D8196]/10 hover:bg-[#6D8196]/20 text-[#3D4F61] dark:text-sky-300 text-xs font-bold transition"
-                      >
-                        <span>{sec.quickLink.label}</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                  <div className="pt-2 border-t border-current/10 flex items-center justify-between text-[10px] font-bold">
+                    <span className="truncate">{stage.owner}</span>
+                    {idx < filteredPipelineStages.length - 1 && (
+                      <ArrowRight className="w-3 h-3 hidden md:block shrink-0 opacity-60" />
                     )}
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center">
-                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </div>
                   </div>
                 </div>
-
-                {isOpen && (
-                  <div className="px-4 sm:px-5 pb-5 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                      {sec.steps.map((st, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1"
-                        >
-                          <h5 className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                            {st.title}
-                          </h5>
-                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                            {st.detail}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    {sec.tips && sec.tips.length > 0 && (
-                      <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/50 space-y-1.5">
-                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-300 block">
-                          Helpful Tips
-                        </span>
-                        <ul className="space-y-1 text-xs text-blue-800 dark:text-blue-200">
-                          {sec.tips.map((tip, i) => (
-                            <li key={i} className="flex items-start gap-2">
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
-                              <span>{tip}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ─── STATUS REFERENCE TABLES ───────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 shadow-xs space-y-3">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#6D8196]" />
-            <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
-              Article Status Reference
-            </h3>
-          </div>
-          <div className="space-y-2">
-            {filteredArticleStatuses.map((item) => (
-              <div
-                key={item.status}
-                className="p-2.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3"
-              >
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 mt-0.5 ${item.color}`}
-                >
-                  {item.status}
-                </span>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {item.meaning}
-                </p>
+      {(!isSearching || filteredArticleStatuses.length > 0 || filteredLinkStatuses.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {(!isSearching || filteredArticleStatuses.length > 0) && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 shadow-xs space-y-3">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#6D8196]" />
+                <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
+                  Article Status Reference
+                </h3>
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="space-y-2">
+                {filteredArticleStatuses.map((item) => (
+                  <div
+                    key={item.status}
+                    className="p-2.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3"
+                  >
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 mt-0.5 ${item.color}`}
+                    >
+                      {item.status}
+                    </span>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {item.meaning}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 shadow-xs space-y-3">
-          <div className="flex items-center gap-2">
-            <Link2 className="w-4 h-4 text-emerald-600" />
-            <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
-              Link Status Reference
-            </h3>
-          </div>
-          <div className="space-y-2">
-            {filteredLinkStatuses.map((item) => (
-              <div
-                key={item.status}
-                className="p-2.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3"
-              >
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 mt-0.5 ${item.color}`}
-                >
-                  {item.status}
-                </span>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {item.meaning}
-                </p>
+          {(!isSearching || filteredLinkStatuses.length > 0) && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 shadow-xs space-y-3">
+              <div className="flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-emerald-600" />
+                <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
+                  Link Status Reference
+                </h3>
               </div>
-            ))}
-          </div>
+              <div className="space-y-2">
+                {filteredLinkStatuses.map((item) => (
+                  <div
+                    key={item.status}
+                    className="p-2.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800 flex items-start gap-3"
+                  >
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 mt-0.5 ${item.color}`}
+                    >
+                      {item.status}
+                    </span>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {item.meaning}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* ─── PLATFORM ESSENTIALS, SEARCH & KEYBOARD SHORTCUTS ──────────── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center gap-2">
-          <Keyboard className="w-4 h-4 text-[#6D8196]" />
-          <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
-            Search, Workspace Switching & Shortcuts
-          </h3>
+      {matchesShortcuts && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#CBCBCB]/60 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2">
+            <Keyboard className="w-4 h-4 text-[#6D8196]" />
+            <h3 className="text-sm font-bold text-[#4A4A4A] dark:text-white uppercase tracking-wider">
+              Search, Workspace Switching & Shortcuts
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1">
+              <span className="font-extrabold text-slate-800 dark:text-slate-100 block">
+                Smart Search (Elasticsearch + Fuse.js)
+              </span>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                Short queries (1–4 chars) match prefixes/acronyms precisely; 5+ char queries support fuzzy typo tolerance. Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Ctrl + K</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Win + K</kbd> (<kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">⌘ + K</kbd>) to jump directly to any search box, and <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Esc</kbd> inside any search box to clear it.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1">
+              <span className="font-extrabold text-slate-800 dark:text-slate-100 block">
+                Workspace Role Switcher
+              </span>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                If an Admin granted you site-specific roles (e.g., Writer on one site and Linker on another), switch active views anytime using the workspace switcher in the Sidebar.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1">
+              <span className="font-extrabold text-slate-800 dark:text-slate-100 block">
+                Quick Navigation & Preferences
+              </span>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Ctrl + P</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Cmd + P</kbd> to jump to Settings. Customize Dark/Light theme, alert sounds, and landing page across tabs above.
+              </p>
+            </div>
+          </div>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <div className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1">
-            <span className="font-extrabold text-slate-800 dark:text-slate-100 block">
-              Smart Search (Elasticsearch + Fuse.js)
-            </span>
-            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              Short queries (1–4 chars) match prefixes/acronyms precisely; 5+ char queries support fuzzy typo tolerance. Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Ctrl + K</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Win + K</kbd> (<kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">⌘ + K</kbd>) to jump directly to any search box, and <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Esc</kbd> inside any search box to clear it.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1">
-            <span className="font-extrabold text-slate-800 dark:text-slate-100 block">
-              Workspace Role Switcher
-            </span>
-            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              If an Admin granted you site-specific roles (e.g., Writer on one site and Linker on another), switch active views anytime using the workspace switcher in the Sidebar.
-            </p>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1">
-            <span className="font-extrabold text-slate-800 dark:text-slate-100 block">
-              Quick Navigation & Preferences
-            </span>
-            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Ctrl + P</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 font-mono text-[10px]">Cmd + P</kbd> to jump to Settings. Customize Dark/Light theme, alert sounds, and landing page across tabs above.
-            </p>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

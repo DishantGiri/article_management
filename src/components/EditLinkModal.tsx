@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import FormattedRemarks from "@/components/FormattedRemarks";
 import CustomSelect from "@/components/CustomSelect";
 import SearchInput from "@/components/SearchInput";
+import { formatShortId } from "@/lib/utils";
 import {
   Link2,
   Building2,
@@ -824,7 +825,7 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
             </div>
             <div>
               <h2 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-                <span>Edit Link Log #{link.id}</span>
+                <span title={link.id}>Edit Link Log {formatShortId(link.id)}</span>
                 {selectedProduct && (
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-white border border-white/20">
                     Site: {selectedProduct.site?.name || "Unassigned"}
@@ -878,8 +879,8 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
                   Locked to Link Log
                 </span>
                 {selectedProduct && (
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    ID: <strong className="text-slate-800 dark:text-slate-200">#{selectedProduct.id}</strong>
+                  <span title={selectedProduct.id} className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    ID: <strong className="text-slate-800 dark:text-slate-200 font-mono">{formatShortId(selectedProduct.id)}</strong>
                   </span>
                 )}
               </div>
@@ -1396,8 +1397,8 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
                 <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                   Site: <span className="text-blue-600 dark:text-blue-400">{selectedProduct.site?.name || "Unassigned"}</span>
-                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                    Product ID: #{selectedProduct.id}
+                  <span title={selectedProduct.id} className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                    Product ID: {formatShortId(selectedProduct.id)}
                   </span>
                 </h3>
               </div>

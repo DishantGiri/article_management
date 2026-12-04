@@ -254,7 +254,7 @@ function CalendarContent() {
 
   if (loading && !data) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-[#FAF9F5]">
+      <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#FAF9F5]">
         <LoadingScreen
           message="Loading Work History Calendar..."
           subtext="Fetching activity timelines and calculating working days"
@@ -667,7 +667,7 @@ export default function CalendarPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center p-6 bg-[#FAF9F5] dark:bg-slate-950">
+        <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#FAF9F5] dark:bg-slate-950">
           <LoadingScreen message="Loading Work History Calendar..." size="md" />
         </div>
       }

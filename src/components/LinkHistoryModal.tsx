@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X, Clock, User, Link, ShoppingBag, Info, ShieldAlert, AlertTriangle } from "lucide-react";
+import { formatShortId } from "@/lib/utils";
 
 interface LinkHistoryModalProps {
   isOpen: boolean;
@@ -119,8 +120,8 @@ export default function LinkHistoryModal({ isOpen, onClose, linkLog }: LinkHisto
         {/* Header */}
         <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-850">
           <div>
-            <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/50 dark:border-indigo-800/60 px-2 py-0.5 rounded-full">
-              Link log ID: #{linkLog.id}
+            <span title={linkLog.id} className="text-[10px] font-bold text-indigo-600 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/50 dark:border-indigo-800/60 px-2 py-0.5 rounded-full">
+              Link log ID: {formatShortId(linkLog.id)}
             </span>
             <h2 className="text-base font-bold text-slate-900 dark:text-white mt-1">
               History: {linkLog.affiliateName}

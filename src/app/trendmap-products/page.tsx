@@ -1527,7 +1527,7 @@ export default function TrendmapProductsPage() {
                         {/* Catalog Status & Hover Actions Overlay */}
                         <td className="py-3 px-3 whitespace-nowrap text-right relative w-[200px] pr-4">
                           {/* Default Status Badge (fades out subtly on row hover to let actions take over) */}
-                          <div className="flex items-center justify-end transition-opacity duration-150 group-hover:opacity-0">
+                          <div className="flex items-center justify-end transition-opacity duration-150 lg:group-hover:opacity-0">
                             {isAdded ? (
                               <div
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-teal-100 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
@@ -1544,8 +1544,8 @@ export default function TrendmapProductsPage() {
                             )}
                           </div>
 
-                          {/* Action options overlay (appears right here overriding the row when hovered) */}
-                          <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex items-center gap-1 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-1.5 py-1 rounded-xl shadow-md border border-zinc-200 dark:border-zinc-700 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-all duration-150 pointer-events-none group-hover:pointer-events-auto">
+                          {/* Action options: visible inline on mobile/touch, hover overlay on desktop */}
+                          <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1 lg:mt-0 lg:flex-nowrap lg:absolute lg:right-3 lg:top-1/2 lg:-translate-y-1/2 z-20 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-1.5 py-1 rounded-xl shadow-xs lg:shadow-md border border-zinc-200 dark:border-zinc-700 lg:opacity-0 lg:group-hover:opacity-100 focus-within:opacity-100 transition-all duration-150 lg:pointer-events-none lg:group-hover:pointer-events-auto">
                             {/* Preview Opportunity */}
                             <button
                               type="button"

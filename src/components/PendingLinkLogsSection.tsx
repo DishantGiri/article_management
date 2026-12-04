@@ -18,6 +18,7 @@ import {
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import SearchInput from "@/components/SearchInput";
 import { isResearchSite } from "@/lib/researchSiteUtils";
+import { formatShortId } from "@/lib/utils";
 
 interface PendingProduct {
   id: string;
@@ -149,8 +150,11 @@ function GroupedProductCard({
               <span>{group.items.length} Sites</span>
             </span>
           ) : (
-            <span className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md shrink-0">
-              #{group.items[0]?.id}
+            <span
+              title={group.items[0]?.id}
+              className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md shrink-0"
+            >
+              {formatShortId(group.items[0]?.id)}
             </span>
           )}
         </div>
@@ -175,8 +179,11 @@ function GroupedProductCard({
                   <span className="truncate font-bold">{selectedItem?.site?.name || "Select site"}</span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0 ml-1.5">
-                  <span className="text-[10px] font-mono text-slate-400 bg-white dark:bg-slate-800 px-1 py-0.2 rounded border border-[#CBCBCB]/60 dark:border-slate-600">
-                    #{selectedItem?.id}
+                  <span
+                    title={selectedItem?.id}
+                    className="text-[10px] font-mono text-slate-400 bg-white dark:bg-slate-800 px-1 py-0.2 rounded border border-[#CBCBCB]/60 dark:border-slate-600"
+                  >
+                    {formatShortId(selectedItem?.id)}
                   </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
@@ -223,8 +230,11 @@ function GroupedProductCard({
                             )}
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                              #{item.id}
+                            <span
+                              title={item.id}
+                              className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded"
+                            >
+                              {formatShortId(item.id)}
                             </span>
                             {onAddLink && (
                               <button
@@ -295,7 +305,7 @@ function GroupedProductCard({
                       <span className="truncate font-medium text-[#4A4A4A] dark:text-slate-200 text-[11px]">
                         {item.site?.name || "Unassigned"}
                       </span>
-                      <span className="text-[9px] font-mono text-slate-400">#{item.id}</span>
+                      <span title={item.id} className="text-[9px] font-mono text-slate-400">{formatShortId(item.id)}</span>
                     </div>
                     {onAddLink && (
                       <button
@@ -409,7 +419,7 @@ function GroupedProductRow({
             {group.items.length} Sites
           </span>
         ) : (
-          <span className="text-xs font-bold text-slate-400 shrink-0">#{group.items[0]?.id}</span>
+          <span title={group.items[0]?.id} className="text-xs font-bold font-mono text-slate-400 shrink-0">{formatShortId(group.items[0]?.id)}</span>
         )}
       </div>
 
@@ -428,8 +438,11 @@ function GroupedProductRow({
             >
               <Building2 className="w-3.5 h-3.5 text-[#6D8196] shrink-0" />
               <span className="truncate max-w-[100px]">{selectedItem?.site?.name || "Select"}</span>
-              <span className="text-[9px] font-mono text-slate-400 bg-white dark:bg-slate-800 px-1 py-0.2 rounded border border-[#CBCBCB]/60">
-                #{selectedItem?.id}
+              <span
+                title={selectedItem?.id}
+                className="text-[9px] font-mono text-slate-400 bg-white dark:bg-slate-800 px-1 py-0.2 rounded border border-[#CBCBCB]/60"
+              >
+                {formatShortId(selectedItem?.id)}
               </span>
               <ChevronDown
                 className={`w-3 h-3 text-slate-400 transition-transform ${
@@ -473,8 +486,11 @@ function GroupedProductRow({
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-                            #{item.id}
+                          <span
+                            title={item.id}
+                            className="text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded"
+                          >
+                            {formatShortId(item.id)}
                           </span>
                           {onAddLink && (
                             <button
@@ -815,8 +831,11 @@ export default function PendingLinkLogsSection({
                               <span className="truncate">{p.site?.name || "No Site"}</span>
                             </div>
                           </div>
-                          <span className="text-[10px] font-semibold text-slate-400 bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md flex-shrink-0">
-                            #{p.id}
+                          <span
+                            title={p.id}
+                            className="text-[10px] font-semibold font-mono text-slate-400 bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded-md flex-shrink-0"
+                          >
+                            {formatShortId(p.id)}
                           </span>
                         </div>
 
@@ -840,7 +859,7 @@ export default function PendingLinkLogsSection({
                         className="p-2.5 px-4 flex items-center justify-between gap-4 hover:bg-[#FAF9F5] dark:hover:bg-slate-800 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="text-xs font-bold text-slate-400">#{p.id}</span>
+                          <span title={p.id} className="text-xs font-bold font-mono text-slate-400 shrink-0">{formatShortId(p.id)}</span>
                           <span
                             className="text-xs font-bold text-[#4A4A4A] dark:text-slate-100 truncate"
                             title={p.name}

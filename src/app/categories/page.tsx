@@ -12,7 +12,7 @@ export default function CategoriesPage() {
   }, [router]);
 
   return (
-    <div className="p-8 min-h-screen bg-[#FAF9F5] flex items-center justify-center">
+    <div className="p-4 sm:p-8 min-h-screen bg-[#FAF9F5] flex items-center justify-center">
       <LoadingScreen message="Redirecting to Product Types and Categories..." size="md" />
     </div>
   );

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "react-hot-toast";
+import { formatShortId } from "@/lib/utils";
 import {
   X,
   Globe,
@@ -313,8 +314,8 @@ export default function DuplicateProductPreviewModal({
                   Existing in Catalog
                 </span>
                 {data?.baseProductId && (
-                  <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
-                    #{data.baseProductId}
+                  <span title={data.baseProductId} className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                    {formatShortId(data.baseProductId)}
                   </span>
                 )}
               </div>
