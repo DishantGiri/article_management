@@ -25,6 +25,35 @@ export async function GET(
     const productId = id?.trim() || "";
     const searchName = req.nextUrl.searchParams.get("name")?.trim();
 
+    const userId = String(session.user.id);
+    const userRole = (session.user.role || "").toUpperCase();
+    const rawRoles: string[] = Array.isArray((session.user as any)?.roles)
+      ? (session.user as any).roles
+      : [];
+    const normalizedUserRoles = Array.from(
+      new Set([...rawRoles, userRole].filter(Boolean).map((r) => String(r).toUpperCase()))
+    );
+    const requestedRole =
+      req.nextUrl.searchParams.get("role") ||
+      req.nextUrl.searchParams.get("viewRole") ||
+      req.cookies.get("active_workspace_role")?.value;
+    const effectiveRole =
+      requestedRole &&
+      (normalizedUserRoles.includes(requestedRole.toUpperCase()) ||
+        userRole === "SUPER_ADMIN" ||
+        userRole === "ADMIN")
+        ? requestedRole.toUpperCase()
+        : userRole;
+
+    let allowedSiteIds: string[] | undefined = undefined;
+    if (effectiveRole === "WRITER" || effectiveRole === "TEAM_LEAD") {
+      const accesses = await prisma.siteAccess.findMany({
+        where: { userId },
+        select: { siteId: true },
+      });
+      allowedSiteIds = accesses.map((a) => a.siteId);
+    }
+
     type BaseProductWithIncludes = {
       id: string;
       name: string;
@@ -85,10 +114,11 @@ export async function GET(
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    // Retrieve all active publishing sites (excluding internal Product Research catalog)
+    // Retrieve active publishing sites (restricted to assigned SiteAccess for WRITER / TEAM_LEAD)
     const allSites = await prisma.site.findMany({
       where: {
         name: { notIn: ["Product Research", "Product Research Hub"] },
+        ...(allowedSiteIds !== undefined ? { id: { in: allowedSiteIds } } : {}),
       },
       orderBy: { name: "asc" },
       select: {
@@ -101,7 +131,7 @@ export async function GET(
       },
     });
 
-    // Find all products that match this product's name
+    // Find all products that match this product's name (scoped by SiteAccess when applicable)
     const trimmedName = baseProduct.name.trim();
     const existingProducts = await prisma.product.findMany({
       where: {
@@ -110,6 +140,7 @@ export async function GET(
           { name: trimmedName.toLowerCase() },
           { name: trimmedName.toUpperCase() },
         ],
+        ...(allowedSiteIds !== undefined ? { siteId: { in: allowedSiteIds } } : {}),
       },
       include: {
         site: { select: { id: true, name: true, url: true } },
@@ -230,8 +261,13 @@ export async function GET(
       };
     });
 
-    const totalSites = allSites.length;
-    const availableCount = siteAvailability.filter((s) => s.isAvailable).length;
+    const scopedAvailability =
+      effectiveRole === "WRITER"
+        ? siteAvailability.filter((s) => s.isAvailable)
+        : siteAvailability;
+
+    const totalSites = scopedAvailability.length;
+    const availableCount = scopedAvailability.filter((s) => s.isAvailable).length;
 
     const baseResearchedMatch = baseProduct.remarks?.match(/Researched by:\s*([^.\n,]+)/i)?.[1]?.trim();
     let baseResearcher = baseResearchedMatch || (baseProduct.addedBy?.role === "PRODUCT_RESEARCHER" ? baseProduct.addedBy.name : null);
@@ -267,7 +303,7 @@ export async function GET(
       totalSites,
       availableCount,
       missingCount: totalSites - availableCount,
-      sites: siteAvailability,
+      sites: scopedAvailability,
       product: {
         id: baseProduct.id,
         name: baseProduct.name,

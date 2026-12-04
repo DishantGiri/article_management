@@ -59,8 +59,9 @@ interface Product {
   addedBy: { id?: string; name: string; role?: string };
   updatedBy?: { id?: string; name: string; role?: string } | null;
   updatedAt?: string | null;
-  article?: { id: string; status: string; country?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null };
-  articles?: Array<{ id: string; status: string; country?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null }>;
+  article?: { id: string; status: string; country?: string | null; writerId?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null };
+  articles?: Array<{ id: string; status: string; country?: string | null; writerId?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null }>;
+  siteArticles?: Array<{ id: string; status: string; country?: string | null; writerId?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null; productId?: string; siteId?: string; siteName?: string }>;
   linkLogs?: any[];
 }
 
@@ -440,8 +441,21 @@ function ProductsPageContent() {
                   article: {
                     id: updated.id,
                     status: nextStatus,
+                    writerId: updated.writer?.id || null,
                     writer: updated.writer,
                   },
+                  articles: Array.isArray(p.articles)
+                    ? p.articles.map((art) =>
+                        art.id === updated.id
+                          ? {
+                              ...art,
+                              status: nextStatus,
+                              writerId: updated.writer?.id || null,
+                              writer: updated.writer,
+                            }
+                          : art
+                      )
+                    : p.articles,
                 }
               : p
           );
@@ -705,9 +719,25 @@ function ProductsPageContent() {
 
   // Deduplicate products so each product appears only ONCE ("dont splite like that only one product")
   const collapsedProducts = useMemo(() => {
+    const collectRowSiteArticles = (row: Product) => {
+      const list =
+        Array.isArray(row.articles) && row.articles.length > 0
+          ? row.articles
+          : row.article
+          ? [row.article]
+          : [];
+      return list.map((art) => ({
+        ...art,
+        productId: row.id,
+        siteId: row.siteId || row.site?.id,
+        siteName: row.site?.name,
+      }));
+    };
+
     const map = new Map<string, Product>();
     for (const p of filtered) {
       const key = (p.name || "").trim().toLowerCase() || `id-${p.id}`;
+      const rowSiteArticles = collectRowSiteArticles(p);
       if (!map.has(key)) {
         const taggedLogs = (p.linkLogs || [])
           .filter((l: any) => isValidLinkLog(l))
@@ -722,6 +752,7 @@ function ProductsPageContent() {
           country: cleanOptionalText(p.country),
           linkLogs: taggedLogs,
           allProductIds: [p.id],
+          siteArticles: rowSiteArticles,
         });
       } else {
         const existing = map.get(key)!;
@@ -736,6 +767,9 @@ function ProductsPageContent() {
         const mergedLinkLogs = [...(existing.linkLogs || []), ...taggedIncoming];
         const uniqueLinkLogs = Array.from(new Map(mergedLinkLogs.map((l) => [l.id, l])).values());
         const mergedProductIds = Array.from(new Set([...(existing.allProductIds || [existing.id]), p.id]));
+        const mergedSiteArticles = Array.from(
+          new Map([...(existing.siteArticles || []), ...rowSiteArticles].map((sa) => [sa.id, sa])).values()
+        );
         const prevMissing = existing.missingCount;
         const currMissing = p.missingCount;
         const resolvedMissing =
@@ -746,6 +780,7 @@ function ProductsPageContent() {
         map.set(key, {
           ...existing,
           allProductIds: mergedProductIds,
+          siteArticles: mergedSiteArticles,
           availableCount: Math.max(existing.availableCount ?? 0, p.availableCount ?? 0),
           missingCount: resolvedMissing,
           linkLogs: uniqueLinkLogs,
@@ -1516,64 +1551,112 @@ function ProductsPageContent() {
                             )}
 
                             {/* Writer: Write / Taken */}
-                            {(activeRole === "WRITER" || activeRole === "TEAM_LEAD") && (
-                              <button
-                                type="button"
-                                disabled={status !== "PENDING"}
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  if (!p.article || status !== "PENDING") return;
-                                  const pendingArticlesCount = Array.isArray(p.articles)
-                                    ? p.articles.filter((art: any) => normalizeArticleStatus(art.status, art.articleLink) === "PENDING").length
-                                    : 1;
-                                  if ((p.availableCount || 0) > 1 || pendingArticlesCount > 1) {
-                                    setSelectedProduct(p);
-                                    toast(
-                                      pendingArticlesCount > 1
-                                        ? "This product has multiple article slots (e.g. EN / DE). Please choose which slot to write from the details modal."
-                                        : "This product is published on multiple sites. Please choose which site you want to write on from the site cards.",
-                                      { icon: "🌐" }
-                                    );
-                                    return;
-                                  }
-                                  try {
-                                    const uId = session?.user?.id || 1;
-                                    const res = await fetch(`/api/articles/${p.article.id}`, {
-                                      method: "PATCH",
-                                      headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({ status: "IN_PROGRESS", writerId: uId, callerId: uId }),
-                                    });
-                                    if (res.ok) {
-                                      toast.success("Started! Navigating to tracker...");
-                                      refreshProductsData(false);
-                                      router.push("/#writer-tracker");
-                                    } else {
-                                      const err = await res.json();
-                                      toast.error(err.error || "Failed to start writing");
+                            {(activeRole === "WRITER" || activeRole === "TEAM_LEAD") && (() => {
+                              const myUserId = String(session?.user?.id || "");
+                              const rowSiteArticles =
+                                Array.isArray(p.siteArticles) && p.siteArticles.length > 0
+                                  ? p.siteArticles
+                                  : Array.isArray(p.articles) && p.articles.length > 0
+                                  ? p.articles.map((art: any) => ({
+                                      ...art,
+                                      productId: p.id,
+                                      siteId: p.siteId || p.site?.id,
+                                      siteName: p.site?.name,
+                                    }))
+                                  : p.article
+                                  ? [
+                                      {
+                                        ...p.article,
+                                        productId: p.id,
+                                        siteId: p.siteId || p.site?.id,
+                                        siteName: p.site?.name,
+                                      },
+                                    ]
+                                  : [];
+
+                              const startableArticles = rowSiteArticles.filter((art: any) => {
+                                const artNorm = normalizeArticleStatus(art.status, art.articleLink);
+                                if (artNorm !== "PENDING") return false;
+                                const assignedId = String(art.writerId || art.writer?.id || "");
+                                if (assignedId && (!myUserId || assignedId !== myUserId)) return false;
+                                const sameProductId = art.productId || p.id;
+                                const heldSiblingOnSameProduct = Boolean(
+                                  myUserId &&
+                                    rowSiteArticles.some(
+                                      (other: any) =>
+                                        (other.productId || p.id) === sameProductId &&
+                                        other.id !== art.id &&
+                                        String(other.writerId || other.writer?.id || "") === myUserId &&
+                                        ["IN_PROGRESS", "COMPLETED", "APPROVED", "REDO"].includes(
+                                          normalizeArticleStatus(other.status, other.articleLink)
+                                        )
+                                    )
+                                );
+                                return !heldSiblingOnSameProduct;
+                              });
+
+                              const canWriteFromRow = startableArticles.length > 0;
+
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={!canWriteFromRow}
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    if (!canWriteFromRow) return;
+                                    if (startableArticles.length > 1) {
+                                      setSelectedProduct(p);
+                                      const distinctSiteCount = new Set(
+                                        startableArticles.map((sa: any) => sa.siteId || sa.productId)
+                                      ).size;
+                                      toast(
+                                        distinctSiteCount > 1
+                                          ? "This product is available on multiple sites. Please choose which site you want to write on from the site cards."
+                                          : "This product has multiple article slots (e.g. EN / DE). Please choose which slot to write from the site cards.",
+                                        { icon: "🌐" }
+                                      );
+                                      return;
                                     }
-                                  } catch (err: any) {
-                                    toast.error(err.message || "Failed to start writing");
-                                  }
-                                }}
-                                className={`inline-flex items-center gap-1.5 text-xs font-semibold transition ${
-                                  status === "PENDING"
-                                    ? "text-teal-600 hover:text-teal-700 cursor-pointer"
-                                    : "text-slate-400 cursor-not-allowed"
-                                }`}
-                              >
-                                {status === "PENDING" ? (
-                                  <>
-                                    <PlayCircle className="w-3.5 h-3.5 text-teal-600" />
-                                    <span>Write</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Lock className="w-3.5 h-3.5 text-slate-400" />
-                                    <span>Taken</span>
-                                  </>
-                                )}
-                              </button>
-                            )}
+                                    const targetArticle = startableArticles[0];
+                                    try {
+                                      const uId = session?.user?.id || 1;
+                                      const res = await fetch(`/api/articles/${targetArticle.id}`, {
+                                        method: "PATCH",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ status: "IN_PROGRESS", writerId: uId, callerId: uId }),
+                                      });
+                                      if (res.ok) {
+                                        toast.success("Started! Navigating to tracker...");
+                                        refreshProductsData(false);
+                                        router.push("/#writer-tracker");
+                                      } else {
+                                        const err = await res.json();
+                                        toast.error(err.error || "Failed to start writing");
+                                      }
+                                    } catch (err: any) {
+                                      toast.error(err.message || "Failed to start writing");
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 text-xs font-semibold transition ${
+                                    canWriteFromRow
+                                      ? "text-teal-600 hover:text-teal-700 cursor-pointer"
+                                      : "text-slate-400 cursor-not-allowed"
+                                  }`}
+                                >
+                                  {canWriteFromRow ? (
+                                    <>
+                                      <PlayCircle className="w-3.5 h-3.5 text-teal-600" />
+                                      <span>Write</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                                      <span>Taken</span>
+                                    </>
+                                  )}
+                                </button>
+                              );
+                            })()}
 
                             {/* Edit */}
                             {canAddProduct && (

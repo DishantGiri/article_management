@@ -38,6 +38,7 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Lock,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import FormattedRemarks, { formatRemarkDate } from "@/components/FormattedRemarks";
@@ -279,6 +280,9 @@ export default function AssignmentDetailsModal({
   const [siteFilterTab, setSiteFilterTab] = useState<"all" | "available" | "missing">("all");
   const [siteSearchQuery, setSiteSearchQuery] = useState<string>("");
 
+  const activeUserId = String(currentUserId || session?.user?.id || "");
+  const isWriterView = currentUserRole === "WRITER";
+  const canWriteArticle = currentUserRole === "WRITER" || currentUserRole === "TEAM_LEAD";
   const canManageSites =
     currentUserRole === "LINKER" ||
     currentUserRole === "ADMIN" ||
@@ -302,7 +306,8 @@ export default function AssignmentDetailsModal({
     if (!product?.id) return;
     if (!silent) setLoadingSites(true);
     try {
-      const res = await fetch(`/api/products/${product.id}/site-availability`);
+      const roleQuery = currentUserRole ? `?role=${encodeURIComponent(currentUserRole)}` : "";
+      const res = await fetch(`/api/products/${product.id}/site-availability${roleQuery}`);
       if (res.ok) {
         const data = await res.json();
         setSiteAvailability(data.sites || []);
@@ -312,7 +317,7 @@ export default function AssignmentDetailsModal({
     } finally {
       if (!silent) setLoadingSites(false);
     }
-  }, [product?.id]);
+  }, [product?.id, currentUserRole]);
 
   useEffect(() => {
     fetchSiteAvailability();
@@ -482,16 +487,72 @@ export default function AssignmentDetailsModal({
   const availableCount = siteAvailability.filter((s) => s.isAvailable).length;
   const missingCount = siteAvailability.length - availableCount;
 
+  const isSlotStartableForUser = useCallback(
+    (
+      slot: { id: string; status: string; articleLink?: string | null; writerId?: string | null },
+      siteArts: Array<{ id: string; status: string; articleLink?: string | null; writerId?: string | null }>
+    ) => {
+      const norm = normalizeArticleStatus(slot.status, slot.articleLink);
+      if (norm !== "PENDING") return false;
+      if (slot.writerId && (!activeUserId || String(slot.writerId) !== activeUserId)) return false;
+      const heldSameSite = Boolean(
+        activeUserId &&
+          siteArts.some(
+            (other) =>
+              other.id !== slot.id &&
+              String(other.writerId || "") === activeUserId &&
+              ["IN_PROGRESS", "COMPLETED", "APPROVED", "REDO"].includes(
+                normalizeArticleStatus(other.status, other.articleLink)
+              )
+          )
+      );
+      return !heldSameSite;
+    },
+    [activeUserId]
+  );
+
+  const startableSlotsFromSites = useMemo(() => {
+    const slots: Array<{
+      id: string;
+      siteId: string;
+      siteName: string;
+      country: string | null;
+      writerId: string | null;
+    }> = [];
+    for (const s of siteAvailability) {
+      if (!s.isAvailable) continue;
+      const siteArts =
+        s.product?.articles && s.product.articles.length > 0
+          ? s.product.articles
+          : s.product?.article
+          ? [s.product.article]
+          : [];
+      for (const slot of siteArts) {
+        if (isSlotStartableForUser(slot, siteArts)) {
+          slots.push({
+            id: slot.id,
+            siteId: s.siteId,
+            siteName: s.siteName,
+            country: slot.country || null,
+            writerId: slot.writerId || null,
+          });
+        }
+      }
+    }
+    return slots;
+  }, [siteAvailability, isSlotStartableForUser]);
+
   const filteredSites = useMemo(() => {
     return siteAvailability.filter((s) => {
+      if (isWriterView && !s.isAvailable) return false;
       if (siteFilterTab === "available" && !s.isAvailable) return false;
-      if (siteFilterTab === "missing" && s.isAvailable) return false;
+      if (!isWriterView && siteFilterTab === "missing" && s.isAvailable) return false;
       if (siteSearchQuery.trim()) {
         return fuzzyMatchAny([s.siteName, s.siteUrl], siteSearchQuery);
       }
       return true;
     });
-  }, [siteAvailability, siteFilterTab, siteSearchQuery]);
+  }, [siteAvailability, siteFilterTab, siteSearchQuery, isWriterView]);
 
   const linkLogs = useMemo(() => {
     const prodIdToSiteName = new Map<string, string>();
@@ -1153,11 +1214,15 @@ export default function AssignmentDetailsModal({
                   >
                     {loadingSites
                       ? "Checking..."
+                      : isWriterView
+                      ? `${availableCount} Assigned ${availableCount === 1 ? "Site" : "Sites"}`
                       : `${availableCount} of ${siteAvailability.length} Sites Published`}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Track which network websites have this product and assign it to missing sites
+                  {isWriterView
+                    ? "Track your assigned websites for this product and start writing on available pending slots"
+                    : "Track which network websites have this product and assign it to missing sites"}
                 </p>
               </div>
 
@@ -1211,18 +1276,20 @@ export default function AssignmentDetailsModal({
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   Available ({availableCount})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setSiteFilterTab("missing")}
-                  className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 ${
-                    siteFilterTab === "missing"
-                      ? "bg-slate-200/70 dark:bg-slate-750 text-slate-800 dark:text-slate-200 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  Not Added ({missingCount})
-                </button>
+                {!isWriterView && (
+                  <button
+                    type="button"
+                    onClick={() => setSiteFilterTab("missing")}
+                    className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 ${
+                      siteFilterTab === "missing"
+                        ? "bg-slate-200/70 dark:bg-slate-750 text-slate-800 dark:text-slate-200 shadow-2xs"
+                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                    Not Added ({missingCount})
+                  </button>
+                )}
               </div>
 
               {siteAvailability.length > 4 && (
@@ -1491,8 +1558,8 @@ export default function AssignmentDetailsModal({
                               </Link>
                             )}
 
-                            {/* Site-Specific Start Writing buttons for Writer / Team Lead (per article slot, e.g. EN & DE) */}
-                            {(currentUserRole === "WRITER" || currentUserRole === "TEAM_LEAD") &&
+                            {/* Site-Specific Start Writing / Taken badges for Writer / Team Lead (per article slot, e.g. EN & DE) */}
+                            {canWriteArticle &&
                               (() => {
                                 const siteArts =
                                   site.product?.articles && site.product.articles.length > 0
@@ -1500,36 +1567,70 @@ export default function AssignmentDetailsModal({
                                     : site.product?.article
                                     ? [site.product.article]
                                     : [];
-                                const pendingSlots = siteArts.filter((a) => a.status === "PENDING");
-                                if (pendingSlots.length > 0) {
-                                  return pendingSlots.map((slot, sIdx) => (
-                                    <button
-                                      key={slot.id}
-                                      type="button"
-                                      disabled={startingWritingArticleId === slot.id}
-                                      onClick={() =>
-                                        handleStartWritingForArticle(
-                                          slot.id,
-                                          `${site.siteName}${slot.country ? ` (${slot.country})` : ""}`
-                                        )
-                                      }
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
-                                      title={`Start writing${slot.country ? ` ${slot.country}` : ""} article for ${site.siteName}`}
-                                    >
-                                      {startingWritingArticleId === slot.id ? (
-                                        <Loader2 className="w-3 h-3 animate-spin" />
-                                      ) : (
-                                        <PlayCircle className="w-3 h-3" />
-                                      )}
-                                      <span>
-                                        {pendingSlots.length > 1 || slot.country
-                                          ? `Write ${slot.country || `#${sIdx + 1}`}`
-                                          : "Start Writing"}
+                                const pendingSlots = siteArts.filter((a) =>
+                                  isSlotStartableForUser(a, siteArts)
+                                );
+                                const blockedOrTakenSlots = siteArts.filter(
+                                  (a) => !isSlotStartableForUser(a, siteArts)
+                                );
+                                const isActiveByYou = blockedOrTakenSlots.some(
+                                  (a) =>
+                                    activeUserId &&
+                                    String(a.writerId || "") === activeUserId &&
+                                    normalizeArticleStatus(a.status, a.articleLink) === "IN_PROGRESS"
+                                );
+
+                                return (
+                                  <>
+                                    {pendingSlots.map((slot, sIdx) => (
+                                      <button
+                                        key={slot.id}
+                                        type="button"
+                                        disabled={startingWritingArticleId === slot.id}
+                                        onClick={() =>
+                                          handleStartWritingForArticle(
+                                            slot.id,
+                                            `${site.siteName}${slot.country ? ` (${slot.country})` : ""}`
+                                          )
+                                        }
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
+                                        title={`Start writing${slot.country ? ` ${slot.country}` : ""} article for ${site.siteName}`}
+                                      >
+                                        {startingWritingArticleId === slot.id ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : (
+                                          <PlayCircle className="w-3 h-3" />
+                                        )}
+                                        <span>
+                                          {slot.writerId && activeUserId && String(slot.writerId) === activeUserId
+                                            ? slot.country
+                                              ? `Continue ${slot.country}`
+                                              : "Continue Writing"
+                                            : siteArts.length > 1 || slot.country
+                                            ? `Write ${slot.country || `#${sIdx + 1}`}`
+                                            : "Start Writing"}
+                                        </span>
+                                      </button>
+                                    ))}
+                                    {pendingSlots.length === 0 && siteArts.length > 0 && (
+                                      <span
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                                          isActiveByYou
+                                            ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60"
+                                            : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                                        }`}
+                                        title={
+                                          isActiveByYou
+                                            ? "You are currently writing this article"
+                                            : "All article slots on this site are already taken or completed"
+                                        }
+                                      >
+                                        <Lock className="w-3 h-3" />
+                                        <span>{isActiveByYou ? "In Progress (You)" : "Taken"}</span>
                                       </span>
-                                    </button>
-                                  ));
-                                }
-                                return null;
+                                    )}
+                                  </>
+                                );
                               })()}
 
                             {/* Add remaining article slot when site.articlesPerProduct > existing slots */}
@@ -2351,9 +2452,58 @@ export default function AssignmentDetailsModal({
               Close
             </button>
 
-            {/* Writer Action: Start Writing */}
-            {(currentUserRole === "WRITER" || currentUserRole === "TEAM_LEAD") &&
-              product.article?.status === "PENDING" && (
+            {/* Writer Action: Start Writing / Taken */}
+            {canWriteArticle && (() => {
+              if (!loadingSites) {
+                if (startableSlotsFromSites.length === 1) {
+                  const targetSlot = startableSlotsFromSites[0];
+                  const isAssignedToYou = Boolean(
+                    targetSlot.writerId && activeUserId && String(targetSlot.writerId) === activeUserId
+                  );
+                  return (
+                    <button
+                      onClick={() =>
+                        handleStartWritingForArticle(
+                          targetSlot.id,
+                          `${targetSlot.siteName}${targetSlot.country ? ` (${targetSlot.country})` : ""}`
+                        )
+                      }
+                      disabled={startingWritingArticleId === targetSlot.id}
+                      className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+                    >
+                      <PlayCircle className="w-4 h-4" />
+                      <span>
+                        {startingWritingArticleId === targetSlot.id
+                          ? "Starting..."
+                          : `${isAssignedToYou ? "Continue Writing" : "Start Writing"} on ${targetSlot.siteName}${
+                              targetSlot.country ? ` (${targetSlot.country})` : ""
+                            }`}
+                      </span>
+                    </button>
+                  );
+                }
+                if (startableSlotsFromSites.length > 1) {
+                  return (
+                    <span className="px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs flex items-center gap-2">
+                      <Globe className="w-4 h-4" />
+                      <span>Select a site card above to Start Writing ({startableSlotsFromSites.length} available)</span>
+                    </span>
+                  );
+                }
+                return (
+                  <span className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 font-bold text-xs flex items-center gap-2">
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>All Assigned Sites Taken</span>
+                  </span>
+                );
+              }
+
+              const fallbackStartable =
+                product.article?.status === "PENDING" &&
+                (!product.article?.writer?.id ||
+                  (activeUserId && String(product.article.writer.id) === activeUserId));
+              if (!fallbackStartable) return null;
+              return (
                 <button
                   onClick={handleStartWriting}
                   disabled={startingWriting}
@@ -2362,7 +2512,8 @@ export default function AssignmentDetailsModal({
                   <PlayCircle className="w-4 h-4" />
                   <span>{startingWriting ? "Starting..." : `Start Writing on ${product.site?.name || "Site"}`}</span>
                 </button>
-              )}
+              );
+            })()}
 
             {/* Non-Writer Action: View Article */}
             {currentUserRole !== "WRITER" && currentUserRole !== "LINKER" && product.article && (
