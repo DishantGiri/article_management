@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { DEFAULT_COMMISSION_TIERS } from "@/app/api/commission-settings/route";
 import { cached, delByPattern } from "@/lib/redis";
 import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
-import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { fuzzyFilter, fuzzyMatchAny } from "@/lib/fuzzy";
 import { searchEsIds } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
 import { normalizeArticleStatus, pickPrimaryArticle } from "@/lib/article-status";
@@ -400,6 +400,7 @@ function enrichProductRow(
 
   return {
     id: prod.id,
+    slug: prod.slug,
     name: prod.name,
     siteId: prod.siteId,
     siteName: prod.site.name,
@@ -473,6 +474,8 @@ export async function GET(req: NextRequest) {
     const endDateParam = searchParams.get("endDate") || "";
     const tabParam = (searchParams.get("tab") || searchParams.get("view") || "").toLowerCase();
     const modeParam = (searchParams.get("mode") || "").toLowerCase();
+    const optionSaleTypeParam = (searchParams.get("saleType") || "ALL").toUpperCase();
+    const includeUnassignedParam = searchParams.get("includeUnassigned") === "1";
     const pageParam = searchParams.get("page");
     const limitParam = searchParams.get("limit");
 
@@ -579,80 +582,211 @@ export async function GET(req: NextRequest) {
         return { sites, settingsMap, affiliateOwners };
       });
 
-    // MODE 1: Lightweight product dropdown options for Record Sale modal
+    // MODE 1: All assigned product dropdown options for Record Sale modal (no take: 60 truncation)
     if (modeParam === "options") {
-      const optionsPayload = await cached(
-        `commissions:options:v2:site=${siteIdParam}:q=${encodeURIComponent(search)}`,
-        60,
-        async () => {
-          const hybridIdsSet = search ? await resolveHybridProductIds(search) : null;
-          const hybridIds = hybridIdsSet ? Array.from(hybridIdsSet) : null;
-          const [{ settingsMap, affiliateOwners }, optionProducts] = await Promise.all([
-            getBaseMeta(),
-            prisma.product.findMany({
-              where: {
-                ...whereClause,
-                ...(search
-                  ? {
-                    OR: [
-                      { name: { contains: search } },
-                      { site: { name: { contains: search } } },
-                      { affiliateName: { contains: search } },
-                      { articles: { some: { writer: { name: { contains: search } } } } },
-                      ...(hybridIds && hybridIds.length > 0 ? [{ id: { in: hybridIds } }] : []),
-                    ],
-                  }
-                  : {}),
-              },
-              take: 60,
-              include: {
-                site: {
-                  select: {
-                    id: true,
-                    name: true,
-                    url: true,
-                    categories: { select: { id: true, name: true } },
-                  },
-                },
-                category: { select: { id: true, name: true } },
-                addedBy: { select: { id: true, name: true, role: true } },
-                articles: {
-                  select: {
-                    id: true,
-                    writerId: true,
-                    status: true,
-                    articleLink: true,
-                    completedAt: true,
-                    productCreatedAt: true,
-                    writer: { select: { id: true, name: true, hasLeftCompany: true, commissionToPartyFund: true, approved: true } },
-                  },
-                },
-                linkLogs: {
-                  take: 5,
-                  orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
-                  select: {
-                    id: true,
-                    affiliateName: true,
-                    updatedAt: true,
-                    addedBy: { select: { id: true, name: true, role: true } },
-                    updatedBy: { select: { id: true, name: true, role: true } },
-                  },
-                },
-                commissionSales: {
-                  orderBy: { saleDate: "desc" },
-                },
-              },
-              orderBy: { addedAt: "desc" },
-            }),
-          ]);
-
-          return {
-            options: optionProducts.map((p) => enrichProductRow(p, settingsMap, affiliateOwners)),
+      const assignedWhere: any = includeUnassignedParam
+        ? {}
+        : optionSaleTypeParam === "REDIRECT"
+        ? {
+            OR: [
+              { linkLogs: { some: {} } },
+              { addedBy: { role: { notIn: ["PRODUCT_RESEARCHER", "SUPER_ADMIN", "ADMIN"] } } },
+            ],
+          }
+        : optionSaleTypeParam === "STANDARD" ||
+          optionSaleTypeParam === "FIRST_SALE" ||
+          optionSaleTypeParam === "RESALE"
+        ? {
+            articles: { some: { writerId: { not: null } } },
+          }
+        : {
+            OR: [
+              { articles: { some: { writerId: { not: null } } } },
+              { linkLogs: { some: {} } },
+              { addedBy: { role: { notIn: ["PRODUCT_RESEARCHER", "SUPER_ADMIN", "ADMIN"] } } },
+            ],
           };
-        }
-      );
 
-      return NextResponse.json(optionsPayload);
+      const fetchBaseAssignedOptions = () =>
+        cached(
+          `commissions:options:v3:site=${siteIdParam}:saleType=${optionSaleTypeParam}:inc=${includeUnassignedParam ? 1 : 0}`,
+          60,
+          async () => {
+            const [{ settingsMap, affiliateOwners }, optionProducts] = await Promise.all([
+              getBaseMeta(),
+              prisma.product.findMany({
+                where: {
+                  ...whereClause,
+                  ...assignedWhere,
+                },
+                include: {
+                  site: {
+                    select: {
+                      id: true,
+                      name: true,
+                      url: true,
+                      categories: { select: { id: true, name: true } },
+                    },
+                  },
+                  category: { select: { id: true, name: true } },
+                  addedBy: { select: { id: true, name: true, role: true } },
+                  articles: {
+                    select: {
+                      id: true,
+                      writerId: true,
+                      status: true,
+                      articleLink: true,
+                      completedAt: true,
+                      productCreatedAt: true,
+                      writer: {
+                        select: {
+                          id: true,
+                          name: true,
+                          hasLeftCompany: true,
+                          commissionToPartyFund: true,
+                          approved: true,
+                        },
+                      },
+                    },
+                  },
+                  linkLogs: {
+                    take: 5,
+                    orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+                    select: {
+                      id: true,
+                      affiliateName: true,
+                      updatedAt: true,
+                      addedBy: { select: { id: true, name: true, role: true } },
+                      updatedBy: { select: { id: true, name: true, role: true } },
+                    },
+                  },
+                  commissionSales: {
+                    orderBy: { saleDate: "desc" },
+                  },
+                },
+                orderBy: [{ name: "asc" }, { addedAt: "desc" }],
+              }),
+            ]);
+
+            const enriched = optionProducts.map((p) =>
+              enrichProductRow(p, settingsMap, affiliateOwners)
+            );
+
+            // Guard against edge cases where linkLogs exist only from admin/researcher without a valid linker
+            const filtered = includeUnassignedParam
+              ? enriched
+              : enriched.filter((row) => {
+                  const hasWriter = !row.isUnassigned && Boolean(row.writerId);
+                  const hasLinker =
+                    Boolean(row.linkerId) ||
+                    (Boolean(row.linkerName) &&
+                      row.linkerName.trim().toLowerCase() !== "unassigned");
+                  if (optionSaleTypeParam === "REDIRECT") return hasLinker;
+                  if (
+                    optionSaleTypeParam === "STANDARD" ||
+                    optionSaleTypeParam === "FIRST_SALE" ||
+                    optionSaleTypeParam === "RESALE"
+                  ) {
+                    return hasWriter;
+                  }
+                  return hasWriter || hasLinker;
+                });
+
+            return {
+              options: filtered,
+              totalAssigned: filtered.length,
+            };
+          }
+        );
+
+      const basePayload = await fetchBaseAssignedOptions();
+
+      if (!search) {
+        return NextResponse.json(basePayload);
+      }
+
+      const searchCacheKey = `commissions:options:v3:site=${siteIdParam}:saleType=${optionSaleTypeParam}:inc=${includeUnassignedParam ? 1 : 0}:q=${encodeURIComponent(search)}`;
+      const searchPayload = await cached(searchCacheKey, 60, async () => {
+        const [hybridIdsSet, directMatches] = await Promise.all([
+          resolveHybridProductIds(search),
+          prisma.product.findMany({
+            where: {
+              ...whereClause,
+              ...assignedWhere,
+              OR: [
+                { name: { contains: search } },
+                { slug: { contains: search } },
+                { site: { name: { contains: search } } },
+                { category: { name: { contains: search } } },
+                { affiliateName: { contains: search } },
+                { articles: { some: { writer: { name: { contains: search } } } } },
+                { linkLogs: { some: { addedBy: { name: { contains: search } } } } },
+                { linkLogs: { some: { updatedBy: { name: { contains: search } } } } },
+              ],
+            },
+            select: { id: true },
+            take: 500,
+          }),
+        ]);
+
+        const matchedIdOrder: string[] = [];
+        const matchedIdSet = new Set<string>();
+
+        const fuzzyMatches = fuzzyFilter(
+          basePayload.options,
+          search,
+          (p: any) => [
+            p.name,
+            p.slug,
+            p.siteName,
+            p.writerName,
+            p.linkerName,
+            p.affiliateName,
+            p.affiliateOwner,
+            p.categoryName,
+          ],
+          35
+        );
+
+        for (const item of fuzzyMatches) {
+          if (!matchedIdSet.has(item.id)) {
+            matchedIdSet.add(item.id);
+            matchedIdOrder.push(item.id);
+          }
+        }
+        for (const m of directMatches) {
+          if (!matchedIdSet.has(m.id)) {
+            matchedIdSet.add(m.id);
+            matchedIdOrder.push(m.id);
+          }
+        }
+        if (hybridIdsSet) {
+          for (const id of hybridIdsSet) {
+            if (!matchedIdSet.has(id)) {
+              matchedIdSet.add(id);
+              matchedIdOrder.push(id);
+            }
+          }
+        }
+
+        const byId = new Map<string, any>();
+        for (const item of basePayload.options) {
+          byId.set(item.id, item);
+        }
+
+        const merged: any[] = [];
+        for (const id of matchedIdOrder) {
+          const hit = byId.get(id);
+          if (hit) merged.push(hit);
+        }
+
+        return {
+          options: merged,
+          totalAssigned: basePayload.totalAssigned,
+        };
+      });
+
+      return NextResponse.json(searchPayload);
     }
 
     // MODE 2: Fast cached + server-side paginated "By Products" view

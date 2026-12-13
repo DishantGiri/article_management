@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -124,6 +124,7 @@ export interface CommissionSaleItem {
 // Grouped Product Row for "By Products" view
 export interface ProductCommissionRow {
   id: string;
+  slug?: string;
   name: string;
   siteId: string;
   siteName: string;
@@ -202,6 +203,11 @@ export default function CommissionsPage() {
     totalSales: number;
   } | null>(null);
   const [recordSaleOptions, setRecordSaleOptions] = useState<ProductCommissionRow[]>([]);
+  const [recordSaleSearchResults, setRecordSaleSearchResults] = useState<ProductCommissionRow[] | null>(null);
+  const [recordSaleSearchQuery, setRecordSaleSearchQuery] = useState("");
+  const [loadingRecordSaleOptions, setLoadingRecordSaleOptions] = useState(false);
+  const recordSaleSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordSaleSearchAbortRef = useRef<AbortController | null>(null);
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   // 5 Core Metric Pools + Turnover Stats
@@ -484,6 +490,87 @@ export default function CommissionsPage() {
     }
   };
 
+  const fetchRecordSaleOptions = useCallback(
+    async (
+      query?: string,
+      signal?: AbortSignal
+    ): Promise<ProductCommissionRow[]> => {
+      setLoadingRecordSaleOptions(true);
+      try {
+        const optParams = new URLSearchParams({ mode: "options" });
+        if (activeSiteTab && activeSiteTab !== "ALL") {
+          optParams.set("siteId", activeSiteTab);
+        }
+        const trimmed = query?.trim() || "";
+        if (trimmed) {
+          optParams.set("search", trimmed);
+        }
+        const res = await fetch(`/api/commissions?${optParams.toString()}`, {
+          signal,
+        });
+        if (!res.ok) return [];
+        const optData = await res.json();
+        const opts: ProductCommissionRow[] = Array.isArray(optData?.options)
+          ? optData.options
+          : [];
+        if (trimmed) {
+          setRecordSaleSearchResults(opts);
+        } else {
+          setRecordSaleOptions(opts);
+          setRecordSaleSearchResults(null);
+        }
+        return opts;
+      } catch (err: any) {
+        if (err?.name !== "AbortError") {
+          // Non-fatal fallback to already loaded products
+        }
+        return [];
+      } finally {
+        setLoadingRecordSaleOptions(false);
+      }
+    },
+    [activeSiteTab]
+  );
+
+  const handleRecordSaleProductSearch = useCallback(
+    (nextQuery: string) => {
+      setRecordSaleSearchQuery(nextQuery);
+      if (recordSaleSearchTimerRef.current) {
+        clearTimeout(recordSaleSearchTimerRef.current);
+        recordSaleSearchTimerRef.current = null;
+      }
+      if (recordSaleSearchAbortRef.current) {
+        recordSaleSearchAbortRef.current.abort();
+        recordSaleSearchAbortRef.current = null;
+      }
+
+      const trimmed = nextQuery.trim();
+      if (!trimmed) {
+        setRecordSaleSearchResults(null);
+        setLoadingRecordSaleOptions(false);
+        return;
+      }
+
+      if (trimmed.length < 2) {
+        return;
+      }
+
+      recordSaleSearchTimerRef.current = setTimeout(() => {
+        const controller = new AbortController();
+        recordSaleSearchAbortRef.current = controller;
+        fetchRecordSaleOptions(trimmed, controller.signal);
+      }, 180);
+    },
+    [fetchRecordSaleOptions]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (recordSaleSearchTimerRef.current) clearTimeout(recordSaleSearchTimerRef.current);
+      if (recordSaleSearchAbortRef.current) recordSaleSearchAbortRef.current.abort();
+    };
+  }, []);
+
   // Open Record Sale Modal
   const handleOpenRecordSale = (
     product?: ProductCommissionRow | null,
@@ -502,18 +589,19 @@ export default function CommissionsPage() {
     }
 
     const mergedCandidates = [
-      ...products,
-      ...recordSaleOptions.filter((opt) => !products.some((p) => p.id === opt.id)),
+      ...recordSaleOptions,
+      ...products.filter((p) => !recordSaleOptions.some((opt) => opt.id === p.id)),
     ];
 
-    const firstAssignedProduct =
-      mergedCandidates.find(
-        (p) =>
-          !p.isUnassigned &&
-          p.writerId &&
+    const isEligible = (p: ProductCommissionRow) =>
+      defaultType === "REDIRECT"
+        ? Boolean(p.linkerName) && p.linkerName.trim().toLowerCase() !== "unassigned"
+        : !p.isUnassigned &&
+          Boolean(p.writerId) &&
           p.writerName.trim().toLowerCase() !== "unassigned" &&
-          p.writerName.trim().toLowerCase() !== "n/a"
-      ) || null;
+          p.writerName.trim().toLowerCase() !== "n/a";
+
+    const firstAssignedProduct = mergedCandidates.find(isEligible) || null;
 
     const targetProduct = product || firstAssignedProduct || (mergedCandidates[0] || null);
     setSelectedProductForSale(targetProduct);
@@ -533,38 +621,24 @@ export default function CommissionsPage() {
     setModalSaleDate(new Date().toISOString().split("T")[0]);
     setModalPaymentStatus("PENDING");
     setModalNotes("");
+    setRecordSaleSearchQuery("");
+    setRecordSaleSearchResults(null);
     setIsRecordSaleModalOpen(true);
 
-    // Load cached lightweight product options for dropdown when opening top Record Sale button
-    if (!product) {
-      const optParams = new URLSearchParams({ mode: "options" });
-      if (activeSiteTab && activeSiteTab !== "ALL") optParams.set("siteId", activeSiteTab);
-      fetch(`/api/commissions?${optParams.toString()}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((optData) => {
-          if (optData && Array.isArray(optData.options)) {
-            setRecordSaleOptions(optData.options);
-            if (!targetProduct && optData.options.length > 0) {
-              const firstOpt =
-                optData.options.find(
-                  (p: ProductCommissionRow) =>
-                    !p.isUnassigned &&
-                    p.writerId &&
-                    p.writerName.trim().toLowerCase() !== "unassigned"
-                ) || optData.options[0];
-              setSelectedProductForSale(firstOpt);
-              setModalProductId(String(firstOpt.id));
-              setModalWriterLeftCompany(Boolean(firstOpt.writerHasLeft));
-              const optHasFirst = (firstOpt.firstSalesCount || 0) >= 1;
-              setModalRedirectBaseType(optHasFirst ? "RESALE" : "FIRST_SALE");
-              if (defaultType !== "REDIRECT") {
-                setModalSaleType(optHasFirst ? "RESALE" : defaultType);
-              }
-            }
-          }
-        })
-        .catch(() => {});
-    }
+    // Load all assigned products so the dropdown lists every assignable product across the site scope
+    fetchRecordSaleOptions().then((opts) => {
+      if (!product && !targetProduct && opts.length > 0) {
+        const firstOpt = opts.find(isEligible) || opts[0];
+        setSelectedProductForSale(firstOpt);
+        setModalProductId(String(firstOpt.id));
+        setModalWriterLeftCompany(Boolean(firstOpt.writerHasLeft));
+        const optHasFirst = (firstOpt.firstSalesCount || 0) >= 1;
+        setModalRedirectBaseType(optHasFirst ? "RESALE" : "FIRST_SALE");
+        if (defaultType !== "REDIRECT") {
+          setModalSaleType(optHasFirst ? "RESALE" : defaultType);
+        }
+      }
+    });
   };
 
   // Submit Sale Recording
@@ -960,38 +1034,76 @@ export default function CommissionsPage() {
     };
   }, [scopeSales]);
 
+  const serverSearchMatchIdSet = useMemo(() => {
+    if (!recordSaleSearchResults || !recordSaleSearchQuery.trim()) return null;
+    return new Set(recordSaleSearchResults.map((p) => String(p.id)));
+  }, [recordSaleSearchResults, recordSaleSearchQuery]);
+
   const allSelectableProducts = useMemo(() => {
     const map = new Map<string, ProductCommissionRow>();
-    for (const p of products) map.set(String(p.id), p);
+    // Prefer full assigned options list and active server search matches first
+    if (recordSaleSearchResults) {
+      for (const p of recordSaleSearchResults) map.set(String(p.id), p);
+    }
     for (const p of recordSaleOptions) {
       if (!map.has(String(p.id))) map.set(String(p.id), p);
     }
+    for (const p of products) {
+      if (!map.has(String(p.id))) map.set(String(p.id), p);
+    }
+    if (selectedProductForSale && !map.has(String(selectedProductForSale.id))) {
+      map.set(String(selectedProductForSale.id), selectedProductForSale);
+    }
     return Array.from(map.values());
-  }, [products, recordSaleOptions]);
+  }, [recordSaleSearchResults, recordSaleOptions, products, selectedProductForSale]);
 
   const productSelectOptions = useMemo(() => {
-    return allSelectableProducts.map((p) => {
-      const isWriterUnassigned =
-        p.isUnassigned ||
-        !p.writerId ||
-        p.writerName.trim().toLowerCase() === "unassigned" ||
-        p.writerName.trim().toLowerCase() === "n/a";
-      const isLinkerUnassigned =
-        !p.linkerName ||
-        p.linkerName.trim().toLowerCase() === "unassigned";
-      const isDisabled =
-        modalSaleType === "REDIRECT"
-          ? isLinkerUnassigned
-          : isWriterUnassigned;
-      return {
-        value: String(p.id),
-        label: isDisabled
-          ? `${p.name} (${p.siteName}) — [${modalSaleType === "REDIRECT" ? "No Linker Assigned" : "Unassigned Article"}]`
-          : `${p.name} (${p.siteName} • ${p.categoryName})`,
-        disabled: isDisabled,
-      };
-    });
-  }, [allSelectableProducts, modalSaleType]);
+    return allSelectableProducts
+      .map((p) => {
+        const isWriterUnassigned =
+          p.isUnassigned ||
+          !p.writerId ||
+          p.writerName.trim().toLowerCase() === "unassigned" ||
+          p.writerName.trim().toLowerCase() === "n/a";
+        const isLinkerUnassigned =
+          !p.linkerName ||
+          p.linkerName.trim().toLowerCase() === "unassigned";
+        const isDisabled =
+          modalSaleType === "REDIRECT"
+            ? isLinkerUnassigned
+            : isWriterUnassigned;
+        const isCurrentlySelected = String(p.id) === String(modalProductId);
+
+        // List all assigned/eligible products cleanly without unassigned clutter
+        if (isDisabled && !isCurrentlySelected) return null;
+
+        return {
+          value: String(p.id),
+          label: isDisabled
+            ? `${p.name} (${p.siteName}) — [${modalSaleType === "REDIRECT" ? "No Linker Assigned" : "Unassigned Article"}]`
+            : modalSaleType === "REDIRECT"
+            ? `${p.name} (${p.siteName} • ${p.categoryName}) • Linker: ${p.linkerName}`
+            : `${p.name} (${p.siteName} • ${p.categoryName}) • ${p.writerName}`,
+          disabled: isDisabled,
+          searchKeywords: [
+            p.name,
+            p.slug,
+            p.siteName,
+            p.writerName,
+            p.linkerName,
+            p.affiliateName,
+            p.affiliateOwner,
+            p.categoryName,
+          ]
+            .filter(Boolean)
+            .join(" "),
+          keepWhenSearching: Boolean(
+            serverSearchMatchIdSet && serverSearchMatchIdSet.has(String(p.id))
+          ),
+        };
+      })
+      .filter((opt): opt is NonNullable<typeof opt> => opt !== null);
+  }, [allSelectableProducts, modalSaleType, modalProductId, serverSearchMatchIdSet]);
 
   const activeSummary = activeViewTab === "PRODUCTS" ? productSummary : salesSummary;
 
@@ -2257,9 +2369,16 @@ export default function CommissionsPage() {
                     }
                   }}
                   options={productSelectOptions}
-                  placeholder="Select a product..."
+                  placeholder={
+                    loadingRecordSaleOptions && productSelectOptions.length === 0
+                      ? "Loading assigned products..."
+                      : "Select an assigned product..."
+                  }
                   searchable={true}
-                  searchPlaceholder="Search product by name or site..."
+                  searchPlaceholder="Search product, site, writer, linker, or affiliate..."
+                  onSearchChange={handleRecordSaleProductSearch}
+                  searchLoading={loadingRecordSaleOptions}
+                  maxVisibleOptions={200}
                   className="w-full"
                   triggerClassName="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-semibold focus:outline-none hover:border-[#6D8196] shadow-2xs"
                 />

@@ -1,17 +1,19 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
-import { useState, useRef, useEffect, ReactNode, useCallback } from "react";
+import { useState, useRef, useEffect, useMemo, ReactNode, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Search, X, Check, Plus } from "lucide-react";
+import { ChevronDown, Search, X, Check, Plus, Loader2 } from "lucide-react";
 import { twMerge } from "tailwind-merge";
-import { fuzzyMatchAny } from "@/lib/fuzzy";
+import { fuzzyFilter } from "@/lib/fuzzy";
 
 export interface CustomSelectOption {
   value: string;
   label: string | ReactNode;
   isAction?: boolean;
   disabled?: boolean;
+  searchKeywords?: string;
+  keepWhenSearching?: boolean;
 }
 
 export interface CustomSelectProps {
@@ -29,6 +31,9 @@ export interface CustomSelectProps {
   portal?: boolean;
   minWidth?: number;
   highlightActive?: boolean;
+  onSearchChange?: (query: string) => void;
+  searchLoading?: boolean;
+  maxVisibleOptions?: number;
 }
 
 export default function CustomSelect({
@@ -46,11 +51,17 @@ export default function CustomSelect({
   portal = true,
   minWidth,
   highlightActive = true,
+  onSearchChange,
+  searchLoading = false,
+  maxVisibleOptions,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [mounted, setMounted] = useState(false);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+
+  const onSearchChangeRef = useRef(onSearchChange);
+  onSearchChangeRef.current = onSearchChange;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -108,6 +119,7 @@ export default function CustomSelect({
   useEffect(() => {
     if (!isOpen) {
       setSearch("");
+      onSearchChangeRef.current?.("");
       return;
     }
 
@@ -164,13 +176,43 @@ export default function CustomSelect({
     setIsOpen(false);
   };
 
-  // Filter options by search query using fuzzy matching
-  const filteredOptions = options.filter((opt) => {
-    if (!search.trim()) return true;
-    if (opt.isAction) return true;
-    const labelStr = typeof opt.label === "string" ? opt.label : opt.value;
-    return fuzzyMatchAny([labelStr, opt.value], search);
-  });
+  const handleSearchInputChange = (nextQuery: string) => {
+    setSearch(nextQuery);
+    onSearchChangeRef.current?.(nextQuery);
+  };
+
+  // Filter & rank options by search query using Fuse.js + prefix + acronym + Double Metaphone phonic matching
+  const filteredOptions = useMemo(() => {
+    const q = search.trim();
+    if (!q) return options;
+
+    const actionOptions = options.filter((opt) => opt.isAction);
+    const regularOptions = options.filter((opt) => !opt.isAction);
+    const ranked = fuzzyFilter(
+      regularOptions,
+      q,
+      (opt) => [
+        typeof opt.label === "string" ? opt.label : "",
+        opt.value,
+        opt.searchKeywords,
+      ],
+      35
+    );
+    const rankedSet = new Set(ranked.map((opt) => opt.value));
+    const serverPreserved = regularOptions.filter(
+      (opt) => opt.keepWhenSearching && !rankedSet.has(opt.value)
+    );
+    return [...ranked, ...serverPreserved, ...actionOptions];
+  }, [options, search]);
+
+  const visibleOptions = useMemo(() => {
+    if (!maxVisibleOptions || filteredOptions.length <= maxVisibleOptions) {
+      return filteredOptions;
+    }
+    return filteredOptions.slice(0, maxVisibleOptions);
+  }, [filteredOptions, maxVisibleOptions]);
+
+  const truncatedCount = filteredOptions.length - visibleOptions.length;
 
   const exactMatchExists = options.some(
     (o) =>
@@ -197,9 +239,9 @@ export default function CustomSelect({
               ref={searchInputRef}
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full pl-8 pr-7 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-[#CBCBCB] dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[#6D8196] focus:ring-1 focus:ring-[#6D8196]"
+              className="w-full pl-8 pr-12 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-[#CBCBCB] dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[#6D8196] focus:ring-1 focus:ring-[#6D8196]"
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
                   setIsOpen(false);
@@ -216,15 +258,20 @@ export default function CustomSelect({
                 }
               }}
             />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+            <div className="absolute right-2 flex items-center gap-1">
+              {searchLoading && (
+                <Loader2 className="w-3.5 h-3.5 text-[#6D8196] animate-spin pointer-events-none" />
+              )}
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => handleSearchInputChange("")}
+                  className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -232,50 +279,57 @@ export default function CustomSelect({
       {/* Options Scroll List */}
       <div className="overflow-y-auto flex-1 min-h-0 py-1 divide-y divide-slate-50 dark:divide-slate-800/60">
         {/* Filtered Options */}
-        {filteredOptions.length > 0 ? (
-          filteredOptions.map((opt, idx) => {
-            const isSelected = opt.value === value;
-            if (opt.isAction) {
+        {visibleOptions.length > 0 ? (
+          <>
+            {visibleOptions.map((opt, idx) => {
+              const isSelected = opt.value === value;
+              if (opt.isAction) {
+                return (
+                  <div
+                    key={opt.value || idx}
+                    onClick={() => handleSelect(opt.value)}
+                    className="mx-1 my-0.5 px-3 py-2 text-xs font-bold text-[#6D8196] dark:text-sky-400 hover:bg-[#6D8196]/10 dark:hover:bg-[#6D8196]/20 rounded-lg cursor-pointer border-t border-[#CBCBCB]/40 dark:border-slate-800 transition-colors flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{opt.label}</span>
+                  </div>
+                );
+              }
+              if (opt.disabled) {
+                return (
+                  <div
+                    key={opt.value || idx}
+                    className="mx-1 my-0.5 px-3 py-2 text-xs font-semibold rounded-lg text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-slate-800/40 cursor-not-allowed flex items-center justify-between opacity-60 select-none"
+                    title="Disabled"
+                  >
+                    <div className="truncate flex-1 min-w-0">{opt.label}</div>
+                  </div>
+                );
+              }
               return (
                 <div
                   key={opt.value || idx}
                   onClick={() => handleSelect(opt.value)}
-                  className="mx-1 my-0.5 px-3 py-2 text-xs font-bold text-[#6D8196] dark:text-sky-400 hover:bg-[#6D8196]/10 dark:hover:bg-[#6D8196]/20 rounded-lg cursor-pointer border-t border-[#CBCBCB]/40 dark:border-slate-800 transition-colors flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{opt.label}</span>
-                </div>
-              );
-            }
-            if (opt.disabled) {
-              return (
-                <div
-                  key={opt.value || idx}
-                  className="mx-1 my-0.5 px-3 py-2 text-xs font-semibold rounded-lg text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-slate-800/40 cursor-not-allowed flex items-center justify-between opacity-60 select-none"
-                  title="Disabled"
+                  className={`mx-1 my-0.5 px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-all flex items-center justify-between group ${
+                    isSelected
+                      ? "bg-[#6D8196]/15 dark:bg-[#6D8196]/30 text-[#3D4F61] dark:text-sky-200 font-bold"
+                      : "text-[#4A4A4A] dark:text-slate-200 hover:bg-[#FAF9F5] dark:hover:bg-slate-800/80 hover:text-[#1F2937] dark:hover:text-white"
+                  }`}
                 >
                   <div className="truncate flex-1 min-w-0">{opt.label}</div>
+                  {isSelected && <Check className="w-3.5 h-3.5 text-[#6D8196] dark:text-sky-400 shrink-0 ml-2" />}
                 </div>
               );
-            }
-            return (
-              <div
-                key={opt.value || idx}
-                onClick={() => handleSelect(opt.value)}
-                className={`mx-1 my-0.5 px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-all flex items-center justify-between group ${
-                  isSelected
-                    ? "bg-[#6D8196]/15 dark:bg-[#6D8196]/30 text-[#3D4F61] dark:text-sky-200 font-bold"
-                    : "text-[#4A4A4A] dark:text-slate-200 hover:bg-[#FAF9F5] dark:hover:bg-slate-800/80 hover:text-[#1F2937] dark:hover:text-white"
-                }`}
-              >
-                <div className="truncate flex-1 min-w-0">{opt.label}</div>
-                {isSelected && <Check className="w-3.5 h-3.5 text-[#6D8196] dark:text-sky-400 shrink-0 ml-2" />}
+            })}
+            {truncatedCount > 0 && (
+              <div className="px-3 py-2 text-[11px] font-medium text-slate-400 dark:text-slate-500 text-center bg-slate-50/60 dark:bg-slate-900/60">
+                Showing {visibleOptions.length} of {filteredOptions.length} products — type to search all
               </div>
-            );
-          })
+            )}
+          </>
         ) : (
           <div className="px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500 italic">
-            No matching options found
+            {searchLoading ? "Searching products..." : "No matching options found"}
           </div>
         )}
 
