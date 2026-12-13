@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { normalizeProductFirstSales } from "@/app/api/commissions/route";
 import { extractWriterTeamLeads } from "@/lib/team-lead-helpers";
+import { type CommissionSaleTypeValue, isFirstSaleType } from "@/lib/commission-sale-type";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 export async function GET(req: NextRequest) {
@@ -91,7 +92,7 @@ export async function GET(req: NextRequest) {
         productName: string;
         siteId: string;
         siteName: string;
-        saleType: "FIRST_SALE" | "RESALE" | "REDIRECT";
+        saleType: CommissionSaleTypeValue;
         saleDate: string;
         roleEarnedAs: string;
         amount: number;
@@ -146,8 +147,8 @@ export async function GET(req: NextRequest) {
         }
 
         if (earned > 0) {
-          const type = sale.saleType as "FIRST_SALE" | "RESALE" | "REDIRECT";
-          if (type === "FIRST_SALE") {
+          const type = sale.saleType as CommissionSaleTypeValue;
+          if (isFirstSaleType(type)) {
             firstSalesCount += 1;
             firstSalesAmount += earned;
           } else {

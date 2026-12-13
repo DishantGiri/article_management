@@ -9,6 +9,13 @@ import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { searchEsIds } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
 import { normalizeArticleStatus, pickPrimaryArticle } from "@/lib/article-status";
+import {
+  type CommissionSaleTypeValue,
+  isFirstSaleType,
+  isRedirectSaleType,
+  resolveCategoryKey as sharedResolveCategoryKey,
+  resolveSiteProductCategory,
+} from "@/lib/commission-sale-type";
 
 async function resolveHybridProductIds(query: string): Promise<Set<string> | null> {
   const q = query.trim();
@@ -38,12 +45,7 @@ async function resolveHybridProductIds(query: string): Promise<Set<string> | nul
 
 // Helper to determine category key: NUTRA or ECOM
 export function resolveCategoryKey(catName?: string | null): "NUTRA" | "ECOM" {
-  if (!catName) return "NUTRA";
-  const upper = catName.toUpperCase();
-  if (upper.includes("ECOM") || upper.includes("COMMERCE") || upper.includes("AMAZON")) {
-    return "ECOM";
-  }
-  return "NUTRA";
+  return sharedResolveCategoryKey(catName);
 }
 
 function resolveEffectiveLinker(prod: {
@@ -101,22 +103,19 @@ export async function normalizeProductFirstSales() {
   try {
     const duplicates = await prisma.commissionSale.groupBy({
       by: ["productId"],
-      where: { saleType: "FIRST_SALE" },
+      where: { saleType: { in: ["FIRST_SALE", "REDIRECT_FIRST_SALE"] } },
       _count: { id: true },
       having: { id: { _count: { gt: 1 } } },
     });
 
     if (!duplicates || duplicates.length === 0) return;
 
-    const settings = await prisma.commissionSetting.findMany();
-    const settingsMap = new Map<string, any>();
-    settings.forEach((s) => {
-      settingsMap.set(`${s.category}_${s.saleType}`, s);
-    });
-
     for (const item of duplicates) {
       const sales = await prisma.commissionSale.findMany({
-        where: { productId: item.productId, saleType: "FIRST_SALE" },
+        where: {
+          productId: item.productId,
+          saleType: { in: ["FIRST_SALE", "REDIRECT_FIRST_SALE"] },
+        },
         include: {
           product: { include: { category: true } },
         },
@@ -125,15 +124,15 @@ export async function normalizeProductFirstSales() {
 
       if (sales.length <= 1) continue;
 
-      // Ensure sales #2, #3, ... are classified as RESALE if they were mistakenly FIRST_SALE,
+      // Ensure sales #2, #3, ... are classified as RESALE / REDIRECT_RESALE if mistakenly marked as 1st Sale,
       // while strictly PRESERVING their original recorded commission amounts and rates.
       for (let i = 1; i < sales.length; i++) {
         const sale = sales[i];
-        if (sale.saleType === "FIRST_SALE") {
+        if (sale.saleType === "FIRST_SALE" || sale.saleType === "REDIRECT_FIRST_SALE") {
           await prisma.commissionSale.update({
             where: { id: sale.id },
             data: {
-              saleType: "RESALE",
+              saleType: sale.saleType === "REDIRECT_FIRST_SALE" ? "REDIRECT_RESALE" : "RESALE",
             },
           });
         }
@@ -210,9 +209,14 @@ function summarizeCommissionSales(
     if (s.saleType === "FIRST_SALE") {
       totalFirstSales += 1;
       totalFirstSalesAmount += s.amount || 0;
-    } else if (s.saleType === "REDIRECT") {
+    } else if (isRedirectSaleType(s.saleType)) {
       totalRedirectSales += 1;
       totalRedirectSalesAmount += s.amount || 0;
+      if (isFirstSaleType(s.saleType)) {
+        totalFirstSales += 1;
+      } else if (s.saleType === "REDIRECT_RESALE") {
+        totalResales += 1;
+      }
     } else {
       totalResales += 1;
       totalResalesAmount += s.amount || 0;
@@ -243,8 +247,8 @@ function summarizeCommissionSales(
     }
 
     entry.totalSalesCount += 1;
-    if (s.saleType === "FIRST_SALE") entry.hasFirstSale = true;
-    if (s.saleType === "REDIRECT") entry.redirectSalesCount += 1;
+    if (isFirstSaleType(s.saleType)) entry.hasFirstSale = true;
+    if (isRedirectSaleType(s.saleType)) entry.redirectSalesCount += 1;
     if (!entry.latestSaleDate || s.saleDate > entry.latestSaleDate) {
       entry.latestSaleDate = s.saleDate;
     }
@@ -307,7 +311,8 @@ function enrichProductRow(
   settingsMap: Record<string, any>,
   affiliateOwners: Record<string, string> = {}
 ) {
-  const catKey = resolveCategoryKey(prod.category?.name);
+  const { categoryKey: catKey, categoryName: resolvedCatName, enforcedBySite } =
+    resolveSiteProductCategory(prod.category?.name, prod.site?.categories);
   const resolvedLinker = resolveEffectiveLinker(prod);
 
   const primaryArticle = pickPrimaryArticle<any>(prod.articles);
@@ -330,10 +335,10 @@ function enrichProductRow(
     : null;
 
   const totalSalesCount = prod.commissionSales.length;
-  const hasFirstSale = prod.commissionSales.some((s: any) => s.saleType === "FIRST_SALE");
+  const hasFirstSale = prod.commissionSales.some((s: any) => isFirstSaleType(s.saleType));
   const firstSalesCount = hasFirstSale ? 1 : 0;
-  const redirectSalesCount = prod.commissionSales.filter((s: any) => s.saleType === "REDIRECT").length;
-  const resalesCount = Math.max(0, totalSalesCount - firstSalesCount - redirectSalesCount);
+  const redirectSalesCount = prod.commissionSales.filter((s: any) => isRedirectSaleType(s.saleType)).length;
+  const resalesCount = prod.commissionSales.filter((s: any) => s.saleType === "RESALE" || s.saleType === "REDIRECT_RESALE").length;
 
   let pendingWriterAmount = 0;
   let pendingLinkerAmount = 0;
@@ -399,8 +404,9 @@ function enrichProductRow(
     siteId: prod.siteId,
     siteName: prod.site.name,
     siteUrl: prod.site.url,
-    categoryName: prod.category?.name || "Nutra",
+    categoryName: resolvedCatName,
     categoryKey: catKey,
+    enforcedBySite,
     linkerId,
     linkerName,
     affiliateName,
@@ -576,7 +582,7 @@ export async function GET(req: NextRequest) {
     // MODE 1: Lightweight product dropdown options for Record Sale modal
     if (modeParam === "options") {
       const optionsPayload = await cached(
-        `commissions:options:site=${siteIdParam}:q=${encodeURIComponent(search)}`,
+        `commissions:options:v2:site=${siteIdParam}:q=${encodeURIComponent(search)}`,
         60,
         async () => {
           const hybridIdsSet = search ? await resolveHybridProductIds(search) : null;
@@ -600,7 +606,14 @@ export async function GET(req: NextRequest) {
               },
               take: 60,
               include: {
-                site: { select: { id: true, name: true, url: true } },
+                site: {
+                  select: {
+                    id: true,
+                    name: true,
+                    url: true,
+                    categories: { select: { id: true, name: true } },
+                  },
+                },
                 category: { select: { id: true, name: true } },
                 addedBy: { select: { id: true, name: true, role: true } },
                 articles: {
@@ -644,7 +657,7 @@ export async function GET(req: NextRequest) {
 
     // MODE 2: Fast cached + server-side paginated "By Products" view
     if (isPaginatedProducts) {
-      const pageCacheKey = `commissions:v3:products:site=${siteIdParam}:p=${page}:l=${limit}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:assign=${assignmentParam}:cat=${categoryParam}:sort=${sortByParam}:start=${startDateParam}:end=${endDateParam}`;
+      const pageCacheKey = `commissions:v4:products:site=${siteIdParam}:p=${page}:l=${limit}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:assign=${assignmentParam}:cat=${categoryParam}:sort=${sortByParam}:start=${startDateParam}:end=${endDateParam}`;
 
       const payload = await cached(pageCacheKey, 60, async () => {
         const [{ sites, settingsMap, affiliateOwners }, salesAggRows, prodDir, linkerSearchProductIds] = await Promise.all([
@@ -678,7 +691,7 @@ export async function GET(req: NextRequest) {
               })
           ),
           cached(
-            `commissions:prod_dir:v2:site=${siteIdParam}`,
+            `commissions:prod_dir:v3:site=${siteIdParam}`,
             60,
             () =>
               prisma.product.findMany({
@@ -688,7 +701,12 @@ export async function GET(req: NextRequest) {
                   name: true,
                   affiliateName: true,
                   addedAt: true,
-                  site: { select: { name: true } },
+                  site: {
+                    select: {
+                      name: true,
+                      categories: { select: { name: true } },
+                    },
+                  },
                   category: { select: { name: true } },
                   linkLogs: {
                     take: 1,
@@ -746,8 +764,10 @@ export async function GET(req: NextRequest) {
         // Compute scope-filtered list (all filters except paymentStatus, matching client scopeProducts logic)
         const scopeItems = [];
         for (const p of prodDir) {
-          const categoryName = p.category?.name || "Nutra";
-          const categoryKey = resolveCategoryKey(categoryName);
+          const { categoryKey, categoryName } = resolveSiteProductCategory(
+            p.category?.name,
+            p.site?.categories
+          );
           if (categoryParam !== "ALL" && categoryKey !== categoryParam) continue;
 
           const primaryArt = pickPrimaryArticle(p.articles);
@@ -877,7 +897,14 @@ export async function GET(req: NextRequest) {
             ? await prisma.product.findMany({
               where: { id: { in: pageIds } },
               include: {
-                site: { select: { id: true, name: true, url: true } },
+                site: {
+                  select: {
+                    id: true,
+                    name: true,
+                    url: true,
+                    categories: { select: { id: true, name: true } },
+                  },
+                },
                 category: { select: { id: true, name: true } },
                 addedBy: { select: { id: true, name: true, role: true } },
                 articles: {
@@ -952,7 +979,7 @@ export async function GET(req: NextRequest) {
     }
 
     // MODE 3: Cached "LIST" view (or legacy unpaginated caller)
-    const listCacheKey = `commissions:v2:list:tab=${tabParam || "default"}:site=${siteIdParam}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:cat=${categoryParam}:start=${startDateParam}:end=${endDateParam}`;
+    const listCacheKey = `commissions:v3:list:tab=${tabParam || "default"}:site=${siteIdParam}:q=${encodeURIComponent(search)}:pay=${paymentStatus}:cat=${categoryParam}:start=${startDateParam}:end=${endDateParam}`;
 
     const listPayload = await cached(listCacheKey, 60, async () => {
       const shouldLoadProducts = tabParam !== "list";
@@ -970,7 +997,14 @@ export async function GET(req: NextRequest) {
                 articles: { select: { id: true, status: true, articleLink: true, writerId: true, completedAt: true } },
               },
             },
-            site: { select: { id: true, name: true, url: true } },
+            site: {
+              select: {
+                id: true,
+                name: true,
+                url: true,
+                categories: { select: { id: true, name: true } },
+              },
+            },
           },
           orderBy: { saleDate: "desc" },
         }),
@@ -978,7 +1012,14 @@ export async function GET(req: NextRequest) {
           ? prisma.product.findMany({
             where: whereClause,
             include: {
-              site: { select: { id: true, name: true, url: true } },
+              site: {
+                select: {
+                  id: true,
+                  name: true,
+                  url: true,
+                  categories: { select: { id: true, name: true } },
+                },
+              },
               category: { select: { id: true, name: true } },
               addedBy: { select: { id: true, name: true, role: true } },
               articles: {
@@ -1015,7 +1056,10 @@ export async function GET(req: NextRequest) {
       ]);
 
       const salesList = allSalesFromDb.map((s) => {
-        const catKey = resolveCategoryKey(s.product?.category?.name);
+        const { categoryKey: catKey, categoryName: resolvedCatName } = resolveSiteProductCategory(
+          s.product?.category?.name,
+          s.site?.categories
+        );
         const primarySaleArt = pickPrimaryArticle(s.product?.articles);
         return {
           id: s.id,
@@ -1024,11 +1068,11 @@ export async function GET(req: NextRequest) {
           siteId: s.siteId,
           siteName: s.site?.name || "General",
           siteUrl: s.site?.url || null,
-          categoryName: s.product?.category?.name || "Nutra",
+          categoryName: resolvedCatName,
           categoryKey: catKey,
           articleLink: primarySaleArt?.articleLink || null,
           articleStatus: normalizeArticleStatus(primarySaleArt?.status, primarySaleArt?.articleLink),
-          saleType: s.saleType as "FIRST_SALE" | "RESALE" | "REDIRECT",
+          saleType: s.saleType as CommissionSaleTypeValue,
           saleDate: s.saleDate.toISOString(),
           writerId: s.writerId,
           writerName: s.writerName || "Unassigned",
@@ -1118,7 +1162,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { productId, saleType, saleDate, paymentStatus, notes, writerLeftCompany } = body;
+    const { productId, saleType, redirectBaseType, saleDate, paymentStatus, notes, writerLeftCompany } = body;
 
     if (!productId) {
       return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
@@ -1128,7 +1172,11 @@ export async function POST(req: NextRequest) {
     const product = await prisma.product.findUnique({
       where: { id: String(productId) },
       include: {
-        site: true,
+        site: {
+          include: {
+            categories: { select: { id: true, name: true } },
+          },
+        },
         category: true,
         addedBy: true,
         articles: {
@@ -1159,8 +1207,7 @@ export async function POST(req: NextRequest) {
     }
 
     const isRedirectSale =
-      saleType === "REDIRECT" ||
-      saleType === "REDIRECT_SALE" ||
+      isRedirectSaleType(saleType) ||
       body.isRedirect === true;
 
     const primaryProdArticle = pickPrimaryArticle(product.articles);
@@ -1173,31 +1220,51 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Enforce: A product can only have ONE genuine first sale.
-    // Every sale after that MUST be classified as a RESALE (unless it is a REDIRECT sale).
+    // Enforce: A product can only have ONE genuine first sale (standard or redirect 1st sale).
+    // Every sale after that uses RESALE classification/tier.
     const existingFirstSale = await prisma.commissionSale.findFirst({
       where: {
         productId: product.id,
-        saleType: "FIRST_SALE",
+        saleType: { in: ["FIRST_SALE", "REDIRECT_FIRST_SALE"] },
       },
     });
 
     const isAlreadyFirstSold = Boolean(existingFirstSale);
-    const type: "FIRST_SALE" | "RESALE" | "REDIRECT" = isRedirectSale
-      ? "REDIRECT"
+    const requestedRedirectBase: "FIRST_SALE" | "RESALE" =
+      saleType === "REDIRECT_FIRST_SALE" || redirectBaseType === "FIRST_SALE"
+        ? "FIRST_SALE"
+        : saleType === "REDIRECT_RESALE" || redirectBaseType === "RESALE"
+        ? "RESALE"
+        : isAlreadyFirstSold
+        ? "RESALE"
+        : "FIRST_SALE";
+
+    const resolvedRedirectBase: "FIRST_SALE" | "RESALE" = isAlreadyFirstSold
+      ? "RESALE"
+      : requestedRedirectBase;
+
+    const type: CommissionSaleTypeValue = isRedirectSale
+      ? resolvedRedirectBase === "FIRST_SALE"
+        ? "REDIRECT_FIRST_SALE"
+        : "REDIRECT_RESALE"
       : isAlreadyFirstSold
         ? "RESALE"
         : saleType === "RESALE"
           ? "RESALE"
           : "FIRST_SALE";
 
-    // 2. Resolve category key
-    const catKey = resolveCategoryKey(product.category?.name);
+    // 2. Resolve category key according to Site configuration (falls back to product category if site allows both)
+    const { categoryKey: catKey } = resolveSiteProductCategory(
+      product.category?.name,
+      product.site?.categories
+    );
 
     // 3. Find matching CommissionSetting tier to derive rates
-    const baseLookupType = isRedirectSale
-      ? (isAlreadyFirstSold ? "RESALE" : "FIRST_SALE")
-      : type;
+    const baseLookupType: "FIRST_SALE" | "RESALE" = isRedirectSale
+      ? resolvedRedirectBase
+      : type === "FIRST_SALE"
+      ? "FIRST_SALE"
+      : "RESALE";
 
     const setting = await prisma.commissionSetting.findUnique({
       where: {
@@ -1366,17 +1433,22 @@ export async function POST(req: NextRequest) {
         partyAmount,
         writerLeftCompany: isWriterLeft,
         writerTransferredToParty,
-        notes: notes?.trim() || (isRedirectSale ? "Redirect sale (Linker +50% bonus, normal other commissions)" : null),
+        notes:
+          notes?.trim() ||
+          (isRedirectSale
+            ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) — Linker +50% bonus, normal other commissions`
+            : null),
         createdById: session.user.id ? String(session.user.id) : null,
       },
     });
 
-    const successMsg =
-      type === "REDIRECT"
-        ? `Redirect sale logged successfully! Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus), and normal commissions allocated to all other roles.`
-        : isAlreadyFirstSold && saleType === "FIRST_SALE"
-          ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
-          : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
+    const successMsg = isRedirectSale
+      ? isAlreadyFirstSold && requestedRedirectBase === "FIRST_SALE"
+        ? `Redirect (Resale) recorded! Product already had a 1st Sale; Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus).`
+        : `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) logged successfully! Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus), and normal commissions allocated to all other roles.`
+      : isAlreadyFirstSold && saleType === "FIRST_SALE"
+        ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
+        : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
 
     // Invalidate dashboard & commission caches
     await delByPattern("dashboard:*");

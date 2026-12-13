@@ -51,6 +51,39 @@ import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton, FilterSegmentedTabs } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import {
+  type CommissionSaleTypeValue,
+  isRedirectSaleType,
+  isFirstSaleType,
+  formatSaleTypeLabel,
+} from "@/lib/commission-sale-type";
+
+function renderSaleTypeBadge(saleType: string, size: "sm" | "md" = "md") {
+  const label = formatSaleTypeLabel(saleType);
+  const padClass = size === "sm" ? "px-2 py-0.5" : "px-2.5 py-0.5";
+  if (isRedirectSaleType(saleType)) {
+    return (
+      <span className={`inline-flex items-center gap-1 ${padClass} rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40 shadow-2xs`}>
+        <Share2 className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+        <span>{label}</span>
+      </span>
+    );
+  }
+  if (saleType === "FIRST_SALE") {
+    return (
+      <span className={`inline-flex items-center gap-1 ${padClass} rounded-full text-[10px] font-black bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40 shadow-2xs`}>
+        <Award className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+        <span>{label}</span>
+      </span>
+    );
+  }
+  return (
+    <span className={`inline-flex items-center gap-1 ${padClass} rounded-full text-[10px] font-black bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40 shadow-2xs`}>
+      <RefreshCw className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+      <span>{label}</span>
+    </span>
+  );
+}
 
 // Flat Commission Sale for the Commission List view
 export interface CommissionSaleItem {
@@ -62,9 +95,10 @@ export interface CommissionSaleItem {
   siteUrl: string | null;
   categoryName: string;
   categoryKey: "NUTRA" | "ECOM";
+  enforcedBySite?: boolean;
   articleLink: string | null;
   articleStatus: string;
-  saleType: "FIRST_SALE" | "RESALE" | "REDIRECT";
+  saleType: CommissionSaleTypeValue;
   saleDate: string;
   writerId: string | null;
   writerName: string;
@@ -96,6 +130,7 @@ export interface ProductCommissionRow {
   siteUrl: string | null;
   categoryName: string;
   categoryKey: "NUTRA" | "ECOM";
+  enforcedBySite?: boolean;
   linkerId: string | null;
   linkerName: string;
   affiliateName?: string | null;
@@ -216,6 +251,7 @@ export default function CommissionsPage() {
   const [selectedProductForSale, setSelectedProductForSale] = useState<ProductCommissionRow | null>(null);
   const [modalProductId, setModalProductId] = useState<string>("");
   const [modalSaleType, setModalSaleType] = useState<"FIRST_SALE" | "RESALE" | "REDIRECT">("FIRST_SALE");
+  const [modalRedirectBaseType, setModalRedirectBaseType] = useState<"FIRST_SALE" | "RESALE">("FIRST_SALE");
   const [modalSaleDate, setModalSaleDate] = useState<string>(
     new Date().toISOString().split("T")[0]
   );
@@ -487,6 +523,7 @@ export default function CommissionsPage() {
     // A product can only have ONE genuine first sale.
     // If it already has a first sale, force RESALE unless REDIRECT is explicitly requested.
     const alreadyHasFirst = (targetProduct?.firstSalesCount || 0) >= 1;
+    setModalRedirectBaseType(alreadyHasFirst ? "RESALE" : "FIRST_SALE");
     if (defaultType === "REDIRECT") {
       setModalSaleType("REDIRECT");
     } else {
@@ -518,8 +555,10 @@ export default function CommissionsPage() {
               setSelectedProductForSale(firstOpt);
               setModalProductId(String(firstOpt.id));
               setModalWriterLeftCompany(Boolean(firstOpt.writerHasLeft));
+              const optHasFirst = (firstOpt.firstSalesCount || 0) >= 1;
+              setModalRedirectBaseType(optHasFirst ? "RESALE" : "FIRST_SALE");
               if (defaultType !== "REDIRECT") {
-                setModalSaleType((firstOpt.firstSalesCount || 0) >= 1 ? "RESALE" : defaultType);
+                setModalSaleType(optHasFirst ? "RESALE" : defaultType);
               }
             }
           }
@@ -565,8 +604,13 @@ export default function CommissionsPage() {
     }
 
     const alreadyHasFirst = (currentProd?.firstSalesCount || 0) >= 1;
-    const effectiveSaleType = isRedirect
-      ? "REDIRECT"
+    const resolvedRedirectBase: "FIRST_SALE" | "RESALE" = alreadyHasFirst
+      ? "RESALE"
+      : modalRedirectBaseType;
+    const effectiveSaleType: CommissionSaleTypeValue = isRedirect
+      ? resolvedRedirectBase === "FIRST_SALE"
+        ? "REDIRECT_FIRST_SALE"
+        : "REDIRECT_RESALE"
       : alreadyHasFirst
       ? "RESALE"
       : modalSaleType;
@@ -579,6 +623,7 @@ export default function CommissionsPage() {
         body: JSON.stringify({
           productId: prodId,
           saleType: effectiveSaleType,
+          redirectBaseType: isRedirect ? resolvedRedirectBase : undefined,
           saleDate: modalSaleDate,
           paymentStatus: modalPaymentStatus,
           notes: modalNotes,
@@ -594,8 +639,8 @@ export default function CommissionsPage() {
       const resData = await res.json().catch(() => ({}));
       toast.success(
         resData.message ||
-          (effectiveSaleType === "REDIRECT"
-            ? "Redirect sale logged successfully!"
+          (isRedirectSaleType(effectiveSaleType)
+            ? `${formatSaleTypeLabel(effectiveSaleType)} logged successfully!`
             : effectiveSaleType === "FIRST_SALE"
             ? "1st Sale logged successfully!"
             : "Resale logged successfully!")
@@ -730,7 +775,11 @@ export default function CommissionsPage() {
     }
 
     if (saleTypeFilter !== "ALL") {
-      result = result.filter((s) => s.saleType === saleTypeFilter);
+      if (saleTypeFilter === "REDIRECT") {
+        result = result.filter((s) => isRedirectSaleType(s.saleType));
+      } else {
+        result = result.filter((s) => s.saleType === saleTypeFilter);
+      }
     }
 
     if (assignmentFilter === "ASSIGNED") {
@@ -893,8 +942,11 @@ export default function CommissionsPage() {
       if (s.paymentStatus === "PAID") totalPaid += s.amount;
       else totalPending += s.amount;
       if (s.saleType === "FIRST_SALE") totalFirstSales += 1;
-      else if (s.saleType === "REDIRECT") totalRedirectSales += 1;
-      else totalResales += 1;
+      else if (isRedirectSaleType(s.saleType)) {
+        totalRedirectSales += 1;
+        if (isFirstSaleType(s.saleType)) totalFirstSales += 1;
+        else if (s.saleType === "REDIRECT_RESALE") totalResales += 1;
+      } else totalResales += 1;
     });
 
     return {
@@ -1360,7 +1412,9 @@ export default function CommissionsPage() {
                   { key: "ALL", label: "All Sales" },
                   { key: "FIRST_SALE", label: "1st Sales" },
                   { key: "RESALE", label: "Resales" },
-                  { key: "REDIRECT", label: "Redirect Sales" },
+                  { key: "REDIRECT", label: "All Redirects" },
+                  { key: "REDIRECT_FIRST_SALE", label: "Redirect (1st)" },
+                  { key: "REDIRECT_RESALE", label: "Redirect (Resale)" },
                 ]}
               />
             )}
@@ -1536,7 +1590,6 @@ export default function CommissionsPage() {
                   </tr>
                 ) : (
                   filteredSales.map((sale) => {
-                    const is1st = sale.saleType === "FIRST_SALE";
                     const isNutra = sale.categoryKey === "NUTRA";
 
                     return (
@@ -1598,22 +1651,7 @@ export default function CommissionsPage() {
 
                         {/* Sale Type */}
                         <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                          {sale.saleType === "REDIRECT" ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40 shadow-2xs">
-                              <Share2 className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                              <span>Redirect</span>
-                            </span>
-                          ) : is1st ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40 shadow-2xs">
-                              <Award className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                              <span>1st Sale</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/40 shadow-2xs">
-                              <RefreshCw className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                              <span>Resale</span>
-                            </span>
-                          )}
+                          {renderSaleTypeBadge(sale.saleType)}
                         </td>
 
                         {/* Beneficiaries Breakdown */}
@@ -2212,7 +2250,9 @@ export default function CommissionsPage() {
                     const found = allSelectableProducts.find((p) => String(p.id) === String(val));
                     setSelectedProductForSale(found || null);
                     setModalWriterLeftCompany(Boolean(found?.writerHasLeft));
-                    if (modalSaleType !== "REDIRECT" && (found?.firstSalesCount || 0) >= 1) {
+                    const foundHasFirst = (found?.firstSalesCount || 0) >= 1;
+                    setModalRedirectBaseType(foundHasFirst ? "RESALE" : "FIRST_SALE");
+                    if (modalSaleType !== "REDIRECT" && foundHasFirst) {
                       setModalSaleType("RESALE");
                     }
                   }}
@@ -2312,15 +2352,59 @@ export default function CommissionsPage() {
                 </div>
 
                 {modalSaleType === "REDIRECT" ? (
-                  <div className="p-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 mt-2 flex items-start gap-2.5">
-                    <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                    <div className="text-[11px] leading-relaxed">
-                      <p className="font-extrabold text-amber-900 dark:text-amber-200">
-                        ⚡ Redirect Sale: Linker receives +50% Bonus, other roles receive normal commission
-                      </p>
-                      <p className="text-amber-700 dark:text-amber-300 font-medium">
-                        The Linker receives their standard commission plus a 50% extra bonus. Writer, Team Lead, SEO Pool, and Bonus Pool receive their standard normal commissions.
-                      </p>
+                  <div className="mt-2.5 space-y-2">
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-amber-800 dark:text-amber-300 uppercase tracking-wider mb-1">
+                        Redirect Base Type (1st Sale vs Resale)
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={(selectedProductForSale?.firstSalesCount || 0) >= 1}
+                          onClick={() => setModalRedirectBaseType("FIRST_SALE")}
+                          className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition ${
+                            (selectedProductForSale?.firstSalesCount || 0) >= 1
+                              ? "opacity-40 cursor-not-allowed bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
+                              : modalRedirectBaseType === "FIRST_SALE"
+                              ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs cursor-pointer font-extrabold"
+                              : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 cursor-pointer"
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-blue-500" />
+                          <span>Redirect · 1st Sale</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setModalRedirectBaseType("RESALE")}
+                          className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition cursor-pointer ${
+                            (selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE"
+                              ? "bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-700 dark:text-purple-300 shadow-2xs font-extrabold"
+                              : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-purple-500" />
+                          <span>Redirect · Resale</span>
+                        </button>
+                      </div>
+                      {(selectedProductForSale?.firstSalesCount || 0) >= 1 && (
+                        <p className="text-[10px] text-amber-700 dark:text-amber-300 font-medium mt-1 flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3 shrink-0" />
+                          <span>1st sale is already recorded for this product; this redirect sale will use Resale rates.</span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="p-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-2.5">
+                      <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <div className="text-[11px] leading-relaxed">
+                        <p className="font-extrabold text-amber-900 dark:text-amber-200">
+                          ⚡ Redirect ({(selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"}): Linker receives +50% Bonus
+                        </p>
+                        <p className="text-amber-700 dark:text-amber-300 font-medium">
+                          The Linker receives their {(selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"} commission plus a 50% extra bonus. Writer, Team Lead, SEO Pool, and Bonus Pool receive normal {(selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"} commissions.
+                        </p>
+                      </div>
                     </div>
                   </div>
                 ) : (selectedProductForSale?.firstSalesCount || 0) >= 1 ? (
@@ -2341,15 +2425,18 @@ export default function CommissionsPage() {
                 (() => {
                   const isRedirect = modalSaleType === "REDIRECT";
                   const isAlreadyFirstSold = (selectedProductForSale.firstSalesCount || 0) >= 1;
+                  const effectivePreviewBase = isRedirect
+                    ? (isAlreadyFirstSold ? "RESALE" : modalRedirectBaseType)
+                    : modalSaleType;
                   const brk =
-                    modalSaleType === "FIRST_SALE"
+                    effectivePreviewBase === "FIRST_SALE"
                       ? selectedProductForSale.rates.firstSaleBreakdown
                       : selectedProductForSale.rates.resaleBreakdown;
                   const baseLinker = Number(brk?.linker ?? 0);
                   const redirectBonus = parseFloat((baseLinker * 0.5).toFixed(2));
                   const redirectLinker = parseFloat((baseLinker * 1.5).toFixed(2));
                   const normalTotal =
-                    modalSaleType === "FIRST_SALE"
+                    effectivePreviewBase === "FIRST_SALE"
                       ? selectedProductForSale.rates.firstSaleTotal
                       : selectedProductForSale.rates.resaleTotal;
                   const totalCommissionAmount = isRedirect
@@ -2361,7 +2448,8 @@ export default function CommissionsPage() {
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                            Total Commission ({selectedProductForSale.categoryKey}):
+                            Total Commission ({selectedProductForSale.categoryKey}
+                            {selectedProductForSale.enforcedBySite ? " · Site Rule" : ""}):
                           </span>
                           {isRedirect && (
                             <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
@@ -2615,21 +2703,7 @@ export default function CommissionsPage() {
                   <h3 title={detailsSale.id} className="text-base font-black text-[#4A4A4A] dark:text-white">
                     Sale {formatShortId(detailsSale.id)} Details
                   </h3>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                      detailsSale.saleType === "REDIRECT"
-                        ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
-                        : detailsSale.saleType === "FIRST_SALE"
-                        ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
-                        : "bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300"
-                    }`}
-                  >
-                    {detailsSale.saleType === "REDIRECT"
-                      ? "Redirect Sale"
-                      : detailsSale.saleType === "FIRST_SALE"
-                      ? "1st Sale"
-                      : "Resale"}
-                  </span>
+                  {renderSaleTypeBadge(detailsSale.saleType, "sm")}
                 </div>
                 <p className="text-xs text-[#737373] dark:text-slate-400 mt-0.5">
                   {detailsSale.productName} ({detailsSale.siteName} • {detailsSale.categoryName})
@@ -2828,21 +2902,7 @@ export default function CommissionsPage() {
                     className="py-3 flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-3">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                          sale.saleType === "REDIRECT"
-                            ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
-                            : sale.saleType === "FIRST_SALE"
-                            ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
-                            : "bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300"
-                        }`}
-                      >
-                        {sale.saleType === "REDIRECT"
-                          ? "Redirect"
-                          : sale.saleType === "FIRST_SALE"
-                          ? "1st Sale"
-                          : "Resale"}
-                      </span>
+                      {renderSaleTypeBadge(sale.saleType, "sm")}
                       <div>
                         <div className="font-bold text-slate-800 dark:text-slate-100">
                           Rs. {sale.amount.toFixed(2)}

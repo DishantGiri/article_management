@@ -36,6 +36,11 @@ import CommissionPasswordGate from "@/components/CommissionPasswordGate";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton, FilterSegmentedTabs } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
+import {
+  type CommissionSaleTypeValue,
+  formatSaleTypeLabel,
+  isRedirectSaleType,
+} from "@/lib/commission-sale-type";
 
 interface UserSaleItem {
   saleId: string;
@@ -43,7 +48,7 @@ interface UserSaleItem {
   productName: string;
   siteId: string;
   siteName: string;
-  saleType: "FIRST_SALE" | "RESALE" | "REDIRECT";
+  saleType: CommissionSaleTypeValue;
   saleDate: string;
   roleEarnedAs: string;
   amount: number;
@@ -882,18 +887,14 @@ function UserCommissionsContent() {
                         <div className="flex items-center gap-1.5">
                           <span
                             className={`px-2 py-0.2 rounded-full text-[9px] font-black ${
-                              sale.saleType === "REDIRECT"
+                              isRedirectSaleType(sale.saleType)
                                 ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
                                 : sale.saleType === "FIRST_SALE"
                                 ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
                                 : "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
                             }`}
                           >
-                            {sale.saleType === "REDIRECT"
-                              ? "Redirect"
-                              : sale.saleType === "FIRST_SALE"
-                              ? "1st"
-                              : "Re"}
+                            {formatSaleTypeLabel(sale.saleType, true)}
                           </span>
                           <span className="font-bold text-slate-800 dark:text-slate-100">
                             {sale.productName}

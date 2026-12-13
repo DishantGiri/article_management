@@ -293,6 +293,7 @@ export async function PATCH(
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
       delByPattern("products:*"),
+      delByPattern("commissions:*"),
     ]);
 
     return NextResponse.json({
@@ -328,8 +329,11 @@ export async function DELETE(
       where: { id: id.trim() },
     });
 
-    await delByPattern("sites:*");
-    await delByPattern("dashboard:*");
+    await Promise.all([
+      delByPattern("sites:*"),
+      delByPattern("dashboard:*"),
+      delByPattern("commissions:*"),
+    ]);
 
     return NextResponse.json({ success: true });
   } catch (err) {

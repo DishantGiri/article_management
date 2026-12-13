@@ -303,12 +303,55 @@ export async function GET(req: NextRequest) {
           },
         }),
 
-        // Articles approved today for their team
+        // Articles approved today by this TL or for their assigned team
+        // Uses review/history approval timestamp rather than writer completedAt
         prisma.article.count({
           where: {
             status: "APPROVED",
-            completedAt: { gte: today },
-            ...teamLeadMemberFilter,
+            OR: [
+              {
+                reviews: {
+                  some: {
+                    approved: true,
+                    reviewedAt: { gte: today },
+                    reviewedById: String(userId),
+                  },
+                },
+              },
+              {
+                history: {
+                  some: {
+                    newStatus: "APPROVED",
+                    updatedAt: { gte: today },
+                    updatedById: String(userId),
+                  },
+                },
+              },
+              {
+                ...teamLeadMemberFilter,
+                OR: [
+                  {
+                    reviews: {
+                      some: {
+                        approved: true,
+                        reviewedAt: { gte: today },
+                      },
+                    },
+                  },
+                  {
+                    history: {
+                      some: {
+                        newStatus: "APPROVED",
+                        updatedAt: { gte: today },
+                      },
+                    },
+                  },
+                  {
+                    completedAt: { gte: today },
+                  },
+                ],
+              },
+            ],
           },
         }),
 

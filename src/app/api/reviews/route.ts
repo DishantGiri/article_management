@@ -139,11 +139,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    Promise.all([
-      delByPattern("dashboard:*"),
-      delByPattern("articles:*"),
-    ]).catch(() => {});
-
     // 4. Log to ArticleHistory
     try {
       const priorityChanged = Boolean(
@@ -179,6 +174,11 @@ export async function POST(req: NextRequest) {
     } catch (historyErr) {
       console.error("Failed to log article history on review:", historyErr);
     }
+
+    await Promise.all([
+      delByPattern("dashboard:*"),
+      delByPattern("articles:*"),
+    ]).catch(() => {});
 
     // 5. Notify the writer of the review
     if (updatedArticle.writerId) {

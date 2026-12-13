@@ -9,6 +9,7 @@ import { useSession } from "next-auth/react";
 import { getActiveWorkspace, setActiveWorkspace } from "@/lib/workspace";
 import { normalizeArticleStatus } from "@/lib/article-status";
 import { formatShortId } from "@/lib/utils";
+import { formatSaleTypeLabel } from "@/lib/commission-sale-type";
 import {
   Package,
   Clock,
@@ -217,6 +218,26 @@ const DASHBOARD_CACHE_TTL_MS = 45_000;
 const dashboardCache = new Map<string, { data: DashboardData; timestamp: number }>();
 const dashboardInFlight = new Map<string, Promise<DashboardData | null>>();
 const notificationsCache = new Map<string, { data: any[]; timestamp: number }>();
+
+// Keep module-level cache invalidated on live workflow events even while DashboardPage is unmounted
+if (typeof window !== "undefined") {
+  const win = window as any;
+  if (!win.__dashboardCacheListenerAttached) {
+    win.__dashboardCacheListenerAttached = true;
+    window.addEventListener("live-notification", (e: Event) => {
+      const notif = (e as CustomEvent).detail;
+      if (
+        notif?.type === "ARTICLE_STATUS_UPDATED" ||
+        notif?.type === "LINK_STATUS_UPDATED" ||
+        notif?.type === "LINK_ISSUE" ||
+        notif?.type === "PRODUCT_UPDATED" ||
+        notif?.type === "PRODUCT_ADDED"
+      ) {
+        dashboardCache.clear();
+      }
+    });
+  }
+}
 
 function getInitialDashboardCache(session: any): { data: DashboardData | null; role: string; notifications: any[] } {
   const uId = session?.user?.id;
@@ -444,7 +465,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (session?.user?.id) {
-      fetchDashboardData(true);
+      // Render cached snapshot instantly while revalidating fresh counts in the background
+      fetchDashboardData(true, undefined, true);
     } else if (status === "unauthenticated") {
       setLoading(false);
     }
@@ -903,7 +925,7 @@ export default function DashboardPage() {
                         {sale.productName}
                       </p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        {sale.siteName} • {sale.roleEarnedAs} • {sale.saleType === "FIRST_SALE" ? "1st Sale" : "Resale"}
+                        {sale.siteName} • {sale.roleEarnedAs} • {formatSaleTypeLabel(sale.saleType)}
                       </p>
                     </div>
                     <div className="text-right shrink-0">

@@ -823,8 +823,24 @@ export async function PATCH(
       }
     }
 
+    // If status is changed to REDO or APPROVED by TL/Admin, record an ArticleReview entry before invalidating caches
+    if (status === "REDO" || (status === "APPROVED" && ["TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes(activeUserRole))) {
+      try {
+        await prisma.articleReview.create({
+          data: {
+            articleId: id,
+            reviewedById: activeUserId,
+            suggestion: suggestion || notes || null,
+            approved: status === "APPROVED",
+          },
+        });
+      } catch (revErr) {
+        console.error("Failed to create ArticleReview entry in PATCH:", revErr);
+      }
+    }
+
     // Invalidate dashboard, article, history, commissions, and report caches on article update
-    Promise.all([
+    await Promise.all([
       delByPattern("dashboard:*"),
       delByPattern("articles:*"),
       delByPattern("history:*"),
@@ -849,22 +865,6 @@ export async function PATCH(
       senderId: activeUserId,
       data: normalizedUpdatedForBroadcast,
     }).catch(() => {});
-
-    // If status is changed to REDO or APPROVED by TL/Admin, record an ArticleReview entry
-    if (status === "REDO" || (status === "APPROVED" && ["TEAM_LEAD", "ADMIN", "SUPER_ADMIN"].includes(activeUserRole))) {
-      try {
-        await prisma.articleReview.create({
-          data: {
-            articleId: id,
-            reviewedById: activeUserId,
-            suggestion: suggestion || notes || null,
-            approved: status === "APPROVED",
-          },
-        });
-      } catch (revErr) {
-        console.error("Failed to create ArticleReview entry in PATCH:", revErr);
-      }
-    }
 
     // If article is marked as REDO / Changes requested, dispatch notification specifically to the writer
     if (status === "REDO") {
