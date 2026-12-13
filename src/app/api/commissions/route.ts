@@ -97,50 +97,9 @@ function resolveEffectiveLinker(prod: {
 }
 
 // Enforce single FIRST_SALE per product across the database:
-// If any product has multiple sales marked FIRST_SALE, keep the earliest one as FIRST_SALE
-// and convert subsequent sales to RESALE with appropriate RESALE rates.
+// Preserved as a safe no-op: Super Admin can explicitly adjust 1st Sale & Resale counts per product.
 export async function normalizeProductFirstSales() {
-  try {
-    const duplicates = await prisma.commissionSale.groupBy({
-      by: ["productId"],
-      where: { saleType: { in: ["FIRST_SALE", "REDIRECT_FIRST_SALE"] } },
-      _count: { id: true },
-      having: { id: { _count: { gt: 1 } } },
-    });
-
-    if (!duplicates || duplicates.length === 0) return;
-
-    for (const item of duplicates) {
-      const sales = await prisma.commissionSale.findMany({
-        where: {
-          productId: item.productId,
-          saleType: { in: ["FIRST_SALE", "REDIRECT_FIRST_SALE"] },
-        },
-        include: {
-          product: { include: { category: true } },
-        },
-        orderBy: [{ saleDate: "asc" }, { id: "asc" }],
-      });
-
-      if (sales.length <= 1) continue;
-
-      // Ensure sales #2, #3, ... are classified as RESALE / REDIRECT_RESALE if mistakenly marked as 1st Sale,
-      // while strictly PRESERVING their original recorded commission amounts and rates.
-      for (let i = 1; i < sales.length; i++) {
-        const sale = sales[i];
-        if (sale.saleType === "FIRST_SALE" || sale.saleType === "REDIRECT_FIRST_SALE") {
-          await prisma.commissionSale.update({
-            where: { id: sale.id },
-            data: {
-              saleType: sale.saleType === "REDIRECT_FIRST_SALE" ? "REDIRECT_RESALE" : "RESALE",
-            },
-          });
-        }
-      }
-    }
-  } catch (err) {
-    console.error("Error normalizing product first sales:", err);
-  }
+  return;
 }
 
 // Summarize aggregate commission metrics and per-product totals from scalar sale rows
@@ -188,6 +147,8 @@ function summarizeCommissionSales(
     {
       totalSalesCount: number;
       hasFirstSale: boolean;
+      firstSalesCount: number;
+      resalesCount: number;
       redirectSalesCount: number;
       paidCommissionAmount: number;
       pendingCommissionAmount: number;
@@ -235,6 +196,8 @@ function summarizeCommissionSales(
       entry = {
         totalSalesCount: 0,
         hasFirstSale: false,
+        firstSalesCount: 0,
+        resalesCount: 0,
         redirectSalesCount: 0,
         paidCommissionAmount: 0,
         pendingCommissionAmount: 0,
@@ -247,7 +210,12 @@ function summarizeCommissionSales(
     }
 
     entry.totalSalesCount += 1;
-    if (isFirstSaleType(s.saleType)) entry.hasFirstSale = true;
+    if (isFirstSaleType(s.saleType)) {
+      entry.hasFirstSale = true;
+      entry.firstSalesCount += 1;
+    } else {
+      entry.resalesCount += 1;
+    }
     if (isRedirectSaleType(s.saleType)) entry.redirectSalesCount += 1;
     if (!entry.latestSaleDate || s.saleDate > entry.latestSaleDate) {
       entry.latestSaleDate = s.saleDate;
@@ -335,8 +303,7 @@ function enrichProductRow(
     : null;
 
   const totalSalesCount = prod.commissionSales.length;
-  const hasFirstSale = prod.commissionSales.some((s: any) => isFirstSaleType(s.saleType));
-  const firstSalesCount = hasFirstSale ? 1 : 0;
+  const firstSalesCount = prod.commissionSales.filter((s: any) => isFirstSaleType(s.saleType)).length;
   const redirectSalesCount = prod.commissionSales.filter((s: any) => isRedirectSaleType(s.saleType)).length;
   const resalesCount = prod.commissionSales.filter((s: any) => s.saleType === "RESALE" || s.saleType === "REDIRECT_RESALE").length;
 
@@ -932,9 +899,8 @@ export async function GET(req: NextRequest) {
 
           const agg = perProduct.get(p.id);
           const totalSalesCount = agg?.totalSalesCount || 0;
-          const firstSalesCount = agg?.hasFirstSale ? 1 : 0;
-          const redirectSalesCount = agg?.redirectSalesCount || 0;
-          const resalesCount = Math.max(0, totalSalesCount - firstSalesCount - redirectSalesCount);
+          const firstSalesCount = agg?.firstSalesCount || 0;
+          const resalesCount = agg?.resalesCount || 0;
           const paidAmount = agg ? parseFloat(agg.paidCommissionAmount.toFixed(2)) : 0;
           const pendingAmount = agg ? parseFloat(agg.pendingCommissionAmount.toFixed(2)) : 0;
           const totalCommissionAmount = parseFloat((paidAmount + pendingAmount).toFixed(2));
@@ -1220,6 +1186,9 @@ export async function GET(req: NextRequest) {
           seoAmount: parseFloat((s.seoAmount || 0).toFixed(2)),
           bonusAmount: parseFloat((s.bonusAmount || 0).toFixed(2)),
           partyAmount: parseFloat((s.partyAmount || 0).toFixed(2)),
+          writerPaid: Boolean(s.writerPaid),
+          linkerPaid: Boolean(s.linkerPaid),
+          tlPaid: Boolean(s.tlPaid),
           writerLeftCompany: s.writerLeftCompany || false,
           writerTransferredToParty: parseFloat((s.writerTransferredToParty || 0).toFixed(2)),
           amount: parseFloat((s.amount || 0).toFixed(2)),
@@ -1284,6 +1253,316 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function userHasSuperAdmin(user: any): boolean {
+  if (!user) return false;
+  if (user.role === "SUPER_ADMIN") return true;
+  if (Array.isArray(user.roles) && user.roles.includes("SUPER_ADMIN")) return true;
+  return false;
+}
+
+async function createCommissionSaleForProduct(params: {
+  productId: string;
+  saleType?: string;
+  redirectBaseType?: string;
+  saleDate?: string;
+  paymentStatus?: string;
+  notes?: string;
+  writerLeftCompany?: boolean;
+  isRedirect?: boolean;
+  allowMultipleFirstSales?: boolean;
+  createdById: string | null;
+}) {
+  const {
+    productId,
+    saleType,
+    redirectBaseType,
+    saleDate,
+    paymentStatus,
+    notes,
+    writerLeftCompany,
+    isRedirect,
+    allowMultipleFirstSales,
+    createdById,
+  } = params;
+
+  // 1. Fetch product with site, category, writer, linker
+  const product = await prisma.product.findUnique({
+    where: { id: String(productId) },
+    include: {
+      site: {
+        include: {
+          categories: { select: { id: true, name: true } },
+        },
+      },
+      category: true,
+      addedBy: true,
+      articles: {
+        include: {
+          writer: {
+            include: {
+              writerTeamLeads: { select: { teamLeadId: true } },
+            },
+          },
+          reviews: {
+            where: { approved: true },
+            orderBy: { reviewedAt: "desc" },
+            take: 1,
+            select: { reviewedById: true },
+          },
+        },
+      },
+      linkLogs: {
+        take: 5,
+        orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
+        include: { addedBy: true, updatedBy: true },
+      },
+    },
+  });
+
+  if (!product) {
+    return { error: "Product not found", status: 404 as const };
+  }
+
+  const isRedirectSale = isRedirectSaleType(saleType) || isRedirect === true;
+  const primaryProdArticle = pickPrimaryArticle(product.articles);
+
+  if (!isRedirectSale && (!primaryProdArticle || !primaryProdArticle.writerId || !primaryProdArticle.writer)) {
+    return {
+      error: "Assign this article to a user before recording commission",
+      status: 400 as const,
+    };
+  }
+
+  const existingFirstSale = await prisma.commissionSale.findFirst({
+    where: {
+      productId: product.id,
+      saleType: { in: ["FIRST_SALE", "REDIRECT_FIRST_SALE"] },
+    },
+  });
+
+  const isAlreadyFirstSold = Boolean(existingFirstSale);
+  const canRecordFirst = !isAlreadyFirstSold || Boolean(allowMultipleFirstSales);
+
+  const requestedRedirectBase: "FIRST_SALE" | "RESALE" =
+    saleType === "REDIRECT_FIRST_SALE" || redirectBaseType === "FIRST_SALE"
+      ? "FIRST_SALE"
+      : saleType === "REDIRECT_RESALE" || redirectBaseType === "RESALE"
+      ? "RESALE"
+      : isAlreadyFirstSold
+      ? "RESALE"
+      : "FIRST_SALE";
+
+  const resolvedRedirectBase: "FIRST_SALE" | "RESALE" = canRecordFirst
+    ? requestedRedirectBase
+    : "RESALE";
+
+  const type: CommissionSaleTypeValue = isRedirectSale
+    ? resolvedRedirectBase === "FIRST_SALE"
+      ? "REDIRECT_FIRST_SALE"
+      : "REDIRECT_RESALE"
+    : !canRecordFirst
+    ? "RESALE"
+    : saleType === "RESALE"
+    ? "RESALE"
+    : "FIRST_SALE";
+
+  // 2. Resolve category key according to Site configuration (falls back to product category if site allows both)
+  const { categoryKey: catKey } = resolveSiteProductCategory(
+    product.category?.name,
+    product.site?.categories
+  );
+
+  // 3. Find matching CommissionSetting tier to derive rates
+  const baseLookupType: "FIRST_SALE" | "RESALE" = isRedirectSale
+    ? resolvedRedirectBase
+    : type === "FIRST_SALE"
+    ? "FIRST_SALE"
+    : "RESALE";
+
+  const setting = await prisma.commissionSetting.findUnique({
+    where: {
+      category_saleType: {
+        category: catKey,
+        saleType: baseLookupType,
+      },
+    },
+  });
+
+  const fallbackTier = DEFAULT_COMMISSION_TIERS.find(
+    (t) => t.category === catKey && t.saleType === baseLookupType
+  );
+
+  const isPercentage = setting?.rateType === "PERCENTAGE";
+  const totalSaleBase =
+    fallbackTier?.total && fallbackTier.total > 0
+      ? fallbackTier.total
+      : setting?.total && setting.total > 100
+      ? setting.total
+      : 320;
+
+  const rawLinkerRate = setting?.linker ?? fallbackTier?.linker ?? 0;
+  const baseLinkerAmount = isPercentage
+    ? parseFloat(((rawLinkerRate / 100) * totalSaleBase).toFixed(2))
+    : rawLinkerRate;
+
+  const redirectBonus = parseFloat((baseLinkerAmount * 0.5).toFixed(2));
+  const effectiveLinkerRate = isRedirectSale
+    ? parseFloat((baseLinkerAmount * 1.5).toFixed(2))
+    : baseLinkerAmount;
+
+  const rawWriterRate = setting?.writer ?? fallbackTier?.writer ?? 0;
+  const baseWriterAmount = isPercentage
+    ? parseFloat(((rawWriterRate / 100) * totalSaleBase).toFixed(2))
+    : rawWriterRate;
+
+  const rawTlRate = setting?.tl ?? fallbackTier?.tl ?? 0;
+  const baseTlAmount = isPercentage
+    ? parseFloat(((rawTlRate / 100) * totalSaleBase).toFixed(2))
+    : rawTlRate;
+
+  const rawSeoRate = setting?.seo ?? fallbackTier?.seo ?? 0;
+  const seoAmount = isPercentage
+    ? parseFloat(((rawSeoRate / 100) * totalSaleBase).toFixed(2))
+    : rawSeoRate;
+
+  const rawBonusRate = setting?.bonusPool ?? fallbackTier?.bonusPool ?? 0;
+  const bonusAmount = isPercentage
+    ? parseFloat(((rawBonusRate / 100) * totalSaleBase).toFixed(2))
+    : rawBonusRate;
+
+  const rawPartyRate = setting?.partyFund ?? fallbackTier?.partyFund ?? 0;
+  const basePartyAmount = isPercentage
+    ? parseFloat(((rawPartyRate / 100) * totalSaleBase).toFixed(2))
+    : rawPartyRate;
+
+  const standardTotal = isPercentage
+    ? totalSaleBase
+    : setting?.total ?? fallbackTier?.total ?? 0;
+
+  const amount = isRedirectSale
+    ? parseFloat((standardTotal + redirectBonus).toFixed(2))
+    : standardTotal;
+
+  const linker = resolveEffectiveLinker(product);
+
+  if (isRedirectSale && (!linker || linker.role === "PRODUCT_RESEARCHER")) {
+    return {
+      error: "A linker must be assigned to this product or its affiliate links to record a redirect sale",
+      status: 400 as const,
+    };
+  }
+
+  const writer = primaryProdArticle?.writer;
+  const isWriterLeft =
+    writerLeftCompany !== undefined
+      ? Boolean(writerLeftCompany)
+      : Boolean(writer?.hasLeftCompany || !writer?.approved);
+
+  const isWriterToParty = isWriterLeft || Boolean(writer?.commissionToPartyFund);
+  const writerTransferredToParty = isWriterToParty ? baseWriterAmount : 0;
+  const writerAmount = isWriterToParty ? 0 : baseWriterAmount;
+
+  let linkerTransferred = 0;
+  let linkerAmount = effectiveLinkerRate;
+  const isLinkerLeft = Boolean(
+    linker?.hasLeftCompany || (linker && !linker.approved) || linker?.commissionToPartyFund
+  );
+  if (!linker || linker.role === "PRODUCT_RESEARCHER" || isLinkerLeft) {
+    linkerTransferred = effectiveLinkerRate;
+    linkerAmount = 0;
+  }
+
+  let teamLeadId: string | null = null;
+  let teamLeadName: string | null = null;
+  let tlTransferred = 0;
+  let tlAmount = baseTlAmount;
+
+  const writerTlIds = getWriterTeamLeadIds(writer);
+  const approvingReviewerId = primaryProdArticle?.reviews?.[0]?.reviewedById;
+  const effectiveTlId =
+    approvingReviewerId && writerTlIds.includes(approvingReviewerId)
+      ? approvingReviewerId
+      : writerTlIds[0] || null;
+
+  if (effectiveTlId) {
+    const tl = await prisma.user.findUnique({
+      where: { id: effectiveTlId },
+      select: { id: true, name: true, commissionToPartyFund: true, hasLeftCompany: true, approved: true },
+    });
+    teamLeadId = tl?.id || null;
+    teamLeadName = tl?.name || null;
+    if (tl?.commissionToPartyFund || tl?.hasLeftCompany || !tl?.approved) {
+      tlTransferred = tlAmount;
+      tlAmount = 0;
+    }
+  } else if (writer?.role === "TEAM_LEAD") {
+    teamLeadId = writer.id;
+    teamLeadName = writer.name;
+    if (writer.commissionToPartyFund || writer.hasLeftCompany || !writer.approved) {
+      tlTransferred = tlAmount;
+      tlAmount = 0;
+    }
+  }
+
+  const partyAmount =
+    basePartyAmount + writerTransferredToParty + linkerTransferred + tlTransferred;
+
+  const parsedDate = saleDate ? new Date(saleDate) : new Date();
+  const status = paymentStatus === "PAID" ? "PAID" : "PENDING";
+  const paidAt = status === "PAID" ? new Date() : null;
+
+  const createdSale = await prisma.commissionSale.create({
+    data: {
+      productId: product.id,
+      siteId: product.siteId,
+      saleType: type,
+      saleDate: isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
+      writerId: writer?.id || null,
+      writerName: writer?.name || (isWriterLeft ? "Departed Writer" : null),
+      linkerId: linker && linker.role !== "PRODUCT_RESEARCHER" ? linker.id : null,
+      linkerName: linker && linker.role !== "PRODUCT_RESEARCHER" ? linker.name : null,
+      teamLeadId,
+      teamLeadName,
+      paymentStatus: status,
+      paidAt,
+      writerPaid: status === "PAID" && writerAmount > 0,
+      writerPaidAt: status === "PAID" && writerAmount > 0 ? paidAt : null,
+      linkerPaid: status === "PAID" && linkerAmount > 0,
+      linkerPaidAt: status === "PAID" && linkerAmount > 0 ? paidAt : null,
+      tlPaid: status === "PAID" && tlAmount > 0,
+      tlPaidAt: status === "PAID" && tlAmount > 0 ? paidAt : null,
+      amount,
+      linkerAmount: linker && linker.role !== "PRODUCT_RESEARCHER" ? linkerAmount : 0,
+      writerAmount,
+      tlAmount,
+      seoAmount,
+      bonusAmount,
+      partyAmount,
+      writerLeftCompany: isWriterLeft,
+      writerTransferredToParty,
+      notes:
+        notes?.trim() ||
+        (isRedirectSale
+          ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) — Linker +50% bonus, normal other commissions`
+          : null),
+      createdById,
+    },
+  });
+
+  const successMsg = isRedirectSale
+    ? !canRecordFirst && requestedRedirectBase === "FIRST_SALE"
+      ? `Redirect (Resale) recorded! Product already had a 1st Sale; Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus).`
+      : `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) logged successfully! Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus), and normal commissions allocated to all other roles.`
+    : !canRecordFirst && saleType === "FIRST_SALE"
+    ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
+    : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
+
+  await delByPattern("dashboard:*");
+  await delByPattern("commissions:*");
+
+  return { sale: createdSale, message: successMsg, status: 200 as const };
+}
+
 // POST /api/commissions - Record a new 1st sale or resale for a product
 export async function POST(req: NextRequest) {
   try {
@@ -1291,311 +1570,194 @@ export async function POST(req: NextRequest) {
     if (!session || !session.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (session.user.role !== "SUPER_ADMIN") {
+    if (!userHasSuperAdmin(session.user)) {
       return NextResponse.json({ error: "Forbidden: Super Admin access required" }, { status: 403 });
     }
 
     const body = await req.json();
-    const { productId, saleType, redirectBaseType, saleDate, paymentStatus, notes, writerLeftCompany } = body;
+    const {
+      productId,
+      saleType,
+      redirectBaseType,
+      saleDate,
+      paymentStatus,
+      notes,
+      writerLeftCompany,
+      isRedirect,
+      allowMultipleFirstSales,
+    } = body;
 
     if (!productId) {
       return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
     }
 
-    // 1. Fetch product with site, category, writer, linker
-    const product = await prisma.product.findUnique({
-      where: { id: String(productId) },
-      include: {
-        site: {
-          include: {
-            categories: { select: { id: true, name: true } },
-          },
-        },
-        category: true,
-        addedBy: true,
-        articles: {
-          include: {
-            writer: {
-              include: {
-                writerTeamLeads: { select: { teamLeadId: true } },
-              },
-            },
-            reviews: {
-              where: { approved: true },
-              orderBy: { reviewedAt: "desc" },
-              take: 1,
-              select: { reviewedById: true },
-            },
-          },
-        },
-        linkLogs: {
-          take: 5,
-          orderBy: [{ updatedAt: "desc" }, { addedAt: "desc" }],
-          include: { addedBy: true, updatedBy: true },
-        },
-      },
+    const result = await createCommissionSaleForProduct({
+      productId: String(productId),
+      saleType,
+      redirectBaseType,
+      saleDate,
+      paymentStatus,
+      notes,
+      writerLeftCompany,
+      isRedirect,
+      allowMultipleFirstSales,
+      createdById: session.user.id ? String(session.user.id) : null,
     });
 
-    if (!product) {
-      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    if ("error" in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
-
-    const isRedirectSale =
-      isRedirectSaleType(saleType) ||
-      body.isRedirect === true;
-
-    const primaryProdArticle = pickPrimaryArticle(product.articles);
-
-    // Enforce: Commission cannot be recorded or calculated for an unassigned article (unless it's a redirect sale)
-    if (!isRedirectSale && (!primaryProdArticle || !primaryProdArticle.writerId || !primaryProdArticle.writer)) {
-      return NextResponse.json(
-        { error: "Assign this article to a user before recording commission" },
-        { status: 400 }
-      );
-    }
-
-    // Enforce: A product can only have ONE genuine first sale (standard or redirect 1st sale).
-    // Every sale after that uses RESALE classification/tier.
-    const existingFirstSale = await prisma.commissionSale.findFirst({
-      where: {
-        productId: product.id,
-        saleType: { in: ["FIRST_SALE", "REDIRECT_FIRST_SALE"] },
-      },
-    });
-
-    const isAlreadyFirstSold = Boolean(existingFirstSale);
-    const requestedRedirectBase: "FIRST_SALE" | "RESALE" =
-      saleType === "REDIRECT_FIRST_SALE" || redirectBaseType === "FIRST_SALE"
-        ? "FIRST_SALE"
-        : saleType === "REDIRECT_RESALE" || redirectBaseType === "RESALE"
-        ? "RESALE"
-        : isAlreadyFirstSold
-        ? "RESALE"
-        : "FIRST_SALE";
-
-    const resolvedRedirectBase: "FIRST_SALE" | "RESALE" = isAlreadyFirstSold
-      ? "RESALE"
-      : requestedRedirectBase;
-
-    const type: CommissionSaleTypeValue = isRedirectSale
-      ? resolvedRedirectBase === "FIRST_SALE"
-        ? "REDIRECT_FIRST_SALE"
-        : "REDIRECT_RESALE"
-      : isAlreadyFirstSold
-        ? "RESALE"
-        : saleType === "RESALE"
-          ? "RESALE"
-          : "FIRST_SALE";
-
-    // 2. Resolve category key according to Site configuration (falls back to product category if site allows both)
-    const { categoryKey: catKey } = resolveSiteProductCategory(
-      product.category?.name,
-      product.site?.categories
-    );
-
-    // 3. Find matching CommissionSetting tier to derive rates
-    const baseLookupType: "FIRST_SALE" | "RESALE" = isRedirectSale
-      ? resolvedRedirectBase
-      : type === "FIRST_SALE"
-      ? "FIRST_SALE"
-      : "RESALE";
-
-    const setting = await prisma.commissionSetting.findUnique({
-      where: {
-        category_saleType: {
-          category: catKey,
-          saleType: baseLookupType,
-        },
-      },
-    });
-
-    // Default amounts if setting not found (fallback to standard tiers)
-    const fallbackTier = DEFAULT_COMMISSION_TIERS.find(
-      (t) => t.category === catKey && t.saleType === baseLookupType
-    );
-
-    const isPercentage = setting?.rateType === "PERCENTAGE";
-    const totalSaleBase = (fallbackTier?.total && fallbackTier.total > 0) ? fallbackTier.total : ((setting?.total && setting.total > 100) ? setting.total : 320);
-
-    const rawLinkerRate = setting?.linker ?? fallbackTier?.linker ?? 0;
-    const baseLinkerAmount = isPercentage
-      ? parseFloat(((rawLinkerRate / 100) * totalSaleBase).toFixed(2))
-      : rawLinkerRate;
-
-    // For REDIRECT sales:
-    // Linker receives standard commission + 50% extra bonus (1.5x)
-    // All other roles (Writer, Team Lead, SEO, Bonus, Party) receive their normal standard commissions.
-    const redirectBonus = parseFloat((baseLinkerAmount * 0.5).toFixed(2));
-    const effectiveLinkerRate = isRedirectSale
-      ? parseFloat((baseLinkerAmount * 1.5).toFixed(2))
-      : baseLinkerAmount;
-
-    const rawWriterRate = setting?.writer ?? fallbackTier?.writer ?? 0;
-    const baseWriterAmount = isPercentage
-      ? parseFloat(((rawWriterRate / 100) * totalSaleBase).toFixed(2))
-      : rawWriterRate;
-
-    const rawTlRate = setting?.tl ?? fallbackTier?.tl ?? 0;
-    const baseTlAmount = isPercentage
-      ? parseFloat(((rawTlRate / 100) * totalSaleBase).toFixed(2))
-      : rawTlRate;
-
-    const rawSeoRate = setting?.seo ?? fallbackTier?.seo ?? 0;
-    const seoAmount = isPercentage
-      ? parseFloat(((rawSeoRate / 100) * totalSaleBase).toFixed(2))
-      : rawSeoRate;
-
-    const rawBonusRate = setting?.bonusPool ?? fallbackTier?.bonusPool ?? 0;
-    const bonusAmount = isPercentage
-      ? parseFloat(((rawBonusRate / 100) * totalSaleBase).toFixed(2))
-      : rawBonusRate;
-
-    const rawPartyRate = setting?.partyFund ?? fallbackTier?.partyFund ?? 0;
-    const basePartyAmount = isPercentage
-      ? parseFloat(((rawPartyRate / 100) * totalSaleBase).toFixed(2))
-      : rawPartyRate;
-
-    const standardTotal = isPercentage
-      ? totalSaleBase
-      : (setting?.total ?? fallbackTier?.total ?? 0);
-
-    const amount = isRedirectSale
-      ? parseFloat((standardTotal + redirectBonus).toFixed(2))
-      : standardTotal;
-
-    // Beneficiaries: latest link updater takes precedence over addedBy; Product Researchers excluded
-    const linker = resolveEffectiveLinker(product);
-
-    if (isRedirectSale && (!linker || linker.role === "PRODUCT_RESEARCHER")) {
-      return NextResponse.json(
-        { error: "A linker must be assigned to this product or its affiliate links to record a redirect sale" },
-        { status: 400 }
-      );
-    }
-
-    const writer = primaryProdArticle?.writer;
-
-    // Determine if writer has left the company or has commission routed to Party Fund
-    const isWriterLeft =
-      writerLeftCompany !== undefined
-        ? Boolean(writerLeftCompany)
-        : Boolean(writer?.hasLeftCompany || !writer?.approved);
-
-    const isWriterToParty = isWriterLeft || Boolean(writer?.commissionToPartyFund);
-
-    // If writer has left or commission routed to party fund, their commission transfers to the Office Party Fund
-    const writerTransferredToParty = isWriterToParty ? baseWriterAmount : 0;
-    const writerAmount = isWriterToParty ? 0 : baseWriterAmount;
-
-    // Linker commission routed to party fund if linker has left the company, unapproved, has commissionToPartyFund or no valid linker assigned
-    let linkerTransferred = 0;
-    let linkerAmount = effectiveLinkerRate;
-    const isLinkerLeft = Boolean(linker?.hasLeftCompany || (linker && !linker.approved) || linker?.commissionToPartyFund);
-    if (!linker || linker.role === "PRODUCT_RESEARCHER" || isLinkerLeft) {
-      linkerTransferred = effectiveLinkerRate;
-      linkerAmount = 0;
-    }
-
-    let teamLeadId: string | null = null;
-    let teamLeadName: string | null = null;
-    let tlTransferred = 0;
-    let tlAmount = baseTlAmount;
-
-    const writerTlIds = getWriterTeamLeadIds(writer);
-    const approvingReviewerId = primaryProdArticle?.reviews?.[0]?.reviewedById;
-    const effectiveTlId =
-      approvingReviewerId && writerTlIds.includes(approvingReviewerId)
-        ? approvingReviewerId
-        : writerTlIds[0] || null;
-
-    if (effectiveTlId) {
-      // Writer has an assigned Team Lead (prefer the TL who approved the article if multiple) - credit TL commission to them
-      const tl = await prisma.user.findUnique({
-        where: { id: effectiveTlId },
-        select: { id: true, name: true, commissionToPartyFund: true, hasLeftCompany: true, approved: true },
-      });
-      teamLeadId = tl?.id || null;
-      teamLeadName = tl?.name || null;
-      if (tl?.commissionToPartyFund || tl?.hasLeftCompany || !tl?.approved) {
-        tlTransferred = tlAmount;
-        tlAmount = 0;
-      }
-    } else if (writer?.role === "TEAM_LEAD") {
-      // Special case: the writer IS a Team Lead themselves (no separate TL above them).
-      // Both writer commission AND TL commission go to this same user.
-      teamLeadId = writer.id;
-      teamLeadName = writer.name;
-      if (writer.commissionToPartyFund || writer.hasLeftCompany || !writer.approved) {
-        tlTransferred = tlAmount;
-        tlAmount = 0;
-      }
-    }
-
-    const partyAmount = basePartyAmount + writerTransferredToParty + linkerTransferred + tlTransferred;
-
-    const parsedDate = saleDate ? new Date(saleDate) : new Date();
-    const status = paymentStatus === "PAID" ? "PAID" : "PENDING";
-    const paidAt = status === "PAID" ? new Date() : null;
-
-    // 4. Create CommissionSale record
-    const createdSale = await prisma.commissionSale.create({
-      data: {
-        productId: product.id,
-        siteId: product.siteId,
-        saleType: type,
-        saleDate: isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
-        writerId: writer?.id || null,
-        writerName: writer?.name || (isWriterLeft ? "Departed Writer" : null),
-        linkerId: (linker && linker.role !== "PRODUCT_RESEARCHER") ? linker.id : null,
-        linkerName: (linker && linker.role !== "PRODUCT_RESEARCHER") ? linker.name : null,
-        teamLeadId,
-        teamLeadName,
-        paymentStatus: status,
-        paidAt,
-        writerPaid: status === "PAID" && writerAmount > 0,
-        writerPaidAt: status === "PAID" && writerAmount > 0 ? paidAt : null,
-        linkerPaid: status === "PAID" && linkerAmount > 0,
-        linkerPaidAt: status === "PAID" && linkerAmount > 0 ? paidAt : null,
-        tlPaid: status === "PAID" && tlAmount > 0,
-        tlPaidAt: status === "PAID" && tlAmount > 0 ? paidAt : null,
-        amount,
-        linkerAmount: (linker && linker.role !== "PRODUCT_RESEARCHER") ? linkerAmount : 0,
-        writerAmount,
-        tlAmount,
-        seoAmount,
-        bonusAmount,
-        partyAmount,
-        writerLeftCompany: isWriterLeft,
-        writerTransferredToParty,
-        notes:
-          notes?.trim() ||
-          (isRedirectSale
-            ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) — Linker +50% bonus, normal other commissions`
-            : null),
-        createdById: session.user.id ? String(session.user.id) : null,
-      },
-    });
-
-    const successMsg = isRedirectSale
-      ? isAlreadyFirstSold && requestedRedirectBase === "FIRST_SALE"
-        ? `Redirect (Resale) recorded! Product already had a 1st Sale; Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus).`
-        : `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) logged successfully! Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus), and normal commissions allocated to all other roles.`
-      : isAlreadyFirstSold && saleType === "FIRST_SALE"
-        ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
-        : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
-
-    // Invalidate dashboard & commission caches
-    await delByPattern("dashboard:*");
-    await delByPattern("commissions:*");
 
     return NextResponse.json({
-      message: successMsg,
-      sale: createdSale,
+      message: result.message,
+      sale: result.sale,
     });
   } catch (err: any) {
     console.error("[POST /api/commissions]", err);
     return NextResponse.json(
       { error: err.message || "Failed to record sale" },
+      { status: 500 }
+    );
+  }
+}
+
+// PATCH /api/commissions - Super Admin product-level status updates & 1st Sale / Resale count adjustments
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session || !session.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!userHasSuperAdmin(session.user)) {
+      return NextResponse.json({ error: "Forbidden: Super Admin access required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const { action, productId } = body;
+
+    if (!productId) {
+      return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
+    }
+
+    const pId = String(productId).trim();
+
+    if (action === "SET_PRODUCT_STATUS") {
+      const targetStatus = body.paymentStatus === "PAID" ? "PAID" : "PENDING";
+      const existingSales = await prisma.commissionSale.findMany({
+        where: { productId: pId },
+      });
+
+      if (existingSales.length === 0) {
+        return NextResponse.json(
+          { error: "No recorded sales found for this product" },
+          { status: 404 }
+        );
+      }
+
+      const now = new Date();
+      await prisma.$transaction(
+        existingSales.map((s) =>
+          prisma.commissionSale.update({
+            where: { id: s.id },
+            data:
+              targetStatus === "PAID"
+                ? {
+                    paymentStatus: "PAID",
+                    paidAt: s.paidAt || now,
+                    writerPaid: Boolean(s.writerId) && s.writerAmount > 0,
+                    writerPaidAt: Boolean(s.writerId) && s.writerAmount > 0 ? s.writerPaidAt || now : null,
+                    linkerPaid: Boolean(s.linkerId) && s.linkerAmount > 0,
+                    linkerPaidAt: Boolean(s.linkerId) && s.linkerAmount > 0 ? s.linkerPaidAt || now : null,
+                    tlPaid: Boolean(s.teamLeadId) && s.tlAmount > 0,
+                    tlPaidAt: Boolean(s.teamLeadId) && s.tlAmount > 0 ? s.tlPaidAt || now : null,
+                  }
+                : {
+                    paymentStatus: "PENDING",
+                    paidAt: null,
+                    writerPaid: false,
+                    writerPaidAt: null,
+                    linkerPaid: false,
+                    linkerPaidAt: null,
+                    tlPaid: false,
+                    tlPaidAt: null,
+                  },
+          })
+        )
+      );
+
+      await delByPattern("dashboard:*");
+      await delByPattern("commissions:*");
+
+      return NextResponse.json({
+        message: `Updated ${existingSales.length} sale(s) to ${targetStatus}`,
+        count: existingSales.length,
+        paymentStatus: targetStatus,
+      });
+    }
+
+    if (action === "ADJUST_SALE_COUNT") {
+      const saleCategory = body.saleCategory === "RESALE" ? "RESALE" : "FIRST_SALE";
+      const delta = Number(body.delta);
+
+      if (delta === -1) {
+        const typeFilter =
+          saleCategory === "FIRST_SALE"
+            ? ["FIRST_SALE", "REDIRECT_FIRST_SALE"]
+            : ["RESALE", "REDIRECT_RESALE"];
+
+        const latestSale = await prisma.commissionSale.findFirst({
+          where: {
+            productId: pId,
+            saleType: { in: typeFilter },
+          },
+          orderBy: [{ saleDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        });
+
+        if (!latestSale) {
+          return NextResponse.json(
+            {
+              error: `No ${saleCategory === "FIRST_SALE" ? "1st Sale" : "Resale"} records remain to decrease`,
+            },
+            { status: 404 }
+          );
+        }
+
+        await prisma.commissionSale.delete({ where: { id: latestSale.id } });
+        await delByPattern("dashboard:*");
+        await delByPattern("commissions:*");
+
+        return NextResponse.json({
+          message: `Decreased ${saleCategory === "FIRST_SALE" ? "1st Sale" : "Resale"} count (removed Rs. ${latestSale.amount.toFixed(2)} record)`,
+          deletedSaleId: latestSale.id,
+        });
+      }
+
+      if (delta === 1) {
+        const result = await createCommissionSaleForProduct({
+          productId: pId,
+          saleType: saleCategory,
+          allowMultipleFirstSales: true,
+          createdById: session.user.id ? String(session.user.id) : null,
+        });
+
+        if ("error" in result) {
+          return NextResponse.json({ error: result.error }, { status: result.status });
+        }
+
+        return NextResponse.json({
+          message: result.message,
+          sale: result.sale,
+        });
+      }
+
+      return NextResponse.json({ error: "Invalid delta; must be 1 or -1" }, { status: 400 });
+    }
+
+    return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+  } catch (err: any) {
+    console.error("[PATCH /api/commissions]", err);
+    return NextResponse.json(
+      { error: err.message || "Failed to update commissions" },
       { status: 500 }
     );
   }

@@ -42,6 +42,9 @@ import {
   Package,
   Wallet,
   Share2,
+  Pencil,
+  Trash2,
+  Minus,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -114,6 +117,9 @@ export interface CommissionSaleItem {
   partyAmount: number;
   writerLeftCompany?: boolean;
   writerTransferredToParty?: number;
+  writerPaid?: boolean;
+  linkerPaid?: boolean;
+  tlPaid?: boolean;
   amount: number;
   paymentStatus: "PENDING" | "PAID";
   paidAt: string | null;
@@ -272,6 +278,26 @@ export default function CommissionsPage() {
   // Modal: Product History Modal (for "By Products" view)
   const [historyProduct, setHistoryProduct] = useState<ProductCommissionRow | null>(null);
   const [updatingSaleId, setUpdatingSaleId] = useState<string | null>(null);
+  const [adjustingProductId, setAdjustingProductId] = useState<string | null>(null);
+
+  // Modal: Edit Commission Sale (Paid, Status, Role Payouts, Sale Type & Amounts)
+  const [editingSale, setEditingSale] = useState<CommissionSaleItem | null>(null);
+  const [editSaleType, setEditSaleType] = useState<CommissionSaleTypeValue>("FIRST_SALE");
+  const [editPaymentStatus, setEditPaymentStatus] = useState<"PENDING" | "PAID">("PENDING");
+  const [editWriterPaid, setEditWriterPaid] = useState<boolean>(false);
+  const [editLinkerPaid, setEditLinkerPaid] = useState<boolean>(false);
+  const [editTlPaid, setEditTlPaid] = useState<boolean>(false);
+  const [editWriterAmount, setEditWriterAmount] = useState<string>("0");
+  const [editLinkerAmount, setEditLinkerAmount] = useState<string>("0");
+  const [editTlAmount, setEditTlAmount] = useState<string>("0");
+  const [editSeoAmount, setEditSeoAmount] = useState<string>("0");
+  const [editBonusAmount, setEditBonusAmount] = useState<string>("0");
+  const [editPartyAmount, setEditPartyAmount] = useState<string>("0");
+  const [editSaleDate, setEditSaleDate] = useState<string>("");
+  const [editWriterLeftCompany, setEditWriterLeftCompany] = useState<boolean>(false);
+  const [editNotes, setEditNotes] = useState<string>("");
+  const [savingEditedSale, setSavingEditedSale] = useState<boolean>(false);
+  const [deletingSaleId, setDeletingSaleId] = useState<string | null>(null);
 
   // Product-Based Payout Modal
   const [payoutProduct, setPayoutProduct] = useState<ProductCommissionRow | null>(null);
@@ -303,8 +329,8 @@ export default function CommissionsPage() {
     }
   };
 
-  const isSuperAdmin = session?.user?.role === "SUPER_ADMIN";
   const userRoles: string[] = (session?.user as any)?.roles || (session?.user?.role ? [session?.user?.role] : []);
+  const isSuperAdmin = session?.user?.role === "SUPER_ADMIN" || userRoles.includes("SUPER_ADMIN");
   const isGuest = session?.user?.role === "GUEST" || userRoles.includes("GUEST");
   const canAccess = isSuperAdmin || isGuest;
 
@@ -608,12 +634,14 @@ export default function CommissionsPage() {
     setModalProductId(targetProduct ? String(targetProduct.id) : "");
     setModalWriterLeftCompany(Boolean(targetProduct?.writerHasLeft));
 
-    // A product can only have ONE genuine first sale.
-    // If it already has a first sale, force RESALE unless REDIRECT is explicitly requested.
+    // A product defaults to RESALE if a first sale already exists,
+    // while Super Admin can still explicitly switch back to FIRST_SALE if needed.
     const alreadyHasFirst = (targetProduct?.firstSalesCount || 0) >= 1;
     setModalRedirectBaseType(alreadyHasFirst ? "RESALE" : "FIRST_SALE");
     if (defaultType === "REDIRECT") {
       setModalSaleType("REDIRECT");
+    } else if (defaultType === "FIRST_SALE" && isSuperAdmin) {
+      setModalSaleType("FIRST_SALE");
     } else {
       setModalSaleType(alreadyHasFirst ? "RESALE" : defaultType);
     }
@@ -678,14 +706,21 @@ export default function CommissionsPage() {
     }
 
     const alreadyHasFirst = (currentProd?.firstSalesCount || 0) >= 1;
-    const resolvedRedirectBase: "FIRST_SALE" | "RESALE" = alreadyHasFirst
-      ? "RESALE"
-      : modalRedirectBaseType;
+    const allowMultipleFirstSales =
+      isSuperAdmin &&
+      alreadyHasFirst &&
+      ((isRedirect && modalRedirectBaseType === "FIRST_SALE") ||
+        (!isRedirect && modalSaleType === "FIRST_SALE"));
+
+    const resolvedRedirectBase: "FIRST_SALE" | "RESALE" =
+      alreadyHasFirst && !allowMultipleFirstSales
+        ? "RESALE"
+        : modalRedirectBaseType;
     const effectiveSaleType: CommissionSaleTypeValue = isRedirect
       ? resolvedRedirectBase === "FIRST_SALE"
         ? "REDIRECT_FIRST_SALE"
         : "REDIRECT_RESALE"
-      : alreadyHasFirst
+      : alreadyHasFirst && !allowMultipleFirstSales
       ? "RESALE"
       : modalSaleType;
 
@@ -702,6 +737,7 @@ export default function CommissionsPage() {
           paymentStatus: modalPaymentStatus,
           notes: modalNotes,
           writerLeftCompany: modalWriterLeftCompany,
+          allowMultipleFirstSales,
         }),
       });
 
@@ -823,6 +859,268 @@ export default function CommissionsPage() {
       toast.error(err.message || "Failed to update");
     } finally {
       setUpdatingSaleId(null);
+    }
+  };
+
+  // Sync open historyProduct modal when products list refreshes
+  useEffect(() => {
+    if (!historyProduct) return;
+    const refreshed = products.find((p) => p.id === historyProduct.id);
+    if (refreshed) {
+      setHistoryProduct(refreshed);
+    }
+  }, [products]);
+
+  // Open Edit Sale Modal (supports CommissionSaleItem or raw product history sale row)
+  const handleOpenEditSale = (rawSale: any, parentProduct?: ProductCommissionRow | null) => {
+    const normalized: CommissionSaleItem = {
+      id: rawSale.id,
+      productId: rawSale.productId || parentProduct?.id || "",
+      productName: rawSale.productName || parentProduct?.name || "Product",
+      siteId: rawSale.siteId || parentProduct?.siteId || "",
+      siteName: rawSale.siteName || parentProduct?.siteName || "General",
+      siteUrl: rawSale.siteUrl ?? parentProduct?.siteUrl ?? null,
+      categoryName: rawSale.categoryName || parentProduct?.categoryName || "Nutra",
+      categoryKey: rawSale.categoryKey || parentProduct?.categoryKey || "NUTRA",
+      enforcedBySite: rawSale.enforcedBySite ?? parentProduct?.enforcedBySite,
+      articleLink: rawSale.articleLink ?? parentProduct?.articleLink ?? null,
+      articleStatus: rawSale.articleStatus || parentProduct?.articleStatus || "PENDING",
+      saleType: (rawSale.saleType || "FIRST_SALE") as CommissionSaleTypeValue,
+      saleDate: rawSale.saleDate ? new Date(rawSale.saleDate).toISOString() : new Date().toISOString(),
+      writerId: rawSale.writerId ?? parentProduct?.writerId ?? null,
+      writerName: rawSale.writerName || parentProduct?.writerName || "Unassigned",
+      writerAmount: Number(rawSale.writerAmount ?? 0),
+      linkerId: rawSale.linkerId ?? parentProduct?.linkerId ?? null,
+      linkerName: rawSale.linkerName || parentProduct?.linkerName || "Unassigned",
+      linkerAmount: Number(rawSale.linkerAmount ?? 0),
+      teamLeadId: rawSale.teamLeadId ?? null,
+      teamLeadName: rawSale.teamLeadName ?? null,
+      tlAmount: Number(rawSale.tlAmount ?? 0),
+      seoAmount: Number(rawSale.seoAmount ?? 0),
+      bonusAmount: Number(rawSale.bonusAmount ?? 0),
+      partyAmount: Number(rawSale.partyAmount ?? 0),
+      writerLeftCompany: Boolean(rawSale.writerLeftCompany),
+      writerTransferredToParty: Number(rawSale.writerTransferredToParty ?? 0),
+      writerPaid: Boolean(rawSale.writerPaid),
+      linkerPaid: Boolean(rawSale.linkerPaid),
+      tlPaid: Boolean(rawSale.tlPaid),
+      amount: Number(rawSale.amount ?? 0),
+      paymentStatus: (rawSale.paymentStatus === "PAID" ? "PAID" : "PENDING") as "PENDING" | "PAID",
+      paidAt: rawSale.paidAt ? new Date(rawSale.paidAt).toISOString() : null,
+      notes: rawSale.notes ?? null,
+      createdAt: rawSale.createdAt ? new Date(rawSale.createdAt).toISOString() : new Date().toISOString(),
+    };
+
+    setEditingSale(normalized);
+    setEditSaleType(normalized.saleType);
+    setEditPaymentStatus(normalized.paymentStatus);
+    setEditWriterPaid(Boolean(normalized.writerPaid));
+    setEditLinkerPaid(Boolean(normalized.linkerPaid));
+    setEditTlPaid(Boolean(normalized.tlPaid));
+    setEditWriterAmount(String(normalized.writerAmount));
+    setEditLinkerAmount(String(normalized.linkerAmount));
+    setEditTlAmount(String(normalized.tlAmount));
+    setEditSeoAmount(String(normalized.seoAmount));
+    setEditBonusAmount(String(normalized.bonusAmount));
+    setEditPartyAmount(String(normalized.partyAmount));
+    setEditSaleDate(new Date(normalized.saleDate).toISOString().split("T")[0]);
+    setEditWriterLeftCompany(Boolean(normalized.writerLeftCompany));
+    setEditNotes(normalized.notes || "");
+  };
+
+  // Save changes made in Edit Commission Sale modal
+  const handleSaveEditedSale = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSale) return;
+
+    setSavingEditedSale(true);
+    try {
+      const res = await fetch(`/api/commissions/${editingSale.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          saleType: editSaleType,
+          paymentStatus: editPaymentStatus,
+          writerPaid: editWriterPaid,
+          linkerPaid: editLinkerPaid,
+          tlPaid: editTlPaid,
+          writerAmount: Math.max(0, Number(editWriterAmount) || 0),
+          linkerAmount: Math.max(0, Number(editLinkerAmount) || 0),
+          tlAmount: Math.max(0, Number(editTlAmount) || 0),
+          seoAmount: Math.max(0, Number(editSeoAmount) || 0),
+          bonusAmount: Math.max(0, Number(editBonusAmount) || 0),
+          partyAmount: Math.max(0, Number(editPartyAmount) || 0),
+          saleDate: editSaleDate,
+          writerLeftCompany: editWriterLeftCompany,
+          notes: editNotes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to update commission record");
+
+      toast.success("Commission record updated successfully!");
+      if (detailsSale && detailsSale.id === editingSale.id && data.sale) {
+        setDetailsSale({
+          ...detailsSale,
+          saleType: data.sale.saleType,
+          paymentStatus: data.sale.paymentStatus,
+          writerPaid: data.sale.writerPaid,
+          linkerPaid: data.sale.linkerPaid,
+          tlPaid: data.sale.tlPaid,
+          writerAmount: data.sale.writerAmount,
+          linkerAmount: data.sale.linkerAmount,
+          tlAmount: data.sale.tlAmount,
+          seoAmount: data.sale.seoAmount,
+          bonusAmount: data.sale.bonusAmount,
+          partyAmount: data.sale.partyAmount,
+          amount: data.sale.amount,
+          writerLeftCompany: data.sale.writerLeftCompany,
+          notes: data.sale.notes,
+        });
+      }
+      setEditingSale(null);
+      fetchData(activeSiteTab, startDate, endDate, true);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to save changes");
+    } finally {
+      setSavingEditedSale(false);
+    }
+  };
+
+  // Quick toggle individual role paid status inside Sale Details modal
+  const handleToggleRolePaid = async (
+    sale: CommissionSaleItem,
+    role: "WRITER" | "LINKER" | "TEAM_LEAD"
+  ) => {
+    setUpdatingSaleId(sale.id);
+    const payload: Record<string, any> = {};
+    if (role === "WRITER") payload.writerPaid = !sale.writerPaid;
+    if (role === "LINKER") payload.linkerPaid = !sale.linkerPaid;
+    if (role === "TEAM_LEAD") payload.tlPaid = !sale.tlPaid;
+
+    try {
+      const res = await fetch(`/api/commissions/${sale.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to update role payment status");
+
+      toast.success("Role payment status updated!");
+      if (detailsSale && detailsSale.id === sale.id && data.sale) {
+        setDetailsSale({
+          ...detailsSale,
+          paymentStatus: data.sale.paymentStatus,
+          writerPaid: data.sale.writerPaid,
+          linkerPaid: data.sale.linkerPaid,
+          tlPaid: data.sale.tlPaid,
+        });
+      }
+      fetchData(activeSiteTab, startDate, endDate, true);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update role payout status");
+    } finally {
+      setUpdatingSaleId(null);
+    }
+  };
+
+  // Delete a recorded commission sale
+  const handleDeleteSale = async (saleId: string, label?: string) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Delete ${label || `sale ${formatShortId(saleId)}`}? This cannot be undone.`)
+    ) {
+      return;
+    }
+
+    setDeletingSaleId(saleId);
+    try {
+      const res = await fetch(`/api/commissions/${saleId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to delete sale");
+
+      toast.success("Sale record deleted!");
+      if (detailsSale?.id === saleId) setDetailsSale(null);
+      if (editingSale?.id === saleId) setEditingSale(null);
+      fetchData(activeSiteTab, startDate, endDate, true);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to delete sale");
+    } finally {
+      setDeletingSaleId(null);
+    }
+  };
+
+  // Product-level Paid <-> Pending toggle
+  const handleSetProductPaymentStatus = async (
+    product: ProductCommissionRow,
+    nextStatus: "PAID" | "PENDING"
+  ) => {
+    setAdjustingProductId(product.id);
+    try {
+      const res = await fetch("/api/commissions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SET_PRODUCT_STATUS",
+          productId: product.id,
+          paymentStatus: nextStatus,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to update product status");
+
+      toast.success(data.message || `Updated all sales for ${product.name} to ${nextStatus}`);
+      fetchData(activeSiteTab, startDate, endDate, true);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update product status");
+    } finally {
+      setAdjustingProductId(null);
+    }
+  };
+
+  // Super Admin decrease (-) or increase (+) 1st Sale / Resale count on By Products row
+  const handleAdjustSaleCount = async (
+    product: ProductCommissionRow,
+    saleCategory: "FIRST_SALE" | "RESALE",
+    delta: -1 | 1
+  ) => {
+    if (delta === 1) {
+      handleOpenRecordSale(product, saleCategory);
+      return;
+    }
+
+    const typeLabel = saleCategory === "FIRST_SALE" ? "1st Sale" : "Resale";
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Decrease ${typeLabel} count for "${product.name}" by removing the latest ${typeLabel} record?`)
+    ) {
+      return;
+    }
+
+    setAdjustingProductId(product.id);
+    try {
+      const res = await fetch("/api/commissions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "ADJUST_SALE_COUNT",
+          productId: product.id,
+          saleCategory,
+          delta: -1,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Failed to decrease ${typeLabel}`);
+
+      toast.success(data.message || `${typeLabel} count decreased!`);
+      fetchData(activeSiteTab, startDate, endDate, true);
+    } catch (err: any) {
+      toast.error(err.message || `Failed to decrease ${typeLabel}`);
+    } finally {
+      setAdjustingProductId(null);
     }
   };
 
@@ -1897,13 +2195,39 @@ export default function CommissionsPage() {
 
                         {/* Actions */}
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <button
-                            onClick={() => setDetailsSale(sale)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#6D8196] hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-                            title="View Full Breakdown"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => setDetailsSale(sale)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#6D8196] hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                              title="View Full Breakdown"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            {isSuperAdmin && (
+                              <>
+                                <button
+                                  onClick={() => handleOpenEditSale(sale)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition cursor-pointer"
+                                  title="Edit Commission Amounts, Status & Type"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    handleDeleteSale(
+                                      sale.id,
+                                      `${formatSaleTypeLabel(sale.saleType)} for ${sale.productName}`
+                                    )
+                                  }
+                                  disabled={deletingSaleId === sale.id}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 disabled:opacity-40 transition cursor-pointer"
+                                  title="Delete Sale Record"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -2089,9 +2413,28 @@ export default function CommissionsPage() {
                           </div>
                         </td>
 
-                        {/* 1st Sale Count & Quick Add */}
+                        {/* 1st Sale Count: Decrease (-) & Increase (+) */}
                         <td className="py-3.5 px-3 text-center whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
+                            {isSuperAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustSaleCount(prod, "FIRST_SALE", -1)}
+                                disabled={prod.firstSalesCount <= 0 || adjustingProductId === prod.id}
+                                className={`p-1 rounded-lg transition ${
+                                  prod.firstSalesCount <= 0 || adjustingProductId === prod.id
+                                    ? "opacity-30 cursor-not-allowed text-slate-400"
+                                    : "hover:bg-rose-50 dark:hover:bg-rose-950 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                }`}
+                                title={
+                                  prod.firstSalesCount <= 0
+                                    ? "No 1st Sale recorded to remove"
+                                    : "Decrease 1st Sale count (remove latest 1st Sale)"
+                                }
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-black ${prod.firstSalesCount > 0
                                   ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
@@ -2100,38 +2443,50 @@ export default function CommissionsPage() {
                             >
                               {prod.firstSalesCount}
                             </span>
-                            {isSuperAdmin && prod.firstSalesCount === 0 && (
+                            {isSuperAdmin && (
                               <button
-                                onClick={() => handleOpenRecordSale(prod, "FIRST_SALE")}
-                                disabled={isRowUnassigned}
+                                type="button"
+                                onClick={() => handleAdjustSaleCount(prod, "FIRST_SALE", 1)}
+                                disabled={isRowUnassigned || adjustingProductId === prod.id}
                                 className={`p-1 rounded-lg transition ${
-                                  isRowUnassigned
+                                  isRowUnassigned || adjustingProductId === prod.id
                                     ? "opacity-30 cursor-not-allowed text-slate-400"
                                     : "hover:bg-emerald-50 dark:hover:bg-emerald-950 text-slate-400 hover:text-emerald-600 cursor-pointer"
                                 }`}
                                 title={
                                   isRowUnassigned
                                     ? "Assign this article to a user before recording commission"
-                                    : "Log 1st Sale"
+                                    : "Increase / Log 1st Sale"
                                 }
                               >
                                 <Plus className="w-3.5 h-3.5" />
                               </button>
                             )}
-                            {prod.firstSalesCount > 0 && (
-                              <span
-                                className="p-1 text-emerald-600 dark:text-emerald-400"
-                                title="1st sale already recorded. Additional sales must be logged as Resale."
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </span>
-                            )}
                           </div>
                         </td>
 
-                        {/* Resale Count & Quick Add */}
+                        {/* Resale Count: Decrease (-) & Increase (+) */}
                         <td className="py-3.5 px-3 text-center whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
+                            {isSuperAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustSaleCount(prod, "RESALE", -1)}
+                                disabled={prod.resalesCount <= 0 || adjustingProductId === prod.id}
+                                className={`p-1 rounded-lg transition ${
+                                  prod.resalesCount <= 0 || adjustingProductId === prod.id
+                                    ? "opacity-30 cursor-not-allowed text-slate-400"
+                                    : "hover:bg-rose-50 dark:hover:bg-rose-950 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                }`}
+                                title={
+                                  prod.resalesCount <= 0
+                                    ? "No Resale recorded to remove"
+                                    : "Decrease Resale count (remove latest Resale)"
+                                }
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-black ${prod.resalesCount > 0
                                   ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
@@ -2142,17 +2497,18 @@ export default function CommissionsPage() {
                             </span>
                             {isSuperAdmin && (
                               <button
-                                onClick={() => handleOpenRecordSale(prod, "RESALE")}
-                                disabled={isRowUnassigned}
+                                type="button"
+                                onClick={() => handleAdjustSaleCount(prod, "RESALE", 1)}
+                                disabled={isRowUnassigned || adjustingProductId === prod.id}
                                 className={`p-1 rounded-lg transition ${
-                                  isRowUnassigned
+                                  isRowUnassigned || adjustingProductId === prod.id
                                     ? "opacity-30 cursor-not-allowed text-slate-400"
                                     : "hover:bg-blue-50 dark:hover:bg-blue-950 text-slate-400 hover:text-blue-600 cursor-pointer"
                                 }`}
                                 title={
                                   isRowUnassigned
                                     ? "Assign this article to a user before recording commission"
-                                    : "Log Resale"
+                                    : "Increase / Log Resale"
                                 }
                               >
                                 <Plus className="w-3.5 h-3.5" />
@@ -2161,9 +2517,49 @@ export default function CommissionsPage() {
                           </div>
                         </td>
 
-                        {/* Payment Status */}
+                        {/* Payment Status (Clickable Toggle for Super Admin) */}
                         <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                          {prod.overallPaymentStatus === "PAID" ? (
+                          {hasSales && isSuperAdmin ? (
+                            <button
+                              type="button"
+                              disabled={adjustingProductId === prod.id}
+                              onClick={() =>
+                                handleSetProductPaymentStatus(
+                                  prod,
+                                  prod.overallPaymentStatus === "PAID" ? "PENDING" : "PAID"
+                                )
+                              }
+                              title={
+                                prod.overallPaymentStatus === "PAID"
+                                  ? "Click to change all sales back to Pending/Unpaid"
+                                  : "Click to mark all sales Paid"
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer disabled:opacity-50 ${
+                                prod.overallPaymentStatus === "PAID"
+                                  ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300"
+                                  : prod.overallPaymentStatus === "PARTIAL"
+                                  ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 hover:bg-emerald-100 hover:text-emerald-700"
+                                  : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/40 hover:bg-emerald-100 hover:text-emerald-700"
+                              }`}
+                            >
+                              {prod.overallPaymentStatus === "PAID" ? (
+                                <>
+                                  <Check className="w-3 h-3" />
+                                  <span>Paid</span>
+                                </>
+                              ) : prod.overallPaymentStatus === "PARTIAL" ? (
+                                <>
+                                  <Clock className="w-3 h-3" />
+                                  <span>Partial</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Clock className="w-3 h-3" />
+                                  <span>Unpaid</span>
+                                </>
+                              )}
+                            </button>
+                          ) : prod.overallPaymentStatus === "PAID" ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40">
                               <Check className="w-3 h-3" />
                               <span>Paid</span>
@@ -2429,10 +2825,10 @@ export default function CommissionsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
-                    disabled={(selectedProductForSale?.firstSalesCount || 0) >= 1}
+                    disabled={!isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1}
                     onClick={() => setModalSaleType("FIRST_SALE")}
                     className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition ${
-                      (selectedProductForSale?.firstSalesCount || 0) >= 1
+                      !isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1
                         ? "opacity-40 cursor-not-allowed bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
                         : modalSaleType === "FIRST_SALE"
                         ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs cursor-pointer font-extrabold"
@@ -2479,10 +2875,10 @@ export default function CommissionsPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
-                          disabled={(selectedProductForSale?.firstSalesCount || 0) >= 1}
+                          disabled={!isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1}
                           onClick={() => setModalRedirectBaseType("FIRST_SALE")}
                           className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition ${
-                            (selectedProductForSale?.firstSalesCount || 0) >= 1
+                            !isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1
                               ? "opacity-40 cursor-not-allowed bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
                               : modalRedirectBaseType === "FIRST_SALE"
                               ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs cursor-pointer font-extrabold"
@@ -2497,7 +2893,7 @@ export default function CommissionsPage() {
                           type="button"
                           onClick={() => setModalRedirectBaseType("RESALE")}
                           className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition cursor-pointer ${
-                            (selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE"
+                            modalRedirectBaseType === "RESALE"
                               ? "bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-700 dark:text-purple-300 shadow-2xs font-extrabold"
                               : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
                           }`}
@@ -2509,7 +2905,11 @@ export default function CommissionsPage() {
                       {(selectedProductForSale?.firstSalesCount || 0) >= 1 && (
                         <p className="text-[10px] text-amber-700 dark:text-amber-300 font-medium mt-1 flex items-center gap-1">
                           <AlertCircle className="w-3 h-3 shrink-0" />
-                          <span>1st sale is already recorded for this product; this redirect sale will use Resale rates.</span>
+                          <span>
+                            {isSuperAdmin
+                              ? "Product already has a 1st sale (Super Admin override enabled if logging another 1st Sale)."
+                              : "1st sale is already recorded for this product; this redirect sale will use Resale rates."}
+                          </span>
                         </p>
                       )}
                     </div>
@@ -2518,10 +2918,10 @@ export default function CommissionsPage() {
                       <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                       <div className="text-[11px] leading-relaxed">
                         <p className="font-extrabold text-amber-900 dark:text-amber-200">
-                          ⚡ Redirect ({(selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"}): Linker receives +50% Bonus
+                          ⚡ Redirect ({modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"}): Linker receives +50% Bonus
                         </p>
                         <p className="text-amber-700 dark:text-amber-300 font-medium">
-                          The Linker receives their {(selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"} commission plus a 50% extra bonus. Writer, Team Lead, SEO Pool, and Bonus Pool receive normal {(selectedProductForSale?.firstSalesCount || 0) >= 1 || modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"} commissions.
+                          The Linker receives their {modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"} commission plus a 50% extra bonus. Writer, Team Lead, SEO Pool, and Bonus Pool receive normal {modalRedirectBaseType === "RESALE" ? "Resale" : "1st Sale"} commissions.
                         </p>
                       </div>
                     </div>
@@ -2529,7 +2929,11 @@ export default function CommissionsPage() {
                 ) : (selectedProductForSale?.firstSalesCount || 0) >= 1 ? (
                   <p className="text-[10px] text-zinc-600 dark:text-zinc-400 font-medium mt-1.5 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
-                    <span>1st sale is already recorded for this product. Additional standard sales are classified as Resales.</span>
+                    <span>
+                      {isSuperAdmin
+                        ? `Product already has ${selectedProductForSale?.firstSalesCount} 1st Sale(s). Super Admin can still record another 1st Sale or log as Resale.`
+                        : "1st sale is already recorded for this product. Additional standard sales are classified as Resales."}
+                    </span>
                   </p>
                 ) : null}
               </div>
@@ -2543,7 +2947,7 @@ export default function CommissionsPage() {
                     selectedProductForSale.writerName?.trim().toLowerCase() !== "n/a")) &&
                 (() => {
                   const isRedirect = modalSaleType === "REDIRECT";
-                  const isAlreadyFirstSold = (selectedProductForSale.firstSalesCount || 0) >= 1;
+                  const isAlreadyFirstSold = !isSuperAdmin && (selectedProductForSale.firstSalesCount || 0) >= 1;
                   const effectivePreviewBase = isRedirect
                     ? (isAlreadyFirstSold ? "RESALE" : modalRedirectBaseType)
                     : modalSaleType;
@@ -2874,30 +3278,81 @@ export default function CommissionsPage() {
                 Team Member Allocations
               </h4>
               <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                   <span className="font-semibold text-slate-600 dark:text-slate-300">
                     Writer: {detailsSale.writerName}
                   </span>
-                  <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                    Rs. {detailsSale.writerAmount.toFixed(2)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
+                      Rs. {detailsSale.writerAmount.toFixed(2)}
+                    </span>
+                    {isSuperAdmin && detailsSale.writerAmount > 0 && (
+                      <button
+                        type="button"
+                        disabled={updatingSaleId === detailsSale.id}
+                        onClick={() => handleToggleRolePaid(detailsSale, "WRITER")}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+                          detailsSale.writerPaid
+                            ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                            : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
+                        }`}
+                        title="Click to toggle Writer Paid / Pending"
+                      >
+                        {detailsSale.writerPaid ? "Paid" : "Pending"}
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                   <span className="font-semibold text-slate-600 dark:text-slate-300">
                     Linker: {detailsSale.linkerName}
                   </span>
-                  <span className="font-extrabold text-sky-600 dark:text-sky-400">
-                    Rs. {detailsSale.linkerAmount.toFixed(2)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-sky-600 dark:text-sky-400">
+                      Rs. {detailsSale.linkerAmount.toFixed(2)}
+                    </span>
+                    {isSuperAdmin && detailsSale.linkerAmount > 0 && (
+                      <button
+                        type="button"
+                        disabled={updatingSaleId === detailsSale.id}
+                        onClick={() => handleToggleRolePaid(detailsSale, "LINKER")}
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+                          detailsSale.linkerPaid
+                            ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                            : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
+                        }`}
+                        title="Click to toggle Linker Paid / Pending"
+                      >
+                        {detailsSale.linkerPaid ? "Paid" : "Pending"}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {detailsSale.teamLeadName && (
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                     <span className="font-semibold text-slate-600 dark:text-slate-300">
                       Team Lead: {detailsSale.teamLeadName}
                     </span>
-                    <span className="font-extrabold text-indigo-600 dark:text-indigo-400">
-                      Rs. {detailsSale.tlAmount.toFixed(2)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-extrabold text-indigo-600 dark:text-indigo-400">
+                        Rs. {detailsSale.tlAmount.toFixed(2)}
+                      </span>
+                      {isSuperAdmin && detailsSale.tlAmount > 0 && (
+                        <button
+                          type="button"
+                          disabled={updatingSaleId === detailsSale.id}
+                          onClick={() => handleToggleRolePaid(detailsSale, "TEAM_LEAD")}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+                            detailsSale.tlPaid
+                              ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                              : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
+                          }`}
+                          title="Click to toggle Team Lead Paid / Pending"
+                        >
+                          {detailsSale.tlPaid ? "Paid" : "Pending"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -2963,7 +3418,33 @@ export default function CommissionsPage() {
               )}
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {isSuperAdmin ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditSale(detailsSale)}
+                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit Paid &amp; Status</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingSaleId === detailsSale.id}
+                    onClick={() =>
+                      handleDeleteSale(
+                        detailsSale.id,
+                        `${formatSaleTypeLabel(detailsSale.saleType)} for ${detailsSale.productName}`
+                      )
+                    }
+                    className="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              ) : <div />}
               <button
                 onClick={() => setDetailsSale(null)}
                 className="px-5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer"
@@ -2971,6 +3452,330 @@ export default function CommissionsPage() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── MODAL: EDIT COMMISSION SALE (PAID, STATUS, TYPE & AMOUNTS) ─ */}
+      {editingSale && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 max-w-xl w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 className="text-base font-black text-[#4A4A4A] dark:text-white flex items-center gap-2">
+                  <Pencil className="w-4 h-4 text-blue-600" />
+                  <span>Edit Commission {formatShortId(editingSale.id)}</span>
+                </h3>
+                <p className="text-xs text-[#737373] dark:text-slate-400 mt-0.5">
+                  {editingSale.productName} • {editingSale.siteName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingSale(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditedSale} className="space-y-4 text-xs">
+              {/* Sale Classification */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                  Sale Classification
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { value: "FIRST_SALE", label: "1st Sale" },
+                      { value: "RESALE", label: "Resale" },
+                      { value: "REDIRECT_FIRST_SALE", label: "Redirect · 1st" },
+                      { value: "REDIRECT_RESALE", label: "Redirect · Resale" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setEditSaleType(opt.value)}
+                      className={`py-2 px-2.5 rounded-xl font-bold border text-[11px] transition cursor-pointer ${
+                        editSaleType === opt.value
+                          ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs"
+                          : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Overall Status + Individual Role Paid Flags */}
+              <div className="p-3.5 rounded-2xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                    Commission Payment Status
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditPaymentStatus("PENDING");
+                        setEditWriterPaid(false);
+                        setEditLinkerPaid(false);
+                        setEditTlPaid(false);
+                      }}
+                      className={`py-2 px-3 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        editPaymentStatus === "PENDING"
+                          ? "bg-amber-50 dark:bg-amber-950/60 border-amber-400 text-amber-700 dark:text-amber-300 shadow-2xs"
+                          : "border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>Pending / Unpaid</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditPaymentStatus("PAID");
+                        if ((Number(editWriterAmount) || 0) > 0 && editingSale.writerId) setEditWriterPaid(true);
+                        if ((Number(editLinkerAmount) || 0) > 0 && editingSale.linkerId) setEditLinkerPaid(true);
+                        if ((Number(editTlAmount) || 0) > 0 && editingSale.teamLeadId) setEditTlPaid(true);
+                      }}
+                      className={`py-2 px-3 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        editPaymentStatus === "PAID"
+                          ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 shadow-2xs"
+                          : "border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Paid / Settled</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                    Role Paid Status Controls
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <label className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                      <span className="font-bold text-slate-700 dark:text-slate-200">Writer Paid</span>
+                      <input
+                        type="checkbox"
+                        checked={editWriterPaid}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setEditWriterPaid(checked);
+                          if (!checked) setEditPaymentStatus("PENDING");
+                        }}
+                        className="w-4 h-4 text-emerald-600 rounded border-slate-300 cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                      <span className="font-bold text-slate-700 dark:text-slate-200">Linker Paid</span>
+                      <input
+                        type="checkbox"
+                        checked={editLinkerPaid}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setEditLinkerPaid(checked);
+                          if (!checked) setEditPaymentStatus("PENDING");
+                        }}
+                        className="w-4 h-4 text-emerald-600 rounded border-slate-300 cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                      <span className="font-bold text-slate-700 dark:text-slate-200">TL Paid</span>
+                      <input
+                        type="checkbox"
+                        checked={editTlPaid}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setEditTlPaid(checked);
+                          if (!checked) setEditPaymentStatus("PENDING");
+                        }}
+                        className="w-4 h-4 text-emerald-600 rounded border-slate-300 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Editable Commission Amounts */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    Commission Amounts (Rs.)
+                  </label>
+                  <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                    Total: Rs.{" "}
+                    {(
+                      (Number(editWriterAmount) || 0) +
+                      (Number(editLinkerAmount) || 0) +
+                      (Number(editTlAmount) || 0) +
+                      (Number(editSeoAmount) || 0) +
+                      (Number(editBonusAmount) || 0) +
+                      (Number(editPartyAmount) || 0)
+                    ).toFixed(2)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                      Writer (Rs.)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={editWriterAmount}
+                      onChange={(e) => setEditWriterAmount(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                      Linker (Rs.)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={editLinkerAmount}
+                      onChange={(e) => setEditLinkerAmount(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                      Team Lead (Rs.)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={editTlAmount}
+                      onChange={(e) => setEditTlAmount(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                      SEO Pool (Rs.)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={editSeoAmount}
+                      onChange={(e) => setEditSeoAmount(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                      Bonus Pool (Rs.)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={editBonusAmount}
+                      onChange={(e) => setEditBonusAmount(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                      Party Fund (Rs.)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={editPartyAmount}
+                      onChange={(e) => setEditPartyAmount(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-bold"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Date, Writer Left Company & Notes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Sale Date
+                  </label>
+                  <input
+                    type="date"
+                    value={editSaleDate}
+                    onChange={(e) => setEditSaleDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-semibold"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <label className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 cursor-pointer">
+                    <span className="font-bold text-slate-700 dark:text-slate-200">
+                      Writer Left Company
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={editWriterLeftCompany}
+                      onChange={(e) => setEditWriterLeftCompany(e.target.checked)}
+                      className="w-4 h-4 text-rose-600 rounded border-slate-300 cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  Remarks / Notes
+                </label>
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Optional remarks or reference..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-white font-medium"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={deletingSaleId === editingSale.id}
+                  onClick={() =>
+                    handleDeleteSale(
+                      editingSale.id,
+                      `${formatSaleTypeLabel(editingSale.saleType)} for ${editingSale.productName}`
+                    )
+                  }
+                  className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Sale</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingSale(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEditedSale}
+                    className="px-5 py-2 rounded-xl bg-[#6D8196] hover:bg-[#5A6D81] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                  >
+                    {savingEditedSale ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -3037,7 +3842,7 @@ export default function CommissionsPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => handleTogglePaymentStatus(sale.id, sale.paymentStatus)}
                         disabled={updatingSaleId === sale.id}
@@ -3053,13 +3858,59 @@ export default function CommissionsPage() {
                           <span className="inline-flex items-center gap-1"><Clock className="w-2.5 h-2.5" /> Pending</span>
                         )}
                       </button>
+                      {isSuperAdmin && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditSale(sale, historyProduct)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition cursor-pointer"
+                            title="Edit Sale Paid, Status, Type & Amounts"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingSaleId === sale.id}
+                            onClick={() =>
+                              handleDeleteSale(
+                                sale.id,
+                                `${formatSaleTypeLabel(sale.saleType)} for ${historyProduct.name}`
+                              )
+                            }
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 disabled:opacity-40 transition cursor-pointer"
+                            title="Delete Sale"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))
               )}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+              {isSuperAdmin && historyProduct.sales.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={adjustingProductId === historyProduct.id}
+                    onClick={() => handleSetProductPaymentStatus(historyProduct, "PAID")}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Mark All Paid
+                  </button>
+                  <button
+                    type="button"
+                    disabled={adjustingProductId === historyProduct.id}
+                    onClick={() => handleSetProductPaymentStatus(historyProduct, "PENDING")}
+                    className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 disabled:opacity-50 text-amber-800 dark:text-amber-200 text-xs font-bold transition cursor-pointer"
+                  >
+                    Mark All Pending
+                  </button>
+                </div>
+              ) : <div />}
               <button
                 onClick={() => setHistoryProduct(null)}
                 className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-200 transition cursor-pointer"
