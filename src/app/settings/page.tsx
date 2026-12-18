@@ -540,17 +540,35 @@ export default function SettingsPage() {
         .toUpperCase()
     : "U";
 
+  const hasUnsavedChanges =
+    (activeTab === "profile" && hasProfileChanges) ||
+    (activeTab === "notifications" && hasNotifChanges) ||
+    (activeTab === "workspace" && hasWorkspaceChanges);
+
+  const settingsTabs = [
+    { id: "profile", label: "Profile & Identity", icon: User },
+    { id: "appearance", label: "Appearance", icon: Palette, badge: resolvedTheme === "dark" ? "Dark" : "Light" },
+    { id: "notifications", label: "Notifications", icon: Bell, badge: soundEnabled ? "Active" : "Muted" },
+    { id: "workspace", label: "Workspace & Display", icon: Sliders },
+    { id: "security", label: "Security", icon: Shield },
+    { id: "manual", label: "User Manual", icon: BookOpen, badge: "Guide" },
+    ...(session?.user?.role === "SUPER_ADMIN"
+      ? [
+          { id: "backup", label: "Google Drive & Backups", icon: Cloud, badge: "Admin" },
+          { id: "commission-password", label: "Commissions Password", icon: Key, badge: "Admin" },
+          { id: "import-sheet", label: "Import Merged Sheet", icon: FileSpreadsheet, badge: "Admin" },
+        ]
+      : []),
+  ];
+
   return (
-    <div className="p-3 sm:p-6 lg:p-8 max-w-[1400px] mx-auto min-h-screen bg-[#FAF9F5] text-[#4A4A4A]" suppressHydrationWarning>
-      {/* ─── TOP HERO BANNER ────────────────────────────────────────── */}
-      <div className="bg-white border border-[#CBCBCB]/70 rounded-3xl p-5 sm:p-7 shadow-xs mb-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-indigo-50/60 via-sky-50/30 to-transparent rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative z-10">
-          <div className="flex items-center gap-4 sm:gap-5">
-            {/* Avatar */}
-            <div className="relative group">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-[#6D8196]/20 to-[#6D8196]/5 border-2 border-white shadow-sm flex items-center justify-center text-xl sm:text-2xl font-black text-[#4A4A4A] overflow-hidden">
+    <div className="p-3 sm:p-6 lg:p-8 max-w-[1400px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-[#0B0D10] text-[#4A4A4A] dark:text-[#F3F5F7]" suppressHydrationWarning>
+      {/* ─── COMPACT PROFILE SUMMARY HEADER ───────────────────────────── */}
+      <div className="bg-white dark:bg-[#15191F] border border-[#CBCBCB]/70 dark:border-[#2A313B] rounded-2xl p-4 sm:p-5 shadow-2xs mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="relative shrink-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-100 dark:bg-[#1C222B] border border-slate-200 dark:border-[#2A313B] flex items-center justify-center text-base sm:text-lg font-bold text-[#4A4A4A] dark:text-[#F3F5F7] overflow-hidden">
                 {imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={imageUrl} alt={name} className="w-full h-full object-cover" />
@@ -558,75 +576,61 @@ export default function SettingsPage() {
                   <span>{userInitials}</span>
                 )}
               </div>
-              <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white shadow-xs" title="Online" />
+              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#15191F]" title="Online" />
             </div>
 
-            {/* User Meta */}
-            <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[#4A4A4A] tracking-tight truncate">{name || "User"}</h1>
-                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border uppercase tracking-wider ${ROLE_COLORS[role] || "bg-slate-100 text-slate-700"}`}>
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg sm:text-xl font-bold text-[#4A4A4A] dark:text-[#F3F5F7] tracking-tight truncate">{name || "User"}</h1>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider ${ROLE_COLORS[role] || "bg-slate-100 text-slate-700"}`}>
                   {role.replace("_", " ")}
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  <CheckCircle2 className="w-3 h-3" /> Active Account
+                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-[#35C98A] bg-emerald-50 dark:bg-[#1C222B] px-2 py-0.5 rounded-full border border-emerald-200 dark:border-[#2A313B]">
+                  <CheckCircle2 className="w-3 h-3" /> Active
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[#737373] font-medium flex items-center gap-1.5 truncate">
-                <Mail className="w-3.5 h-3.5 shrink-0 text-[#6D8196]" />
-                <span>{email || "No email"}</span>
+              <p className="text-xs text-[#737373] dark:text-[#77818E] font-medium flex items-center gap-1.5 truncate">
+                <Mail className="w-3.5 h-3.5 shrink-0 text-[#6D8196] dark:text-[#8EAAC4]" />
+                <span className="truncate">{email || "No email"}</span>
               </p>
             </div>
           </div>
 
-          {/* Quick Actions */}
-          <div className="flex items-center gap-2.5 self-stretch sm:self-auto">
+          <div className="flex items-center gap-3 self-stretch sm:self-auto">
+            {hasUnsavedChanges && (
+              <span className="text-[11px] font-semibold text-amber-600 dark:text-[#F4B740] whitespace-nowrap">
+                Unsaved changes
+              </span>
+            )}
             <button
               onClick={handleSavePreferences}
               disabled={saving}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#6D8196] hover:bg-[#5A6D81] disabled:opacity-50 text-white rounded-xl text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#6D8196] hover:bg-[#5A6D81] dark:bg-[#8EAAC4] dark:hover:bg-[#A7BED3] disabled:opacity-50 text-white dark:text-[#0B0D10] rounded-xl text-xs font-semibold shadow-2xs transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60"
             >
-              {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               <span>{saving ? "Saving..." : "Save Preferences"}</span>
             </button>
           </div>
         </div>
 
-        {/* ─── TAB NAVIGATION WITH HORIZONTAL SCROLL ARROWS ────────────────── */}
-        <div className="flex items-center gap-1.5 sm:gap-2 mt-6 pt-5 border-t border-[#CBCBCB]/40 dark:border-slate-800">
-          {/* Scroll Left Arrow */}
+        {/* Mobile / Tablet Horizontal Tab Bar */}
+        <div className="flex lg:hidden items-center gap-1.5 mt-4 pt-4 border-t border-[#CBCBCB]/40 dark:border-[#2A313B]">
           <button
             type="button"
             onClick={() => scrollTabs("left")}
             disabled={!canScrollLeft}
             aria-label="Scroll tabs left"
-            className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-[#CBCBCB]/70 dark:border-slate-700 text-[#4A4A4A] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-[#6D8196] flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-2xs disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:bg-white disabled:dark:hover:bg-slate-800"
-            title="Scroll tabs left"
+            className="w-8 h-8 rounded-xl bg-white dark:bg-[#1C222B] border border-[#CBCBCB]/70 dark:border-[#2A313B] text-[#4A4A4A] dark:text-[#F3F5F7] flex items-center justify-center shrink-0 transition cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          {/* Horizontal Scrollable Tabs Container */}
           <div
             ref={tabsScrollRef}
             onScroll={checkTabScroll}
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth flex-1 py-1"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-1 py-0.5"
           >
-            {[
-              { id: "profile", label: "Profile & Identity", icon: User },
-              { id: "appearance", label: "Appearance & Theme", icon: Palette, badge: resolvedTheme === "dark" ? "Dark" : "Light" },
-              { id: "notifications", label: "Notification Alerts", icon: Bell, badge: soundEnabled ? "Active" : "Muted" },
-              { id: "workspace", label: "Workspace & Display", icon: Sliders },
-              { id: "security", label: "Security & Session", icon: Shield },
-              { id: "manual", label: "User Manual", icon: BookOpen, badge: "Guide" },
-              ...(session?.user?.role === "SUPER_ADMIN"
-                ? [
-                    { id: "backup", label: "Google Drive & Backups", icon: Cloud, badge: "Super Admin" },
-                    { id: "commission-password", label: "Commissions Password", icon: Key, badge: "Super Admin" },
-                    { id: "import-sheet", label: "Import Merged Sheet", icon: FileSpreadsheet, badge: "Super Admin" },
-                  ]
-                : []),
-            ].map((t) => {
+            {settingsTabs.map((t) => {
               const Icon = t.icon;
               const isActive = activeTab === t.id;
               return (
@@ -634,41 +638,62 @@ export default function SettingsPage() {
                   key={t.id}
                   data-active={isActive ? "true" : "false"}
                   onClick={() => setActiveTab(t.id as any)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap cursor-pointer shrink-0 ${
                     isActive
-                      ? "bg-[#6D8196] text-white shadow-2xs"
-                      : "bg-[#FAF9F5] text-[#737373] hover:text-[#4A4A4A] border border-[#CBCBCB]/60 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700"
+                      ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] dark:border dark:border-[#2A313B]"
+                      : "text-[#737373] dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]"
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.label}</span>
-                  {t.badge && (
-                    <span
-                      className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded-md uppercase ${
-                        isActive ? "bg-white/20 text-white" : "bg-[#6D8196]/10 text-[#6D8196] dark:bg-[#6D8196]/20 dark:text-sky-300"
-                      }`}
-                    >
-                      {t.badge}
-                    </span>
-                  )}
                 </button>
               );
             })}
           </div>
 
-          {/* Scroll Right Arrow */}
           <button
             type="button"
             onClick={() => scrollTabs("right")}
             disabled={!canScrollRight}
             aria-label="Scroll tabs right"
-            className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-[#CBCBCB]/70 dark:border-slate-700 text-[#4A4A4A] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-[#6D8196] flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-2xs disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:bg-white disabled:dark:hover:bg-slate-800"
-            title="Scroll tabs right"
+            className="w-8 h-8 rounded-xl bg-white dark:bg-[#1C222B] border border-[#CBCBCB]/70 dark:border-[#2A313B] text-[#4A4A4A] dark:text-[#F3F5F7] flex items-center justify-center shrink-0 transition cursor-pointer disabled:opacity-25 disabled:cursor-not-allowed"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
+
+      {/* ─── RESPONSIVE SETTINGS SHELL: VERTICAL MENU + CONTENT ───────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-[240px_1fr] gap-6 items-start">
+        <aside className="hidden lg:block sticky top-6 bg-white dark:bg-[#15191F] border border-[#CBCBCB]/70 dark:border-[#2A313B] rounded-2xl p-2 space-y-1 shadow-2xs">
+          {settingsTabs.map((t) => {
+            const Icon = t.icon;
+            const isActive = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setActiveTab(t.id as any)}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60 ${
+                  isActive
+                    ? "bg-[#6D8196]/12 dark:bg-[#1C222B] text-[#3D4F61] dark:text-[#F3F5F7] border border-[#6D8196]/25 dark:border-[#2A313B]"
+                    : "text-[#737373] dark:text-[#A3ACB8] hover:bg-slate-50 dark:hover:bg-[#1C222B]/60 hover:text-[#4A4A4A] dark:hover:text-[#F3F5F7] border border-transparent"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-[#6D8196] dark:text-[#8EAAC4]" : "text-slate-400 dark:text-[#77818E]"}`} />
+                  <span className="truncate">{t.label}</span>
+                </span>
+                {t.badge && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-[#101318] text-slate-500 dark:text-[#77818E] shrink-0">
+                    {t.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </aside>
+
+        <div className="min-w-0">
 
       {/* ─── TAB 1: PROFILE & IDENTITY ─────────────────────────────────── */}
       {activeTab === "profile" && (
@@ -1547,6 +1572,8 @@ export default function SettingsPage() {
           <MergedSheetImportSettings />
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }

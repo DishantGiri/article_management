@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Label, Pie, PieChart, Sector } from "recharts"
+import { PieChart as PieChartIcon } from "lucide-react"
 import type { PieSectorDataItem, PieSectorShapeProps } from "recharts/types/polar/Pie"
 
 import {
@@ -199,6 +200,19 @@ export function ChartPieInteractive({
         </Select>
       </CardHeader>
       <CardContent className="flex flex-1 justify-center pb-0 min-h-[260px] sm:min-h-[300px]">
+        {isZeroOrPlaceholder ? (
+          <div className="flex flex-col items-center justify-center w-full py-8 text-center">
+            <div className="w-24 h-24 rounded-full border-2 border-dashed border-slate-200 dark:border-[#2A313B] bg-slate-50/70 dark:bg-[#1C222B]/60 flex items-center justify-center mb-3">
+              <PieChartIcon className="w-8 h-8 text-slate-400 dark:text-[#77818E]" />
+            </div>
+            <p className="text-xs font-semibold text-slate-700 dark:text-[#F3F5F7]">
+              No {centerLabel.toLowerCase()} in pipeline
+            </p>
+            <p className="text-[11px] text-slate-400 dark:text-[#77818E] mt-1 max-w-[200px]">
+              Status distribution will appear here once items are recorded.
+            </p>
+          </div>
+        ) : (
         <ChartContainer
           id={id}
           config={chartConfig}
@@ -289,6 +303,7 @@ export function ChartPieInteractive({
             </Pie>
           </PieChart>
         </ChartContainer>
+        )}
       </CardContent>
     </Card>
   )

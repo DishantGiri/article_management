@@ -783,15 +783,15 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                     isCollapsed ? "lg:justify-center lg:mx-2.5 lg:px-2" : ""
                   } ${
                     active
-                      ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-semibold shadow-2xs"
-                      : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-900 font-medium"
+                      ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] font-semibold shadow-2xs"
+                      : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 dark:text-[#A3ACB8] dark:hover:text-[#F3F5F7] dark:hover:bg-[#1C222B] font-medium"
                   }`}
                 >
                   <span
                     className={`relative shrink-0 ${
                       active
-                        ? "text-white dark:text-zinc-950"
-                        : "text-zinc-400 group-hover:text-zinc-950 dark:text-zinc-400 dark:group-hover:text-white transition-colors"
+                        ? "text-white dark:text-[#8EAAC4]"
+                        : "text-zinc-400 group-hover:text-zinc-950 dark:text-[#77818E] dark:group-hover:text-[#F3F5F7] transition-colors"
                     }`}
                   >
                     <item.icon className="w-4 h-4" strokeWidth={active ? 2.5 : 2} />
@@ -862,8 +862,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
             <button
               onClick={() => setTheme("light")}
               className={`p-1.5 rounded-md transition cursor-pointer ${theme === "light"
-                  ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-xs"
-                  : "text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                  ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-xs"
+                  : "text-zinc-400 hover:text-zinc-900 dark:text-[#77818E] dark:hover:text-[#F3F5F7]"
                 }`}
               title="Light theme"
             >
@@ -872,8 +872,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
             <button
               onClick={() => setTheme("dark")}
               className={`p-1.5 rounded-md transition cursor-pointer ${theme === "dark"
-                  ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-xs"
-                  : "text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                  ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-xs"
+                  : "text-zinc-400 hover:text-zinc-900 dark:text-[#77818E] dark:hover:text-[#F3F5F7]"
                 }`}
               title="Dark theme"
             >
@@ -882,8 +882,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
             <button
               onClick={() => setTheme("system")}
               className={`p-1.5 rounded-md transition cursor-pointer ${theme === "system"
-                  ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-xs"
-                  : "text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                  ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-xs"
+                  : "text-zinc-400 hover:text-zinc-900 dark:text-[#77818E] dark:hover:text-[#F3F5F7]"
                 }`}
               title="System theme"
             >

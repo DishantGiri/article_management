@@ -99,9 +99,9 @@ interface CalendarResponse {
 }
 
 const ROLE_BADGES: Record<string, string> = {
-  SUPER_ADMIN: "bg-purple-100 text-purple-800 border-purple-200",
-  ADMIN: "bg-blue-100 text-blue-800 border-blue-200",
-  TEAM_LEAD: "bg-indigo-100 text-indigo-800 border-indigo-200",
+  SUPER_ADMIN: "bg-[#6D8196]/12 dark:bg-[#8EAAC4]/15 text-[#3D4F61] dark:text-[#A7BED3] border-[#6D8196]/30 dark:border-[#8EAAC4]/30",
+  ADMIN: "bg-[#6D8196]/12 dark:bg-[#8EAAC4]/15 text-[#3D4F61] dark:text-[#A7BED3] border-[#6D8196]/30 dark:border-[#8EAAC4]/30",
+  TEAM_LEAD: "bg-slate-100 dark:bg-[#1C222B] text-slate-700 dark:text-[#A3ACB8] border-slate-200 dark:border-[#2A313B]",
   LINKER: "bg-emerald-100 text-emerald-800 border-emerald-200",
   WRITER: "bg-amber-100 text-amber-800 border-amber-200",
 };
@@ -269,13 +269,13 @@ function CalendarContent() {
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#6D8196] flex items-center justify-center text-white shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#15191F] border border-slate-200/80 dark:border-[#2A313B] flex items-center justify-center text-[#6D8196] dark:text-[#8EAAC4] shadow-2xs shrink-0">
               <CalendarIcon className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-[#4A4A4A] tracking-tight">Work History Calendar</h1>
-              <p className="text-xs text-[#737373] font-medium mt-0.5">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#4A4A4A] dark:text-[#F3F5F7] tracking-tight">Work History Calendar</h1>
+              <p className="text-xs text-[#737373] dark:text-[#77818E] font-medium mt-0.5">
                 Track daily working attendance, article throughput, and link operations
               </p>
             </div>
@@ -304,9 +304,11 @@ function CalendarContent() {
           )}
 
           {data?.targetUser && (
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xs">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{data.targetUser.name}</span>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${ROLE_BADGES[data.targetUser.role || ""] || "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"}`}>
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] rounded-xl shadow-2xs">
+              {data.selectableUsers.length <= 1 && (
+                <span className="text-xs font-semibold text-slate-700 dark:text-[#F3F5F7]">{data.targetUser.name}</span>
+              )}
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${ROLE_BADGES[data.targetUser.role || ""] || "bg-slate-100 dark:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8] border-slate-200 dark:border-[#2A313B]"}`}>
                 {data.targetUser.role?.replace("_", " ") || "Member"}
               </span>
             </div>

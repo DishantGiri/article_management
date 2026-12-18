@@ -1117,7 +1117,15 @@ function ExecutiveCommandCenter({ data, role }: { data: DashboardData; role: str
 
           <div className="h-64">
             {writerPerformance.length === 0 ? (
-              <p className="text-center text-slate-400 text-xs py-20">No writer performance metrics available yet.</p>
+              <div className="h-full flex flex-col items-center justify-center text-center px-4">
+                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#1C222B] border border-slate-200/80 dark:border-[#2A313B] flex items-center justify-center text-slate-400 dark:text-[#77818E] mb-2.5">
+                  <BarChart3 className="w-5 h-5" />
+                </div>
+                <p className="text-xs font-semibold text-slate-700 dark:text-[#F3F5F7]">No writer output yet</p>
+                <p className="text-[11px] text-slate-400 dark:text-[#77818E] mt-0.5 max-w-[220px]">
+                  Approved articles per writer will appear here once reviews are completed.
+                </p>
+              </div>
             ) : (
               <WriterPerformanceBarChart data={writerPerformance} layout="vertical" />
             )}
@@ -1139,9 +1147,17 @@ function ExecutiveCommandCenter({ data, role }: { data: DashboardData; role: str
             </Link>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-68 overflow-y-auto pr-1 space-y-2">
+          <div className="divide-y divide-slate-100 dark:divide-[#2A313B] max-h-68 overflow-y-auto pr-1 space-y-2">
             {!sa.recentActivity || sa.recentActivity.length === 0 ? (
-              <p className="text-center text-slate-400 text-xs py-16">No recent activity logged.</p>
+              <div className="py-12 flex flex-col items-center justify-center text-center px-4">
+                <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#1C222B] border border-slate-200/80 dark:border-[#2A313B] flex items-center justify-center text-slate-400 dark:text-[#77818E] mb-2.5">
+                  <Activity className="w-5 h-5" />
+                </div>
+                <p className="text-xs font-semibold text-slate-700 dark:text-[#F3F5F7]">No recent activity logged</p>
+                <p className="text-[11px] text-slate-400 dark:text-[#77818E] mt-0.5 max-w-[240px]">
+                  Product additions, article approvals, and link updates will stream here in real time.
+                </p>
+              </div>
             ) : (
               sa.recentActivity.slice(0, 8).map((act: any) => {
                 let icon = <Activity className="w-3.5 h-3.5 text-slate-500" />;

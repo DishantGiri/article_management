@@ -108,58 +108,69 @@ const ROLE_LABELS: Record<string, string> = {
   GUEST: "Guest / Pending",
 };
 
+const NEUTRAL_SITE_ROLE_BADGE =
+  "bg-slate-100 text-slate-600 dark:bg-[#101318] dark:text-[#A3ACB8] border border-slate-200/80 dark:border-[#2A313B]";
+
 function getSiteRoleBadgeMeta(role: string) {
   switch (role) {
     case "LINKER":
-      return { title: "Linker", shortLabel: "Linker", className: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300" };
+      return { title: "Linker", shortLabel: "Linker", className: NEUTRAL_SITE_ROLE_BADGE };
     case "WRITER":
-      return { title: "Writer", shortLabel: "Writer", className: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" };
+      return { title: "Writer", shortLabel: "Writer", className: NEUTRAL_SITE_ROLE_BADGE };
     case "PRODUCT_RESEARCHER":
-      return { title: "Product Researcher", shortLabel: "Researcher", className: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300" };
+      return { title: "Product Researcher", shortLabel: "Researcher", className: NEUTRAL_SITE_ROLE_BADGE };
     case "SUPER_ADMIN":
-      return { title: "Super Admin", shortLabel: "SA", className: "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300" };
+      return { title: "Super Admin", shortLabel: "SA", className: NEUTRAL_SITE_ROLE_BADGE };
     case "ADMIN":
-      return { title: "Admin", shortLabel: "Admin", className: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300" };
+      return { title: "Admin", shortLabel: "Admin", className: NEUTRAL_SITE_ROLE_BADGE };
     default:
-      return { title: "Team Lead", shortLabel: "TL", className: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" };
+      return { title: "Team Lead", shortLabel: "TL", className: NEUTRAL_SITE_ROLE_BADGE };
   }
 }
 
+const UNIFIED_AVATAR =
+  "from-slate-100 to-slate-200 text-slate-700 border border-slate-200 dark:from-[#1C222B] dark:to-[#15191F] dark:text-[#F3F5F7] dark:border-[#2A313B]";
+const NEUTRAL_ROLE_BADGE =
+  "bg-slate-100 dark:bg-[#1C222B] text-slate-700 dark:text-[#A3ACB8] border-slate-200 dark:border-[#2A313B]";
+const PRIMARY_ROLE_BADGE =
+  "bg-[#6D8196]/12 dark:bg-[#8EAAC4]/15 text-[#3D4F61] dark:text-[#A7BED3] border-[#6D8196]/30 dark:border-[#8EAAC4]/30";
+const NEUTRAL_CARD_BORDER = "border-slate-200/80 dark:border-[#2A313B]";
+
 const ROLE_STYLES: Record<string, { badge: string; avatar: string; border: string }> = {
   SUPER_ADMIN: {
-    badge: "bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800",
-    avatar: "from-purple-600 to-indigo-600 text-white shadow-purple-500/20",
-    border: "border-purple-200 dark:border-purple-900/60",
+    badge: PRIMARY_ROLE_BADGE,
+    avatar: UNIFIED_AVATAR,
+    border: NEUTRAL_CARD_BORDER,
   },
   ADMIN: {
-    badge: "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800",
-    avatar: "from-blue-600 to-cyan-600 text-white shadow-blue-500/20",
-    border: "border-blue-200 dark:border-blue-900/60",
+    badge: PRIMARY_ROLE_BADGE,
+    avatar: UNIFIED_AVATAR,
+    border: NEUTRAL_CARD_BORDER,
   },
   TEAM_LEAD: {
-    badge: "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
-    avatar: "from-emerald-600 to-teal-600 text-white shadow-emerald-500/20",
-    border: "border-emerald-200 dark:border-emerald-900/60",
+    badge: NEUTRAL_ROLE_BADGE,
+    avatar: UNIFIED_AVATAR,
+    border: NEUTRAL_CARD_BORDER,
   },
   WRITER: {
-    badge: "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-    avatar: "from-amber-500 to-orange-600 text-white shadow-amber-500/20",
-    border: "border-amber-200 dark:border-amber-900/60",
+    badge: NEUTRAL_ROLE_BADGE,
+    avatar: UNIFIED_AVATAR,
+    border: NEUTRAL_CARD_BORDER,
   },
   LINKER: {
-    badge: "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
-    avatar: "from-rose-500 to-pink-600 text-white shadow-rose-500/20",
-    border: "border-rose-200 dark:border-rose-900/60",
+    badge: NEUTRAL_ROLE_BADGE,
+    avatar: UNIFIED_AVATAR,
+    border: NEUTRAL_CARD_BORDER,
   },
   PRODUCT_RESEARCHER: {
-    badge: "bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
-    avatar: "from-indigo-500 to-sky-600 text-white shadow-indigo-500/20",
-    border: "border-indigo-200 dark:border-indigo-900/60",
+    badge: NEUTRAL_ROLE_BADGE,
+    avatar: UNIFIED_AVATAR,
+    border: NEUTRAL_CARD_BORDER,
   },
   GUEST: {
-    badge: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700",
-    avatar: "from-slate-500 to-zinc-600 text-white shadow-slate-500/20",
-    border: "border-slate-300 dark:border-slate-800",
+    badge: NEUTRAL_ROLE_BADGE,
+    avatar: UNIFIED_AVATAR,
+    border: NEUTRAL_CARD_BORDER,
   },
 };
 
@@ -897,30 +908,33 @@ export default function UsersPage() {
       {/* HEADER ROW */}
       {/* ───────────────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#6D8196] to-slate-800 flex items-center justify-center text-white shadow-md">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-black text-[#4A4A4A] dark:text-white tracking-tight">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#15191F] border border-slate-200/80 dark:border-[#2A313B] flex items-center justify-center text-[#6D8196] dark:text-[#8EAAC4] shadow-2xs shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#4A4A4A] dark:text-[#F3F5F7] tracking-tight">
                 {currentUserRole === "TEAM_LEAD" ? "Your Team Members" : "User Management"}
               </h1>
-              <p className="text-[#737373] dark:text-slate-400 text-xs font-semibold mt-0.5">
-                {filtered.length} active profiles • Manage roles, sites, and Team Lead assignments
-              </p>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8] border border-slate-200/80 dark:border-[#2A313B]">
+                {filtered.length} active
+              </span>
             </div>
+            <p className="text-[#737373] dark:text-[#77818E] text-xs font-medium mt-0.5">
+              Manage roles, site access, approvals, and Team Lead assignments
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* View Mode Toggle: Cards vs Table */}
-          <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-xl shadow-2xs">
+          <div className="inline-flex items-center bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] p-1 rounded-xl shadow-2xs">
             <button
               onClick={() => setViewMode("CARD")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${viewMode === "CARD"
-                  ? "bg-[#6D8196] text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60 ${viewMode === "CARD"
+                  ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
+                  : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
                 }`}
               title="Card View (Default)"
             >
@@ -929,9 +943,9 @@ export default function UsersPage() {
             </button>
             <button
               onClick={() => setViewMode("TABLE")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${viewMode === "TABLE"
-                  ? "bg-[#6D8196] text-white shadow-xs"
-                  : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60 ${viewMode === "TABLE"
+                  ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
+                  : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
                 }`}
               title="Table View"
             >
@@ -942,18 +956,18 @@ export default function UsersPage() {
 
           <Link
             href="/calendar"
-            className="px-3.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs transition flex items-center gap-2 cursor-pointer"
+            className="px-3.5 py-2 bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] text-slate-700 dark:text-[#F3F5F7] rounded-xl text-xs font-semibold hover:bg-slate-50 dark:hover:bg-[#1C222B] shadow-2xs transition flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60"
           >
-            <CalendarIcon className="w-4 h-4 text-[#6D8196]" />
+            <CalendarIcon className="w-3.5 h-3.5 text-[#6D8196] dark:text-[#8EAAC4]" />
             <span>Work Calendar</span>
           </Link>
 
           {isAdminOrSuperAdmin && (
             <button
               onClick={openAddModal}
-              className="px-4 py-2 bg-[#6D8196] hover:bg-[#5A6D81] text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 bg-[#6D8196] hover:bg-[#5A6D81] dark:bg-[#8EAAC4] dark:hover:bg-[#A7BED3] text-white dark:text-[#0B0D10] rounded-xl text-xs font-semibold shadow-2xs transition flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Add User</span>
             </button>
           )}
@@ -1165,18 +1179,15 @@ export default function UsersPage() {
               return (
                 <div
                   key={u.id}
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col overflow-hidden group shadow-sm"
+                  className="bg-white dark:bg-[#15191F] rounded-2xl border border-slate-200/80 dark:border-[#2A313B] hover:border-slate-300 dark:hover:border-[#3B4452] hover:shadow-md transition-all duration-150 flex flex-col overflow-hidden group shadow-2xs"
                 >
-                  {/* ── Colored accent bar at top per role ── */}
-                  <div className={`h-1 w-full bg-gradient-to-r ${roleMeta.avatar}`} />
-
                   {/* ── Card Header ── */}
                   <div className="px-5 pt-5 pb-4">
-                    <div className="flex items-start gap-4">
-                      {/* Avatar – larger, ring */}
+                    <div className="flex items-start gap-3.5">
+                      {/* Avatar – crisp surface with status dot */}
                       <div className="relative shrink-0">
                         <div
-                          className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${roleMeta.avatar} flex items-center justify-center text-base font-black shadow-md`}
+                          className={`w-12 h-12 rounded-xl bg-gradient-to-br ${roleMeta.avatar} flex items-center justify-center text-sm font-bold shadow-2xs`}
                         >
                           {getInitials(u.name)}
                         </div>
