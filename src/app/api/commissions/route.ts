@@ -160,11 +160,14 @@ function summarizeCommissionSales(
   >();
 
   for (const s of sales) {
+    const partyPortion = s.partyAmount || 0;
     totalCommissions += s.amount || 0;
     if (s.paymentStatus === "PAID") {
       totalPaid += s.amount || 0;
     } else {
-      totalPending += s.amount || 0;
+      // Party Fund is always directly settled as Paid (never Pending)
+      totalPaid += partyPortion;
+      totalPending += Math.max(0, (s.amount || 0) - partyPortion);
     }
 
     if (s.saleType === "FIRST_SALE") {
@@ -242,11 +245,13 @@ function summarizeCommissionSales(
         entry.pendingTlAmount += s.tlAmount;
       }
     }
-    const nonRolePools = (s.seoAmount || 0) + (s.bonusAmount || 0) + (s.partyAmount || 0);
+    // Party Fund is always directly settled as Paid (never Pending)
+    entry.paidCommissionAmount += partyPortion;
+    const otherPools = (s.seoAmount || 0) + (s.bonusAmount || 0);
     if (s.paymentStatus === "PAID") {
-      entry.paidCommissionAmount += nonRolePools;
+      entry.paidCommissionAmount += otherPools;
     } else {
-      entry.pendingCommissionAmount += nonRolePools;
+      entry.pendingCommissionAmount += otherPools;
     }
   }
 
@@ -335,11 +340,13 @@ function enrichProductRow(
         pendingTlAmount += s.tlAmount;
       }
     }
-    const nonRolePools = (s.seoAmount || 0) + (s.bonusAmount || 0) + (s.partyAmount || 0);
+    // Party Fund is always directly settled as Paid (never Pending)
+    paidCommissionAmount += s.partyAmount || 0;
+    const otherPools = (s.seoAmount || 0) + (s.bonusAmount || 0);
     if (s.paymentStatus === "PAID") {
-      paidCommissionAmount += nonRolePools;
+      paidCommissionAmount += otherPools;
     } else {
-      pendingCommissionAmount += nonRolePools;
+      pendingCommissionAmount += otherPools;
     }
   });
 
@@ -1508,7 +1515,12 @@ async function createCommissionSaleForProduct(params: {
     basePartyAmount + writerTransferredToParty + linkerTransferred + tlTransferred;
 
   const parsedDate = saleDate ? new Date(saleDate) : new Date();
-  const status = paymentStatus === "PAID" ? "PAID" : "PENDING";
+  const hasAnyPayableRole =
+    (Boolean(writer?.id) && writerAmount > 0) ||
+    (Boolean(linker && linker.role !== "PRODUCT_RESEARCHER") && linkerAmount > 0) ||
+    (Boolean(teamLeadId) && tlAmount > 0);
+  // If all payable role amounts were routed to Party Fund (no pending individual payouts), mark sale directly as PAID
+  const status = paymentStatus === "PAID" || (!hasAnyPayableRole && partyAmount > 0) ? "PAID" : "PENDING";
   const paidAt = status === "PAID" ? new Date() : null;
 
   const createdSale = await prisma.commissionSale.create({
