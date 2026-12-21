@@ -30,11 +30,22 @@ export async function POST(req: NextRequest) {
     }
 
     const approvedById = String(session.user.id);
-    const userRole = session.user.role;
+    const primaryRole = session.user.role;
+    const rawRoles: string[] = Array.isArray((session.user as any)?.roles)
+      ? (session.user as any).roles.map((r: any) => String(r).toUpperCase())
+      : [];
+    const roleSet = new Set<string>([
+      ...(primaryRole ? [String(primaryRole).toUpperCase()] : []),
+      ...rawRoles,
+    ]);
+    const isSuperAdmin = roleSet.has("SUPER_ADMIN");
+    const isAdmin = roleSet.has("ADMIN");
+    const isTeamLead = roleSet.has("TEAM_LEAD");
 
-    if (userRole !== "TEAM_LEAD" && userRole !== "ADMIN" && userRole !== "SUPER_ADMIN") {
+    if (!isSuperAdmin && !isAdmin && !isTeamLead) {
       return NextResponse.json({ error: "Only Team Leads or Admins can grant update approvals." }, { status: 403 });
     }
+    const userRole = isSuperAdmin ? "SUPER_ADMIN" : isAdmin ? "ADMIN" : "TEAM_LEAD";
 
     const targetArticleId = String(articleId);
 
@@ -221,10 +232,22 @@ export async function GET() {
   }
 
   const userId = String(session.user.id);
-  const userRole = session.user.role;
-  if (userRole !== "TEAM_LEAD" && userRole !== "ADMIN" && userRole !== "SUPER_ADMIN") {
+  const primaryRole = session.user.role;
+  const rawRoles: string[] = Array.isArray((session.user as any)?.roles)
+    ? (session.user as any).roles.map((r: any) => String(r).toUpperCase())
+    : [];
+  const roleSet = new Set<string>([
+    ...(primaryRole ? [String(primaryRole).toUpperCase()] : []),
+    ...rawRoles,
+  ]);
+  const isSuperAdmin = roleSet.has("SUPER_ADMIN");
+  const isAdmin = roleSet.has("ADMIN");
+  const isTeamLead = roleSet.has("TEAM_LEAD");
+
+  if (!isSuperAdmin && !isAdmin && !isTeamLead) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const userRole = isSuperAdmin ? "SUPER_ADMIN" : isAdmin ? "ADMIN" : "TEAM_LEAD";
 
   const approvals = await prisma.specialApproval.findMany({
     where: userRole === "TEAM_LEAD" ? {

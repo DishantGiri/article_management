@@ -810,7 +810,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                   <div className={`flex-1 flex items-center justify-between min-w-0 ${isCollapsed ? "lg:hidden" : ""}`}>
                     <span className="truncate">{displayLabel}</span>
                     {item.label === "Notifications" && unreadCount > 0 && (
-                      <span className="bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-bold text-[9px] px-1.5 py-0.5 rounded-full flex items-center justify-center min-w-[16px] h-[16px] shadow-sm mr-2">
+                      <span className="bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] font-bold text-[9px] px-1.5 py-0.5 rounded-full flex items-center justify-center min-w-[16px] h-[16px] shadow-sm mr-2">
                         {unreadCount}
                       </span>
                     )}

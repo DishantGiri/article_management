@@ -1600,42 +1600,75 @@ function ArticlesContent() {
                             {(currentUserRole === "SUPER_ADMIN" || currentUserRole === "ADMIN" || currentUserRole === "TEAM_LEAD") && (
                               <>
                                 {a.specialApprovalRequested && (
-                                  <button
-                                    onClick={async () => {
-                                      const isPauseHold = status === "IN_PROGRESS" || status === "REDO";
-                                      try {
-                                        const res = await fetch("/api/approvals", {
-                                          method: "POST",
-                                          headers: { "Content-Type": "application/json" },
-                                          body: JSON.stringify({
-                                            articleId: a.id,
-                                            reason: a.specialApprovalRequestReason || (isPauseHold ? "Approved to pause as Pending" : "Approved edit request"),
-                                            action: "APPROVE",
-                                          }),
-                                        });
-                                        if (!res.ok) throw new Error("Failed to approve request");
-                                        toast.success(
-                                          isPauseHold
-                                            ? `Approved! "${a.product?.name}" moved to Pending so ${a.writer?.name || "the writer"} can continue anytime.`
-                                            : `Unlocked article for ${a.writer?.name || "writer"} to edit!`
-                                        );
-                                        fetchArticlesList();
-                                      } catch (e: any) {
-                                        toast.error(e.message || "Failed to approve request");
+                                  <>
+                                    <button
+                                      onClick={async () => {
+                                        const isPauseHold = status === "IN_PROGRESS" || status === "REDO";
+                                        try {
+                                          const res = await fetch("/api/approvals", {
+                                            method: "POST",
+                                            headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({
+                                              articleId: a.id,
+                                              reason: a.specialApprovalRequestReason || (isPauseHold ? "Approved to pause as Pending" : "Approved edit request"),
+                                              action: "APPROVE",
+                                            }),
+                                          });
+                                          if (!res.ok) {
+                                            const errData = await res.json().catch(() => ({}));
+                                            throw new Error(errData.error || "Failed to approve request");
+                                          }
+                                          toast.success(
+                                            isPauseHold
+                                              ? `Approved! "${a.product?.name}" moved to Pending so ${a.writer?.name || "the writer"} can continue anytime.`
+                                              : `Unlocked article for ${a.writer?.name || "writer"} to edit!`
+                                          );
+                                          fetchArticlesList();
+                                        } catch (e: any) {
+                                          toast.error(e.message || "Failed to approve request");
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all text-[11px] font-bold whitespace-nowrap cursor-pointer shadow-2xs shrink-0"
+                                      title={
+                                        a.specialApprovalRequestReason
+                                          ? `Writer note: "${a.specialApprovalRequestReason}"`
+                                          : status === "IN_PROGRESS" || status === "REDO"
+                                            ? "Approve special approval & move to Pending"
+                                            : "Approve writer's edit request"
                                       }
-                                    }}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all text-[11px] font-bold whitespace-nowrap cursor-pointer shadow-2xs shrink-0"
-                                    title={
-                                      a.specialApprovalRequestReason
-                                        ? `Writer note: "${a.specialApprovalRequestReason}"`
-                                        : status === "IN_PROGRESS" || status === "REDO"
-                                          ? "Approve special approval & move to Pending"
-                                          : "Approve writer's edit request"
-                                    }
-                                  >
-                                    <Check className="w-3 h-3 stroke-[3]" />
-                                    {status === "IN_PROGRESS" || status === "REDO" ? "Approve Pending" : "Approve Edit"}
-                                  </button>
+                                    >
+                                      <Check className="w-3 h-3 stroke-[3]" />
+                                      {status === "IN_PROGRESS" || status === "REDO" ? "Approve Pending" : "Approve Edit"}
+                                    </button>
+                                    <button
+                                      onClick={async () => {
+                                        try {
+                                          const res = await fetch("/api/approvals", {
+                                            method: "POST",
+                                            headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({
+                                              articleId: a.id,
+                                              reason: `Declined by ${currentUserRole === "SUPER_ADMIN" ? "Super Admin" : currentUserRole === "ADMIN" ? "Admin" : "Team Lead"}`,
+                                              action: "REJECT",
+                                            }),
+                                          });
+                                          if (!res.ok) {
+                                            const errData = await res.json().catch(() => ({}));
+                                            throw new Error(errData.error || "Failed to decline request");
+                                          }
+                                          toast.success("Special approval request declined.");
+                                          fetchArticlesList();
+                                        } catch (e: any) {
+                                          toast.error(e.message || "Failed to decline request");
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-all text-[11px] font-bold whitespace-nowrap cursor-pointer shadow-2xs shrink-0"
+                                      title="Decline writer's special approval request"
+                                    >
+                                      <X className="w-3 h-3" />
+                                      Decline Request
+                                    </button>
+                                  </>
                                 )}
 
                                 {/* Flag for Update: on APPROVED articles only, Team Lead can assign a writer to update it */}
