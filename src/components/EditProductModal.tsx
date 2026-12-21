@@ -162,7 +162,7 @@ export default function EditProductModal({
       setAffiliateName(product.affiliateName || "");
       setPreviewLink(product.previewLink || "");
       setRemarks(product.remarks || "");
-      const resolvedAddedBy = product.addedById || product.addedBy?.id || "";
+      const resolvedAddedBy = product.addedById || product.addedBy?.id || "NONE";
       setAddedById(resolvedAddedBy);
       setInitialAddedById(resolvedAddedBy);
       setSyncAddedByHistory(true);
@@ -187,7 +187,7 @@ export default function EditProductModal({
               if (fullProd.affiliateName) setAffiliateName(fullProd.affiliateName);
               if (fullProd.previewLink) setPreviewLink(fullProd.previewLink);
               if (fullProd.remarks) setRemarks(fullProd.remarks);
-              const fetchedAddedBy = fullProd.addedById || fullProd.addedBy?.id || "";
+              const fetchedAddedBy = fullProd.addedById || fullProd.addedBy?.id || "NONE";
               if (fetchedAddedBy) {
                 setAddedById(fetchedAddedBy);
                 setInitialAddedById(fetchedAddedBy);
@@ -335,8 +335,11 @@ export default function EditProductModal({
           remarks: remarks || null,
           allProductIds: product.allProductIds,
           callerId: mockUserId,
-          ...(isSuperAdmin && addedById && addedById !== initialAddedById
-            ? { addedById, syncHistory: syncAddedByHistory }
+          ...(isSuperAdmin && addedById !== initialAddedById
+            ? {
+                addedById: addedById === "NONE" || !addedById ? null : addedById,
+                syncHistory: syncAddedByHistory,
+              }
             : {}),
         }),
       });
@@ -517,7 +520,7 @@ export default function EditProductModal({
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                         isNative
-                          ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+                          ? "bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10]"
                           : "bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400"
                       }`}
                     >
@@ -535,7 +538,7 @@ export default function EditProductModal({
                   aria-checked={isNative}
                   onClick={(e) => { e.stopPropagation(); setIsNative(!isNative); }}
                   className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-zinc-950/30 dark:focus:ring-white/30 focus:ring-offset-2 ${
-                    isNative ? "bg-zinc-950 dark:bg-white" : "bg-zinc-300 dark:bg-zinc-600"
+                    isNative ? "bg-zinc-950 dark:bg-[#8EAAC4]" : "bg-zinc-300 dark:bg-[#2A313B]"
                   }`}
                 >
                   <span
@@ -622,7 +625,7 @@ export default function EditProductModal({
                         onClick={() => setSource(isSelected ? "" : opt.value)}
                         className={`py-2 px-3 rounded-xl text-xs font-semibold border text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${
                           isSelected
-                            ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900 dark:border-white ring-2 ring-zinc-900/20 dark:ring-white/20 font-bold"
+                            ? "bg-zinc-900 text-white border-zinc-900 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:border-[#8EAAC4] ring-2 ring-zinc-900/20 dark:ring-[#8EAAC4]/30 font-bold"
                             : "bg-white dark:bg-[#0b1120] text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
                         }`}
                       >
@@ -786,10 +789,13 @@ export default function EditProductModal({
                       value={addedById}
                       onChange={(val) => setAddedById(val)}
                       placeholder="Select Added By user..."
-                      options={users.map((u) => ({
-                        value: u.id,
-                        label: `${u.name} (${u.role.replace(/_/g, " ")})`,
-                      }))}
+                      options={[
+                        { value: "NONE", label: "No User" },
+                        ...users.map((u) => ({
+                          value: u.id,
+                          label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                        })),
+                      ]}
                     />
                     <label className="flex items-center gap-2 text-[11px] font-semibold text-amber-900/80 dark:text-amber-200/80 cursor-pointer select-none">
                       <input
@@ -819,7 +825,7 @@ export default function EditProductModal({
                   className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                     !hasChanges || submitting || !name.trim()
                       ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
-                      : "bg-zinc-950 dark:bg-white hover:bg-zinc-800 dark:hover:bg-zinc-200 active:scale-[0.98] text-white dark:text-zinc-950 shadow-xs cursor-pointer"
+                      : "bg-zinc-950 dark:bg-[#8EAAC4] hover:bg-zinc-800 dark:hover:bg-[#A7BED3] active:scale-[0.98] text-white dark:text-[#0B0D10] shadow-xs cursor-pointer"
                   }`}
                   title={!hasChanges ? "No changes to save" : "Save Changes"}
                 >

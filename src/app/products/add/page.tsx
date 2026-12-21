@@ -50,9 +50,9 @@ function StepIndicator({ step }: { step: number }) {
             <div className="flex flex-col items-center gap-1">
               <div
                 className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold transition-all duration-300 ${done
-                    ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
+                    ? "bg-zinc-900 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10]"
                     : active
-                      ? "bg-zinc-950 text-white ring-4 ring-zinc-200 dark:bg-white dark:text-zinc-950 dark:ring-zinc-800"
+                      ? "bg-zinc-950 text-white ring-4 ring-zinc-200 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:ring-[#2A313B]"
                       : "bg-zinc-100 text-zinc-400 border border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-500"
                   }`}
               >
@@ -73,7 +73,7 @@ function StepIndicator({ step }: { step: number }) {
             </div>
             {i < steps.length - 1 && (
               <div
-                className={`h-0.5 flex-1 mx-2 mb-4 rounded transition-all duration-500 ${done ? "bg-zinc-900 dark:bg-white" : "bg-zinc-200 dark:bg-zinc-700"
+                className={`h-0.5 flex-1 mx-2 mb-4 rounded transition-all duration-500 ${done ? "bg-zinc-900 dark:bg-[#8EAAC4]" : "bg-zinc-200 dark:bg-[#2A313B]"
                   }`}
               />
             )}
@@ -604,7 +604,7 @@ export default function AddProductPage() {
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                         form.isNative
-                          ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+                          ? "bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10]"
                           : "bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400"
                       }`}
                     >
@@ -622,7 +622,7 @@ export default function AddProductPage() {
                   aria-checked={form.isNative}
                   onClick={(e) => { e.stopPropagation(); update("isNative", !form.isNative); }}
                   className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-zinc-950/30 dark:focus:ring-white/30 focus:ring-offset-2 ${
-                    form.isNative ? "bg-zinc-950 dark:bg-white" : "bg-zinc-300 dark:bg-zinc-600"
+                    form.isNative ? "bg-zinc-950 dark:bg-[#8EAAC4]" : "bg-zinc-300 dark:bg-[#2A313B]"
                   }`}
                 >
                   <span
@@ -663,7 +663,7 @@ export default function AddProductPage() {
                         onClick={() => update("source", isSelected ? "" : opt.value)}
                         className={`py-2.5 px-3 rounded-xl text-xs font-semibold border text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${
                           isSelected
-                            ? "bg-zinc-950 text-white border-zinc-950 dark:bg-white dark:text-zinc-950 dark:border-white ring-2 ring-zinc-950/20 dark:ring-white/20 font-bold"
+                            ? "bg-zinc-950 text-white border-zinc-950 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:border-[#8EAAC4] ring-2 ring-zinc-950/20 dark:ring-[#8EAAC4]/30 font-bold"
                             : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
                         }`}
                       >
@@ -793,7 +793,7 @@ export default function AddProductPage() {
                   id="btn-submit-product"
                   disabled={submitting || nameCheckStatus.exists}
                   onClick={handleSubmit}
-                  className="flex-1 py-3 rounded-xl bg-zinc-950 text-white font-semibold hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
+                  className="flex-1 py-3 rounded-xl bg-zinc-950 text-white font-semibold hover:bg-zinc-800 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:hover:bg-[#A7BED3] disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
                 >
                   {submitting ? (
                     <>

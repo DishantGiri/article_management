@@ -926,7 +926,7 @@ export default function AssignmentDetailsModal({
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border shadow-2xs ${
                       product.isNative
-                        ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border-zinc-950 dark:border-white"
+                        ? "bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10] border-zinc-950 dark:border-[#8EAAC4]"
                         : "bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700"
                     }`}
                   >

@@ -154,8 +154,8 @@ export async function GET(req: NextRequest) {
     for (const p of products) {
       const rawAff = p.affiliateName ? p.affiliateName.trim() : null;
       const addedByUser = p.addedBy;
-      const linkerId = addedByUser?.id || p.addedById;
-      const linkerName = addedByUser?.name || "Unknown";
+      const linkerId = addedByUser?.id || p.addedById || "no-user";
+      const linkerName = addedByUser?.name || "No User";
       const linkerRole = addedByUser?.role || "USER";
 
       if (rawAff) {

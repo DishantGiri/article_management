@@ -25,8 +25,8 @@ const MOCK_USERS = [
 ];
 
 const ROLE_COLORS: Record<Role, string> = {
-  SUPER_ADMIN: "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border border-zinc-900 dark:border-zinc-100",
-  ADMIN: "bg-zinc-800 text-white dark:bg-zinc-200 dark:text-zinc-900 border border-zinc-700 dark:border-zinc-300",
+  SUPER_ADMIN: "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] border border-zinc-900 dark:border-[#2A313B]",
+  ADMIN: "bg-zinc-800 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] border border-zinc-700 dark:border-[#2A313B]",
   LINKER: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700",
   WRITER: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700",
   TEAM_LEAD: "bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-600",
@@ -679,7 +679,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                     onClick={() => handleSwitchWorkspace("TEAM_LEAD")}
                     className={`px-1.5 py-1.5 rounded-lg text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
                       effectiveWorkspace === "TEAM_LEAD"
-                        ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-2xs border border-zinc-950 dark:border-white"
+                        ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] shadow-2xs border border-zinc-950 dark:border-[#2A313B]"
                         : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                     }`}
                     title="Switch to Team Lead Workspace"
@@ -694,7 +694,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                     onClick={() => handleSwitchWorkspace("WRITER")}
                     className={`px-1.5 py-1.5 rounded-lg text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
                       effectiveWorkspace === "WRITER"
-                        ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-2xs border border-zinc-950 dark:border-white"
+                        ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] shadow-2xs border border-zinc-950 dark:border-[#2A313B]"
                         : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                     }`}
                     title="Switch to Writer Workspace"
@@ -709,7 +709,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                     onClick={() => handleSwitchWorkspace("LINKER")}
                     className={`px-1.5 py-1.5 rounded-lg text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
                       effectiveWorkspace === "LINKER"
-                        ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-2xs border border-zinc-950 dark:border-white"
+                        ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] shadow-2xs border border-zinc-950 dark:border-[#2A313B]"
                         : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                     }`}
                     title="Switch to Linker Workspace"
@@ -724,7 +724,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                     onClick={() => handleSwitchWorkspace("PRODUCT_RESEARCHER")}
                     className={`px-1.5 py-1.5 rounded-lg text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
                       effectiveWorkspace === "PRODUCT_RESEARCHER"
-                        ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-2xs border border-zinc-950 dark:border-white"
+                        ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] shadow-2xs border border-zinc-950 dark:border-[#2A313B]"
                         : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
                     }`}
                     title="Switch to Product Researcher Workspace"
@@ -908,7 +908,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                   isCollapsed ? "lg:justify-center lg:p-2" : ""
                 }`}
               >
-                <div className="w-8 h-8 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center text-xs font-bold flex-shrink-0 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+                <div className="w-8 h-8 rounded-full bg-zinc-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] flex items-center justify-center text-xs font-bold flex-shrink-0 border border-zinc-200 dark:border-[#2A313B] overflow-hidden">
                   {currentUser.image ? (
                     <img src={currentUser.image} alt={currentUser.name} className="w-full h-full object-cover" />
                   ) : (

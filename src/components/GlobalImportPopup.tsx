@@ -393,7 +393,7 @@ export default function GlobalImportPopup() {
           <button
             type="button"
             onClick={handleCloseCompleted}
-            className="px-3 py-1 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold hover:opacity-90 transition cursor-pointer"
+            className="px-3 py-1 rounded-lg bg-slate-900 dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] text-[11px] font-bold hover:opacity-90 transition cursor-pointer"
           >
             Done
           </button>

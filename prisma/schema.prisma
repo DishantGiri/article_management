@@ -219,14 +219,14 @@ model Product {
   affiliateName   String?   @db.Text // Selected from Affiliate dropdown
   previewLink     String?   @db.Text
   remarks         String?   @db.Text
-  addedById       String
+  addedById       String?
   addedAt         DateTime  @default(now())
   updatedById     String?
   updatedAt       DateTime? @updatedAt
 
   site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
   category  Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  addedBy   User     @relation("ProductAddedBy", fields: [addedById], references: [id])
+  addedBy   User?    @relation("ProductAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   updatedBy User?    @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
 
   articles        Article[]

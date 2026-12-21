@@ -255,7 +255,7 @@ export async function PATCH(
 
     const activeUserId = session?.user?.id ? String(session.user.id) : null;
 
-    let validatedAddedById: string | undefined = undefined;
+    let validatedAddedById: string | null | undefined = undefined;
     if (addedById !== undefined) {
       if (role !== "SUPER_ADMIN") {
         return NextResponse.json(
@@ -263,15 +263,19 @@ export async function PATCH(
           { status: 403 }
         );
       }
-      const nextAddedById = String(addedById).trim();
-      const targetAddedUser = await prisma.user.findUnique({
-        where: { id: nextAddedById },
-        select: { id: true, name: true },
-      });
-      if (!targetAddedUser) {
-        return NextResponse.json({ error: "Selected Added By user not found." }, { status: 404 });
+      const rawAddedBy = addedById === null ? "" : String(addedById).trim();
+      if (!rawAddedBy || rawAddedBy.toUpperCase() === "NONE" || rawAddedBy.toUpperCase() === "NULL") {
+        validatedAddedById = null;
+      } else {
+        const targetAddedUser = await prisma.user.findUnique({
+          where: { id: rawAddedBy },
+          select: { id: true, name: true },
+        });
+        if (!targetAddedUser) {
+          return NextResponse.json({ error: "Selected Added By user not found." }, { status: 404 });
+        }
+        validatedAddedById = targetAddedUser.id;
       }
-      validatedAddedById = targetAddedUser.id;
     }
 
     const updateData: any = {
@@ -300,8 +304,8 @@ export async function PATCH(
       data: updateData,
     });
 
-    // If Super Admin changed addedById, optionally synchronize matching "Added to site" history attribution
-    if (validatedAddedById !== undefined && validatedAddedById !== existing.addedById && syncHistory !== false) {
+    // If Super Admin changed addedById to another user, optionally synchronize matching "Added to site" history attribution
+    if (validatedAddedById && validatedAddedById !== existing.addedById && syncHistory !== false) {
       const productArticles = await prisma.article.findMany({
         where: { productId: { in: siblingIds } },
         select: { id: true },

@@ -2932,7 +2932,7 @@ export default function AddProductModal({
                             type="button"
                             onClick={() => update("source", isSelected ? "" : opt.value)}
                             className={`py-2 px-3 rounded-xl text-xs font-semibold border text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${isSelected
-                                ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900 dark:border-white ring-2 ring-zinc-900/20 dark:ring-white/20 font-bold"
+                                ? "bg-zinc-900 text-white border-zinc-900 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:border-[#8EAAC4] ring-2 ring-zinc-900/20 dark:ring-[#8EAAC4]/30 font-bold"
                                 : "bg-white dark:bg-[#0b1120] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900/60"
                               }`}
                           >

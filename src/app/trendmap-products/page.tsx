@@ -675,7 +675,7 @@ export default function TrendmapProductsPage() {
         </p>
         <Link
           href="/"
-          className="mt-6 px-4 py-2 bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 rounded-xl text-sm font-semibold hover:opacity-90 transition"
+          className="mt-6 px-4 py-2 bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10] rounded-xl text-sm font-semibold hover:opacity-90 transition"
         >
           Return to Overview
         </Link>
@@ -802,7 +802,7 @@ export default function TrendmapProductsPage() {
             }}
             className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               priorityFilter === "ALL"
-                ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
             }`}
           >
@@ -810,7 +810,7 @@ export default function TrendmapProductsPage() {
             <span
               className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${
                 priorityFilter === "ALL"
-                  ? "bg-zinc-800 text-zinc-200 dark:bg-zinc-200 dark:text-zinc-800"
+                  ? "bg-zinc-800 text-zinc-200 dark:bg-[#15191F] dark:text-[#A3ACB8]"
                   : "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
               }`}
             >
@@ -929,7 +929,7 @@ export default function TrendmapProductsPage() {
             }}
             className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               statusFilter === "ALL"
-                ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shadow-2xs"
+                ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
             }`}
           >
@@ -1885,7 +1885,7 @@ export default function TrendmapProductsPage() {
                   }}
                   className={`flex-1 sm:flex-initial px-4 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${
                     previewItem.addedToCatalog
-                      ? "bg-zinc-800 hover:bg-zinc-900 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-900"
+                      ? "bg-zinc-800 hover:bg-zinc-900 text-white dark:bg-[#8EAAC4] dark:hover:bg-[#A7BED3] dark:text-[#0B0D10]"
                       : "bg-teal-600 hover:bg-teal-700 text-white"
                   }`}
                 >
@@ -2445,7 +2445,7 @@ export default function TrendmapProductsPage() {
             <div className="p-4 sm:p-5 border-t border-zinc-100 dark:border-zinc-800 flex justify-end shrink-0 bg-zinc-50/50 dark:bg-zinc-900/50">
               <button
                 onClick={() => setIsApiModalOpen(false)}
-                className="w-full sm:w-auto px-4 py-2 bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 rounded-xl text-xs font-bold hover:opacity-90 transition cursor-pointer text-center"
+                className="w-full sm:w-auto px-4 py-2 bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10] rounded-xl text-xs font-bold hover:opacity-90 transition cursor-pointer text-center"
               >
                 Close
               </button>

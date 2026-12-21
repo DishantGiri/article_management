@@ -519,7 +519,7 @@ export default function TeamMembersPage() {
                             {member.name}
                           </h3>
                           {isTopProducer && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 shrink-0">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shrink-0">
                               #1 Top
                             </span>
                           )}

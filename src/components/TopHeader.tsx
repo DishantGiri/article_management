@@ -315,7 +315,7 @@ export default function TopHeader({
                       Notifications
                     </span>
                     {unreadCount > 0 && (
-                      <span className="text-[10px] bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] bg-zinc-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] font-bold px-2 py-0.5 rounded-full">
                         {unreadCount} new
                       </span>
                     )}
@@ -398,7 +398,7 @@ export default function TopHeader({
                 setShowProfileMenu(false);
                 setShowBellMenu(false);
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 active:scale-95 flex items-center justify-center font-extrabold shadow-sm transition-all cursor-pointer"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10] hover:bg-zinc-800 dark:hover:bg-[#A7BED3] active:scale-95 flex items-center justify-center font-extrabold shadow-sm transition-all cursor-pointer"
               aria-label="Quick Action"
               title="Quick Action"
             >
@@ -480,7 +480,7 @@ export default function TopHeader({
               className="relative rounded-full transition cursor-pointer group focus:outline-none"
               aria-label="User profile menu"
             >
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center font-bold text-xs sm:text-sm border-2 border-white dark:border-zinc-800 ring-2 ring-zinc-200 dark:ring-zinc-800 shadow-2xs group-hover:ring-zinc-400 transition-all">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden bg-zinc-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] flex items-center justify-center font-bold text-xs sm:text-sm border-2 border-white dark:border-[#2A313B] ring-2 ring-zinc-200 dark:ring-[#2A313B] shadow-2xs group-hover:ring-zinc-400 transition-all">
                 {currentUser?.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -502,7 +502,7 @@ export default function TopHeader({
                 {/* Header: Avatar, Name, Email */}
                 <div className="flex items-center gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
                   <div className="relative shrink-0">
-                    <div className="w-10 h-10 rounded-full overflow-hidden bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center font-bold text-sm border-2 border-white dark:border-zinc-800 shadow-2xs">
+                    <div className="w-10 h-10 rounded-full overflow-hidden bg-zinc-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] flex items-center justify-center font-bold text-sm border-2 border-white dark:border-[#2A313B] shadow-2xs">
                       {currentUser?.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -725,7 +725,7 @@ export default function TopHeader({
             <div className="flex justify-end pt-2">
               <button
                 onClick={() => setShowSupportModal(false)}
-                className="px-4 py-2 bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="px-4 py-2 bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10] hover:bg-zinc-800 dark:hover:bg-[#A7BED3] rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Close
               </button>
@@ -797,7 +797,7 @@ export default function TopHeader({
             <div className="flex justify-end pt-2 border-t border-zinc-100 dark:border-zinc-800">
               <button
                 onClick={() => setShowChangelogModal(false)}
-                className="px-4 py-2 bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="px-4 py-2 bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10] hover:bg-zinc-800 dark:hover:bg-[#A7BED3] rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Close
               </button>

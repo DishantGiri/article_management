@@ -404,7 +404,7 @@ export async function POST(
       affiliateName: string | null;
       previewLink: string | null;
       remarks: string | null;
-      addedById: string;
+      addedById: string | null;
       addedAt: Date;
       updatedAt: Date | null;
       category?: { id: string; name: string } | null;
@@ -452,7 +452,7 @@ export async function POST(
 
     let activeUserId: string = session.user.id ? String(session.user.id) : "";
     if (!activeUserId) {
-      activeUserId = sourceProduct.addedById;
+      activeUserId = sourceProduct.addedById || "";
     }
     const existingUser = await prisma.user.findUnique({
       where: { id: activeUserId },

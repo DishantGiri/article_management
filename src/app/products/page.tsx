@@ -56,7 +56,7 @@ interface Product {
   addedAt: string;
   site: { id?: string; name: string; url?: string; allowCountrySpecific?: boolean; articlesPerProduct?: number; countries?: string | string[] | null };
   category: { id?: string; name: string };
-  addedBy: { id?: string; name: string; role?: string };
+  addedBy?: { id?: string; name: string; role?: string } | null;
   updatedBy?: { id?: string; name: string; role?: string } | null;
   updatedAt?: string | null;
   article?: { id: string; status: string; country?: string | null; writerId?: string | null; writer?: { id?: string; name: string }; articleLink?: string | null };
@@ -200,7 +200,7 @@ function ProductsPageContent() {
         ? "PENDING"
         : p.article?.status || "PENDING",
       (p.linkLogs?.length || 0).toString(),
-      p.addedBy?.name || "",
+      p.addedBy?.name || "No User",
       new Date(p.addedAt).toLocaleDateString()
     ]);
 
@@ -497,8 +497,10 @@ function ProductsPageContent() {
   }, [allSitesList, products]);
 
   const uniqueUsers = useMemo(() => {
+    const hasUnattributed = products.some((p) => !p.addedBy?.name);
     return Array.from(
       new Set([
+        ...(hasUnattributed ? ["No User"] : []),
         ...allUsersList,
         ...products.map((p) => p.addedBy?.name),
         ...products.map((p) => p.article?.writer?.name),
@@ -593,10 +595,10 @@ function ProductsPageContent() {
         }
       }
 
-      // User filter (matches either Adder or Writer)
+      // User filter (matches either Adder or Writer, or "No User" when unattributed)
       const matchUser =
         !userFilter ||
-        p.addedBy?.name === userFilter ||
+        (userFilter === "No User" ? !p.addedBy?.name : p.addedBy?.name === userFilter) ||
         p.article?.writer?.name === userFilter;
 
       // Date Range filter
@@ -920,7 +922,7 @@ function ProductsPageContent() {
                 onClick={() => setCurrentPage(pageNum)}
                 className={`min-w-[28px] h-7 px-2 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   isActive
-                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs font-extrabold"
+                    ? "bg-slate-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-2xs font-extrabold"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
@@ -1354,7 +1356,7 @@ function ProductsPageContent() {
                             </button>
                             {p.isNative && (
                               <span
-                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 border border-zinc-950 dark:border-white shadow-2xs"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] border border-zinc-950 dark:border-[#2A313B] shadow-2xs"
                                 title="Native Product"
                               >
                                 Native
@@ -1478,9 +1480,15 @@ function ProductsPageContent() {
 
                         {/* Added By (fades on hover) */}
                         <td className="px-4 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
-                          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 block">{p.addedBy?.name || "-"}</span>
-                          {p.addedBy?.role && (
-                            <span className="text-[10px] text-slate-400 block">({p.addedBy.role.replace(/_/g, " ")})</span>
+                          {p.addedBy?.name ? (
+                            <>
+                              <span className="text-xs font-medium text-slate-600 dark:text-slate-300 block">{p.addedBy.name}</span>
+                              {p.addedBy?.role && (
+                                <span className="text-[10px] text-slate-400 block">({p.addedBy.role.replace(/_/g, " ")})</span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-xs font-medium italic text-slate-400 dark:text-slate-500 block">No User</span>
                           )}
                           {p.updatedBy?.name && (
                             <span
