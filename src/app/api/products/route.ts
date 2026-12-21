@@ -803,12 +803,16 @@ export async function GET(req: NextRequest) {
     }
     if (user && user.trim()) {
       const uTrim = user.trim();
-      andConditions.push({
-        OR: [
-          { addedBy: { name: uTrim } },
-          { articles: { some: { writer: { name: uTrim } } } },
-        ],
-      });
+      if (uTrim === "No User") {
+        andConditions.push({ addedById: null });
+      } else {
+        andConditions.push({
+          OR: [
+            { addedBy: { name: uTrim } },
+            { articles: { some: { writer: { name: uTrim } } } },
+          ],
+        });
+      }
     }
     if (startDate) {
       const sDate = new Date(startDate);

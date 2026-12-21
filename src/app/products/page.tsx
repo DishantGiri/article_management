@@ -497,15 +497,13 @@ function ProductsPageContent() {
   }, [allSitesList, products]);
 
   const uniqueUsers = useMemo(() => {
-    const hasUnattributed = products.some((p) => !p.addedBy?.name);
     return Array.from(
       new Set([
-        ...(hasUnattributed ? ["No User"] : []),
         ...allUsersList,
         ...products.map((p) => p.addedBy?.name),
         ...products.map((p) => p.article?.writer?.name),
-      ].filter(Boolean))
-    ) as string[];
+      ].filter((u): u is string => Boolean(u) && u !== "No User"))
+    );
   }, [allUsersList, products]);
 
   const filtered = useMemo(() => {
@@ -1214,6 +1212,7 @@ function ProductsPageContent() {
               minWidth={150}
               options={[
                 { value: "", label: "All Users" },
+                { value: "No User", label: "No User" },
                 ...uniqueUsers.map((u) => ({ value: u, label: u })),
               ]}
             />
