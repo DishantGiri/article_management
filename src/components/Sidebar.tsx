@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { LayoutGrid, Package, FileText, Link as LinkIcon, Users, Globe, BarChart2, Bell, Settings, Clock, Menu, X, Calendar as CalendarIcon, Sun, Moon, Monitor, Megaphone, Coins, ReceiptText, PenLine, Link2, Tag, Compass, ChevronLeft, ChevronRight, MessageSquare } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useTheme } from "@/context/ThemeContext";
+import { useChat } from "@/context/ChatContext";
 import { ArchedNotificationCard } from "./ArchedNotificationCard";
 import { isUserTargeted } from "@/lib/noticeUtils";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
@@ -169,6 +170,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
   const router = useRouter();
   const { data: session, status, update } = useSession();
   const { theme, setTheme, resolvedTheme } = useTheme();
+  const { totalUnread: chatUnreadCount } = useChat();
   const [unreadCount, setUnreadCount] = useState(0);
   const [trendmapPendingCount, setTrendmapPendingCount] = useState(0);
   const [showSwitcher, setShowSwitcher] = useState(false);
@@ -776,6 +778,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
               const badgeCount =
                 item.label === "Notifications"
                   ? unreadCount
+                  : item.label === "Messages"
+                  ? chatUnreadCount
                   : item.label === "Products from Trendmap"
                   ? trendmapPendingCount
                   : 0;
@@ -806,7 +810,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                     {isCollapsed && badgeCount > 0 && (
                       <span
                         className={`hidden lg:flex absolute -top-1.5 -right-2 font-bold text-[8px] px-1 rounded-full items-center justify-center min-w-[14px] h-[14px] shadow-xs ${
-                          item.label === "Notifications"
+                          item.label === "Notifications" || item.label === "Messages"
                             ? "bg-rose-500 text-white"
                             : "bg-blue-600 text-white"
                         }`}
@@ -820,6 +824,11 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                     {item.label === "Notifications" && unreadCount > 0 && (
                       <span className="bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] font-bold text-[9px] px-1.5 py-0.5 rounded-full flex items-center justify-center min-w-[16px] h-[16px] shadow-sm mr-2">
                         {unreadCount}
+                      </span>
+                    )}
+                    {item.label === "Messages" && chatUnreadCount > 0 && (
+                      <span className="bg-rose-500 text-white font-bold text-[9px] px-1.5 py-0.5 rounded-full flex items-center justify-center min-w-[16px] h-[16px] shadow-sm mr-2">
+                        {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
                       </span>
                     )}
                     {item.label === "Products from Trendmap" && trendmapPendingCount > 0 && (

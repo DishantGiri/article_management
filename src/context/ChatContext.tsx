@@ -715,6 +715,18 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               const isVisibleHere =
                 (isOpen && !isMinimized && activeConversationId === convId) &&
                 document.visibilityState === "visible";
+
+              // Immediately bump unread count optimistically for instant badge feedback
+              if (!isVisibleHere) {
+                setConversations((prev) =>
+                  prev.map((c) =>
+                    c.id === convId
+                      ? { ...c, unreadCount: (c.unreadCount || 0) + 1, lastMessageAt: rawMsg.createdAt }
+                      : c
+                  )
+                );
+              }
+
               if (!isVisibleHere && (!isMuted || isMentioned)) {
                 toast(isMentioned ? `${rawMsg.senderName || "Someone"} mentioned you` : "New message", {
                   icon: isMentioned ? "@" : "💬",
