@@ -280,7 +280,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setOnlineUserIds([]);
       setChatUsers([]);
       clearPrivateWallpaperPhotoCache();
-      clearChatCryptoStore();
+      // Only wipe IndexedDB crypto keys when switching to a DIFFERENT authenticated account,
+      // never on transient session loss so the same user keeps access to their own encrypted history.
+      if (userId) {
+        clearChatCryptoStore();
+      }
     }
     prevUserIdRef.current = userId;
   }, [userId]);
@@ -459,19 +463,49 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }
 
       const conv = conversations.find((c) => c.id === convId);
-      if (conv?.keyEnvelope && userId) {
+      if (conv?.keyEnvelope && userId && conv.keyEnvelope.keyVersion === keyVersion) {
         try {
           const raw = await unwrapRoomKeyForLocalDevice(userId, conv.keyEnvelope);
           roomKeyMemRef.current.set(`${convId}:v${conv.keyEnvelope.keyVersion}`, raw);
           await cacheRoomKey(convId, conv.keyEnvelope.keyVersion, raw);
           return raw;
         } catch {
-          return null;
+          // Fall through to direct server envelope lookup
+        }
+      }
+
+      // Direct envelope lookup by (conversationId, deviceId, keyVersion) avoids reload/state races
+      if (userId && deviceId) {
+        try {
+          const res = await fetch(
+            `/api/chat/conversations/${encodeURIComponent(convId)}/keys?deviceId=${encodeURIComponent(deviceId)}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const envelopes: Array<{
+              keyVersion: number;
+              wrappedKey: string;
+              wrapIv: string;
+              senderPubJwk: string;
+            }> = Array.isArray(data?.myEnvelopes) ? data.myEnvelopes : [];
+            for (const env of envelopes) {
+              try {
+                const raw = await unwrapRoomKeyForLocalDevice(userId, env);
+                roomKeyMemRef.current.set(`${convId}:v${env.keyVersion}`, raw);
+                await cacheRoomKey(convId, env.keyVersion, raw);
+              } catch {
+                // Skip mismatched envelope
+              }
+            }
+            return roomKeyMemRef.current.get(memKey) || null;
+          }
+        } catch {
+          // Ignore network fallback errors
         }
       }
       return null;
     },
-    [conversations, userId]
+    [conversations, userId, deviceId]
   );
 
   const decryptOne = useCallback(
@@ -844,19 +878,78 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
+  // Automatically retry decryption for messages that initially lacked keys before deviceId/envelopes hydrated
+  useEffect(() => {
+    if (!activeConversationId || !deviceId) return;
+    const list = messagesByConv[activeConversationId];
+    if (!list || !list.some((m) => m.decryptError && !m.unsentAt)) return;
+    let cancelled = false;
+    (async () => {
+      const updated = await Promise.all(
+        list.map(async (m) => (m.decryptError && !m.unsentAt ? decryptOne(m) : m))
+      );
+      if (cancelled) return;
+      const fixedAny = updated.some((u, idx) => !u.decryptError && list[idx].decryptError);
+      if (fixedAny) {
+        setMessagesByConv((prev) => ({
+          ...prev,
+          [activeConversationId]: updated,
+        }));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeConversationId, deviceId, conversations, messagesByConv, decryptOne]);
+
   const ensureWrappedKeysForConversation = useCallback(
-    async (convId: string): Promise<string | null> => {
-      const existing = await getRoomKey(convId);
-      const res = await fetch(`/api/chat/conversations/${convId}/keys`);
-      if (!res.ok) return existing;
+    async (convId: string): Promise<{ roomKey: string; keyVersion: number } | null> => {
+      const qs = deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : "";
+      const res = await fetch(`/api/chat/conversations/${encodeURIComponent(convId)}/keys${qs}`);
+      if (!res.ok) {
+        const existing = await getRoomKey(convId, 1);
+        return existing ? { roomKey: existing, keyVersion: 1 } : null;
+      }
       const data = await res.json();
       const devices: Array<{ id: string; userId: string; publicKeyJwk: string }> =
         Array.isArray(data?.devices) ? data.devices : [];
-      const keyVersion = Math.max(1, Number(data?.latestKeyVersion) || 1);
+      const myEnvelopes: Array<{
+        keyVersion: number;
+        wrappedKey: string;
+        wrapIv: string;
+        senderPubJwk: string;
+      }> = Array.isArray(data?.myEnvelopes) ? data.myEnvelopes : [];
+      const serverLatestVersion = Number(data?.latestKeyVersion) || 0;
 
-      const roomKey = existing || (await generateRoomKeyBase64());
-      roomKeyMemRef.current.set(`${convId}:v${keyVersion}`, roomKey);
-      await cacheRoomKey(convId, keyVersion, roomKey);
+      // Always unwrap and cache any envelopes meant for this device first
+      if (userId && myEnvelopes.length > 0) {
+        for (const env of myEnvelopes) {
+          const mk = `${convId}:v${env.keyVersion}`;
+          if (!roomKeyMemRef.current.has(mk)) {
+            try {
+              const raw = await unwrapRoomKeyForLocalDevice(userId, env);
+              roomKeyMemRef.current.set(mk, raw);
+              await cacheRoomKey(convId, env.keyVersion, raw);
+            } catch {
+              // Skip if incompatible
+            }
+          }
+        }
+      }
+
+      // Reuse the latest room key this device already holds (NEVER overwrite an existing version!)
+      if (serverLatestVersion > 0) {
+        const cachedLatest = await getRoomKey(convId, serverLatestVersion);
+        if (cachedLatest) {
+          return { roomKey: cachedLatest, keyVersion: serverLatestVersion };
+        }
+      }
+
+      // Otherwise, generate a brand-new version (v1 only when no keys exist; latest + 1 if this device joined later)
+      const nextVersion = serverLatestVersion === 0 ? 1 : serverLatestVersion + 1;
+      const roomKey = await generateRoomKeyBase64();
+      roomKeyMemRef.current.set(`${convId}:v${nextVersion}`, roomKey);
+      await cacheRoomKey(convId, nextVersion, roomKey);
 
       if (devices.length > 0) {
         const envelopes = await Promise.all(
@@ -865,20 +958,20 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             return {
               deviceId: d.id,
               userId: d.userId,
-              keyVersion,
+              keyVersion: nextVersion,
               ...wrapped,
             };
           })
         );
-        await fetch(`/api/chat/conversations/${convId}/keys`, {
+        await fetch(`/api/chat/conversations/${encodeURIComponent(convId)}/keys`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ keyEnvelopes: envelopes }),
         });
       }
-      return roomKey;
+      return { roomKey, keyVersion: nextVersion };
     },
-    [getRoomKey]
+    [getRoomKey, deviceId, userId]
   );
 
   const createDirectChat = useCallback(
@@ -1002,11 +1095,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const clientTxnId = options?.retryTxnId || `txn_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       const type: ChatMessageType = options?.type || "TEXT";
 
-      const roomKey = await ensureWrappedKeysForConversation(convId);
-      if (!roomKey) {
+      const keyBundle = await ensureWrappedKeysForConversation(convId);
+      if (!keyBundle) {
         toast.error("Encryption key unavailable for this conversation");
         return false;
       }
+      const { roomKey, keyVersion } = keyBundle;
 
       const optimistic: ChatMessageRecord = {
         id: clientTxnId,
@@ -1015,7 +1109,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         senderName: userName,
         clientTxnId,
         type,
-        keyVersion: 1,
+        keyVersion,
         ciphertext: "",
         iv: "",
         replyToId: options?.replyToId || null,
@@ -1050,7 +1144,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           form.append("conversationId", convId);
           form.append("mimeType", options.attachment.mimeType);
           form.append("iv", mediaIv);
-          form.append("keyVersion", "1");
+          form.append("keyVersion", String(keyVersion));
           if (options.attachment.durationMs !== undefined) {
             form.append("durationMs", String(options.attachment.durationMs));
           }
@@ -1075,7 +1169,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({
             clientTxnId,
             type,
-            keyVersion: 1,
+            keyVersion,
             ciphertext,
             iv,
             replyToId: options?.replyToId || null,

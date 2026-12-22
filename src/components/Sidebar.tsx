@@ -649,12 +649,14 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
           >
             {isCollapsed ? (
               <>
-                <BrandLogo className="h-16 w-auto max-w-full lg:hidden group-hover:scale-[1.02] transition-transform" />
+                <div className="lg:hidden min-w-0">
+                  <BrandLogo className="h-16 w-auto max-w-full group-hover:scale-[1.02] transition-transform" />
+                </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/icon-192.png"
                   alt="Article Flow"
-                  className="hidden lg:block w-10 h-10 rounded-xl object-contain group-hover:scale-105 transition-transform select-none"
+                  className="hidden lg:block w-9 h-9 rounded-xl object-contain shrink-0 mx-auto group-hover:scale-105 transition-transform select-none"
                 />
               </>
             ) : (

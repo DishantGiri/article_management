@@ -888,8 +888,9 @@ export function ChatThreadView({
                       {msg.unsentAt ? (
                         <span className="text-xs">Message unsent</span>
                       ) : msg.decryptError ? (
-                        <span className="text-xs italic text-amber-600 dark:text-[#F4B740] flex items-center gap-1.5">
-                          <Lock className="w-3 h-3" /> Encrypted message (key unavailable)
+                        <span className="text-xs italic opacity-85 flex items-center gap-1.5">
+                          <Lock className="w-3 h-3 shrink-0" />
+                          <span>Encrypted on another device (key unavailable)</span>
                         </span>
                       ) : editingMsg?.id === msg.id ? (
                         <div className="space-y-1.5 min-w-[180px]">
@@ -1835,66 +1836,65 @@ export default function ChatPanel() {
           </div>
 
           <div className="p-3 space-y-2.5 border-b border-slate-100 dark:border-[#2A313B]">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search conversations..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-slate-100 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] focus:outline-none focus:border-[#8B7CFF]"
-              />
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search conversations..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-full text-xs bg-slate-100 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] focus:outline-none focus:ring-2 focus:ring-[#8B7CFF]/40"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewModal("direct")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#6D8196] dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] text-[11px] font-bold cursor-pointer shrink-0 hover:opacity-90 transition"
+                title="New chat"
+              >
+                <Plus className="w-3 h-3" />
+                <span>New</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNewModal("group")}
+                className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] hover:bg-slate-200 dark:hover:bg-[#2A313B] cursor-pointer shrink-0 transition"
+                title="New group"
+                aria-label="New group"
+              >
+                <Users className="w-3.5 h-3.5" />
+              </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                {(["ALL", "PEOPLE", "UNREAD", "GROUPS", "ARCHIVED"] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFilter(f)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 ${
-                      filter === f
-                        ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7]"
-                        : "text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]/60"
-                    }`}
-                  >
-                    <span>
-                      {f === "ALL"
-                        ? "All"
-                        : f === "PEOPLE"
-                        ? "People"
-                        : f === "UNREAD"
-                        ? "Unread"
-                        : f === "GROUPS"
-                        ? "Groups"
-                        : "Archived"}
-                    </span>
-                    {f === "PEOPLE" && onlineTeammatesCount > 0 && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#35C98A]" />
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              {(["ALL", "PEOPLE", "UNREAD", "GROUPS", "ARCHIVED"] as const).map((f) => (
                 <button
+                  key={f}
                   type="button"
-                  onClick={() => setShowNewModal("direct")}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#6D8196] dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] text-[10px] font-bold cursor-pointer"
-                  title="New chat"
+                  onClick={() => setFilter(f)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 shrink-0 ${
+                    filter === f
+                      ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7]"
+                      : "text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]/60"
+                  }`}
                 >
-                  <Plus className="w-3 h-3" /> Chat
+                  <span>
+                    {f === "ALL"
+                      ? "All"
+                      : f === "PEOPLE"
+                      ? "People"
+                      : f === "UNREAD"
+                      ? "Unread"
+                      : f === "GROUPS"
+                      ? "Groups"
+                      : "Archived"}
+                  </span>
+                  {f === "PEOPLE" && onlineTeammatesCount > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#35C98A]" />
+                  )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowNewModal("group")}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] text-[10px] font-bold cursor-pointer"
-                  title="New group"
-                >
-                  <Users className="w-3 h-3" />
-                </button>
-              </div>
+              ))}
             </div>
           </div>
 

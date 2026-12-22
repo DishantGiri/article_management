@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
@@ -86,6 +86,28 @@ export default function MessagesPage() {
   const [groupTitle, setGroupTitle] = useState("");
   const [groupDesc, setGroupDesc] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showAllEmptyUsers, setShowAllEmptyUsers] = useState(false);
+  const didAutoSelectRef = useRef(false);
+
+  // Auto-open the most recent non-archived conversation on desktop when /messages loads
+  useEffect(() => {
+    if (didAutoSelectRef.current) return;
+    if (loadingConversations || conversations.length === 0) return;
+    if (activeConversationId) {
+      didAutoSelectRef.current = true;
+      return;
+    }
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      didAutoSelectRef.current = true;
+      return;
+    }
+    const recent =
+      conversations.find((c) => !c.me.isArchived) || conversations[0];
+    if (recent) {
+      setActiveConversation(recent.id);
+      didAutoSelectRef.current = true;
+    }
+  }, [conversations, loadingConversations, activeConversationId, setActiveConversation]);
 
   useEffect(() => {
     if (!showNew) return;
@@ -198,64 +220,65 @@ export default function MessagesPage() {
           } w-full md:w-[320px] flex-col border-r border-slate-200 dark:border-[#2A313B] bg-white dark:bg-[#101318] shrink-0`}
         >
           <div className="p-3 space-y-2.5 border-b border-slate-100 dark:border-[#2A313B]">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search conversations..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-slate-100 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] focus:outline-none focus:border-[#8B7CFF]"
-              />
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search conversations..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-full text-xs bg-slate-100 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] focus:outline-none focus:ring-2 focus:ring-[#8B7CFF]/40"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNew("direct")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#6D8196] dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] text-[11px] font-bold cursor-pointer shrink-0 hover:opacity-90 transition"
+                title="New direct chat"
+              >
+                <Plus className="w-3 h-3" />
+                <span>New</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNew("group")}
+                className="w-7 h-7 flex items-center justify-center rounded-full bg-slate-100 dark:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] hover:bg-slate-200 dark:hover:bg-[#2A313B] cursor-pointer shrink-0 transition"
+                title="New group"
+                aria-label="New group"
+              >
+                <Users className="w-3.5 h-3.5" />
+              </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                {(["ALL", "PEOPLE", "UNREAD", "GROUPS", "ARCHIVED"] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFilter(f)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 ${
-                      filter === f
-                        ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7]"
-                        : "text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]/60"
-                    }`}
-                  >
-                    <span>
-                      {f === "ALL"
-                        ? "All"
-                        : f === "PEOPLE"
-                        ? "People"
-                        : f === "UNREAD"
-                        ? "Unread"
-                        : f === "GROUPS"
-                        ? "Groups"
-                        : "Archived"}
-                    </span>
-                    {f === "PEOPLE" && onlineCount > 0 && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#35C98A]" />
-                    )}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              {(["ALL", "PEOPLE", "UNREAD", "GROUPS", "ARCHIVED"] as const).map((f) => (
                 <button
+                  key={f}
                   type="button"
-                  onClick={() => setShowNew("direct")}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#6D8196] dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] text-[10px] font-bold cursor-pointer"
+                  onClick={() => setFilter(f)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 shrink-0 ${
+                    filter === f
+                      ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7]"
+                      : "text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]/60"
+                  }`}
                 >
-                  <Plus className="w-3 h-3" /> New
+                  <span>
+                    {f === "ALL"
+                      ? "All"
+                      : f === "PEOPLE"
+                      ? "People"
+                      : f === "UNREAD"
+                      ? "Unread"
+                      : f === "GROUPS"
+                      ? "Groups"
+                      : "Archived"}
+                  </span>
+                  {f === "PEOPLE" && onlineCount > 0 && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#35C98A]" />
+                  )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowNew("group")}
-                  className="p-1 rounded-lg bg-slate-100 dark:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
-                  title="New group"
-                >
-                  <Users className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              ))}
             </div>
           </div>
 
@@ -475,8 +498,8 @@ export default function MessagesPage() {
               }}
             />
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-10 overflow-y-auto">
-              <div className="w-full max-w-2xl space-y-6">
+            <div className="flex-1 overflow-y-auto px-6 py-8 sm:px-10">
+              <div className="w-full max-w-2xl mx-auto my-auto space-y-6">
                 <div className="text-center space-y-2">
                   <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] flex items-center justify-center mx-auto">
                     <Lock className="w-5 h-5 text-[#35C98A]" />
@@ -491,31 +514,46 @@ export default function MessagesPage() {
                 </div>
 
                 {sortedUsers.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {sortedUsers.map((u) => {
-                      const online = isUserOnline(u.id);
-                      return (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {(showAllEmptyUsers ? sortedUsers : sortedUsers.slice(0, 12)).map((u) => {
+                        const online = isUserOnline(u.id);
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => createDirectChat(u.id)}
+                            className="p-3 rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] hover:border-[#8B7CFF]/60 hover:shadow-sm flex items-center gap-3 text-left transition cursor-pointer"
+                          >
+                            <PresenceAvatar name={u.name} online={online} image={u.image} size="md" />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-slate-900 dark:text-[#F3F5F7] truncate">
+                                {u.name}
+                              </p>
+                              <p className="text-[10px] text-slate-500 dark:text-[#77818E] truncate">
+                                <span className={online ? "text-[#35C98A] font-medium" : ""}>
+                                  {online ? "Active now" : "Offline"}
+                                </span>
+                                {u.role ? ` · ${u.role.replace(/_/g, " ")}` : ""}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {sortedUsers.length > 12 && (
+                      <div className="text-center pt-1">
                         <button
-                          key={u.id}
                           type="button"
-                          onClick={() => createDirectChat(u.id)}
-                          className="p-3 rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] hover:border-[#8B7CFF]/60 hover:shadow-sm flex items-center gap-3 text-left transition cursor-pointer"
+                          onClick={() => setShowAllEmptyUsers((v) => !v)}
+                          className="px-4 py-1.5 rounded-full border border-slate-200 dark:border-[#2A313B] bg-white dark:bg-[#15191F] text-xs font-semibold text-slate-600 dark:text-[#A3ACB8] hover:text-slate-900 dark:hover:text-[#F3F5F7] cursor-pointer transition"
                         >
-                          <PresenceAvatar name={u.name} online={online} image={u.image} size="md" />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-slate-900 dark:text-[#F3F5F7] truncate">
-                              {u.name}
-                            </p>
-                            <p className="text-[10px] text-slate-500 dark:text-[#77818E] truncate">
-                              <span className={online ? "text-[#35C98A] font-medium" : ""}>
-                                {online ? "Active now" : "Offline"}
-                              </span>
-                              {u.role ? ` · ${u.role.replace(/_/g, " ")}` : ""}
-                            </p>
-                          </div>
+                          {showAllEmptyUsers
+                            ? "Show fewer"
+                            : `Show all ${sortedUsers.length} teammates`}
                         </button>
-                      );
-                    })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

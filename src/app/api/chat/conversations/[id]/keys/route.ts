@@ -9,7 +9,7 @@ import {
 
 // GET /api/chat/conversations/[id]/keys - List active devices of conversation members for E2EE key wrapping
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const me = await getAuthenticatedChatUser();
@@ -22,29 +22,49 @@ export async function GET(
   const myMember = await requireConversationMember(conversationId, me.id);
   if (!myMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const memberIds = await getActiveMemberUserIds(conversationId);
-  const devices = await prisma.chatDevice.findMany({
-    where: {
-      userId: { in: memberIds },
-      revokedAt: null,
-    },
-    select: {
-      id: true,
-      userId: true,
-      publicKeyJwk: true,
-      verified: true,
-    },
-  });
+  const deviceId = (new URL(req.url).searchParams.get("deviceId") || "").trim();
 
-  const latestKey = await prisma.chatConversationKey.findFirst({
-    where: { conversationId },
-    orderBy: { keyVersion: "desc" },
-    select: { keyVersion: true },
-  });
+  const memberIds = await getActiveMemberUserIds(conversationId);
+  const [devices, latestKey, myEnvelopes] = await Promise.all([
+    prisma.chatDevice.findMany({
+      where: {
+        userId: { in: memberIds },
+        revokedAt: null,
+      },
+      select: {
+        id: true,
+        userId: true,
+        publicKeyJwk: true,
+        verified: true,
+      },
+    }),
+    prisma.chatConversationKey.findFirst({
+      where: { conversationId },
+      orderBy: { keyVersion: "desc" },
+      select: { keyVersion: true },
+    }),
+    deviceId
+      ? prisma.chatConversationKey.findMany({
+          where: {
+            conversationId,
+            deviceId,
+            userId: me.id,
+          },
+          orderBy: { keyVersion: "desc" },
+          select: {
+            keyVersion: true,
+            wrappedKey: true,
+            wrapIv: true,
+            senderPubJwk: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
 
   return NextResponse.json({
     devices,
     latestKeyVersion: latestKey?.keyVersion || 0,
+    myEnvelopes,
   });
 }
 
@@ -82,6 +102,8 @@ export async function POST(
       if (!env.deviceId || !env.wrappedKey || !env.wrapIv || !env.senderPubJwk) continue;
 
       const keyVersion = Math.max(1, Number(env.keyVersion) || 1);
+      // NEVER overwrite an existing wrapped key for (conversationId, deviceId, keyVersion)!
+      // Key envelopes must be immutable once written so race conditions can never break history decryption.
       await prisma.chatConversationKey.upsert({
         where: {
           conversationId_deviceId_keyVersion: {
@@ -99,11 +121,7 @@ export async function POST(
           wrapIv: String(env.wrapIv),
           senderPubJwk: String(env.senderPubJwk),
         },
-        update: {
-          wrappedKey: String(env.wrappedKey),
-          wrapIv: String(env.wrapIv),
-          senderPubJwk: String(env.senderPubJwk),
-        },
+        update: {},
       });
     }
 
