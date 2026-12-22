@@ -63,7 +63,7 @@ import ChatAppearancePanel from "./ChatAppearancePanel";
 import ChatWallpaperLayer from "./ChatWallpaperLayer";
 import LinkedDevicesPanel from "./LinkedDevicesPanel";
 import { PresenceAvatar, TypingBubble, TypingDots } from "./TypingIndicator";
-import { getChatThemeStyleVars } from "@/lib/chat/theme";
+import { ANIMATED_WALLPAPER_MAP, getChatThemeStyleVars, isAnimatedWallpaperId, luminance } from "@/lib/chat/theme";
 import { isStandaloneEmoji } from "@/lib/chat/klipy-types";
 import { toast } from "react-hot-toast";
 
@@ -96,9 +96,9 @@ function formatShortTime(iso?: string | null): string {
   const d = new Date(iso);
   const now = new Date();
   if (d.toDateString() === now.toDateString()) {
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
   }
-  return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 function formatDateHeading(iso: string): string {
@@ -178,6 +178,19 @@ export function ChatThreadView({
     () => getChatThemeStyleVars(resolvedAppearanceConfig, systemDark),
     [resolvedAppearanceConfig, systemDark]
   );
+
+  // Determine actual wallpaper backdrop brightness (handles dark wallpapers used with Light site mode)
+  const hasWallpaper = resolvedAppearanceConfig.wall !== "Plain" && resolvedAppearanceConfig.intensity > 0;
+  const isDarkBackdrop = useMemo(() => {
+    const wall = resolvedAppearanceConfig.wall;
+    if (resolvedAppearanceConfig.dim >= 45) return true;
+    if (hasWallpaper && wall === "photo") return true;
+    if (hasWallpaper && isAnimatedWallpaperId(wall)) {
+      const entry = ANIMATED_WALLPAPER_MAP.get(wall);
+      if (entry) return entry.theme === "dark";
+    }
+    return chatThemeResolved.dark || luminance(chatThemeResolved.bg) < 0.35;
+  }, [resolvedAppearanceConfig.wall, resolvedAppearanceConfig.dim, hasWallpaper, chatThemeResolved.dark, chatThemeResolved.bg]);
 
   const messages = messagesByConv[conversation.id] || [];
   const typingUsers = typingByConv[conversation.id] || [];
@@ -1191,10 +1204,14 @@ export function ChatThreadView({
                 >
                   {conversation.type === "GROUP" && !isMine && !isSameSender && (
                     <span
-                      className={`text-[10px] font-semibold mb-0.5 ml-1.5 ${
-                        chatThemeResolved.dark
-                          ? "text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]"
-                          : "text-slate-700 drop-shadow-[0_1px_1px_rgba(255,255,255,0.8)]"
+                      className={`text-[10.5px] font-semibold mb-0.5 ml-1.5 px-1.5 py-0.5 rounded-full ${
+                        hasWallpaper
+                          ? isDarkBackdrop
+                            ? "bg-black/40 text-white/95 backdrop-blur-[2px]"
+                            : "bg-white/75 text-slate-800 backdrop-blur-[2px]"
+                          : isDarkBackdrop
+                          ? "text-white/90"
+                          : "text-slate-700"
                       }`}
                     >
                       {msg.senderName || "Member"}
@@ -1727,29 +1744,33 @@ export function ChatThreadView({
                     </div>
                   )}
 
-                  {/* Timestamp & Delivery/Seen receipt */}
+                  {/* Timestamp & Delivery/Seen receipt (always legible over any wallpaper, 12-hour format) */}
                   <div
-                    className={`flex items-center gap-1 mt-0.5 px-1.5 text-[10px] font-medium ${
-                      chatThemeResolved.dark
-                        ? "text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]"
-                        : "text-slate-700/90 drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)]"
+                    className={`inline-flex items-center gap-1 mt-1 text-[10.5px] font-semibold tabular-nums ${
+                      hasWallpaper
+                        ? isDarkBackdrop
+                          ? "px-2 py-0.5 rounded-full bg-black/45 text-white/95 backdrop-blur-[2px] shadow-2xs"
+                          : "px-2 py-0.5 rounded-full bg-white/80 text-slate-800 backdrop-blur-[2px] shadow-2xs"
+                        : isDarkBackdrop
+                        ? "px-1.5 text-white/90"
+                        : "px-1.5 text-slate-700"
                     }`}
                   >
-                    {msg.isPinned && <Pin className="w-2.5 h-2.5 text-[#8B7CFF]" />}
+                    {msg.isPinned && <Pin className="w-2.5 h-2.5 text-[#A79BFF]" />}
                     <span>{formatShortTime(msg.createdAt)}</span>
-                    {msg.editedAt && <span>· edited</span>}
+                    {msg.editedAt && <span className="opacity-85">· edited</span>}
                     {isMine && !msg.unsentAt && (
                       <span className="inline-flex items-center" title={isSeen ? "Seen" : isDelivered ? "Delivered" : "Sent"}>
                         {msg.localStatus === "SENDING" ? (
-                          <span>Sending</span>
+                          <span className="opacity-85">Sending</span>
                         ) : msg.localStatus === "FAILED" ? (
-                          <span className="text-rose-500">Failed</span>
+                          <span className="text-rose-400">Failed</span>
                         ) : isSeen ? (
-                          <CheckCheck className="w-3 h-3 text-[#55B9E8]" />
+                          <CheckCheck className={`w-3.5 h-3.5 ${isDarkBackdrop ? "text-[#55B9E8]" : "text-sky-600"}`} />
                         ) : isDelivered ? (
-                          <CheckCheck className="w-3 h-3 text-slate-400" />
+                          <CheckCheck className="w-3.5 h-3.5 opacity-90" />
                         ) : (
-                          <Check className="w-3 h-3 text-slate-400" />
+                          <Check className="w-3.5 h-3.5 opacity-90" />
                         )}
                       </span>
                     )}
@@ -2099,7 +2120,7 @@ export function ChatDetailsDrawer({
       </div>
 
       <div
-        className="flex items-center gap-1 p-2 border-b overflow-x-auto no-scrollbar shrink-0"
+        className="grid grid-cols-3 gap-1 p-2 border-b shrink-0"
         style={{ borderColor: "var(--chat-line)" }}
       >
         {[
@@ -2128,13 +2149,13 @@ export function ChatDetailsDrawer({
                       color: "var(--chat-muted)",
                     }
               }
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-semibold whitespace-nowrap cursor-pointer border transition ${
+              className={`inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-[10.5px] font-semibold whitespace-nowrap cursor-pointer border transition ${
                 active ? "" : "border-transparent hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
-              <Icon className="w-3 h-3" />
-              <span>{t.label}</span>
-              <span className="opacity-70">{t.count}</span>
+              <Icon className="w-3 h-3 shrink-0" />
+              <span className="truncate">{t.label}</span>
+              <span className="opacity-70 tabular-nums">{t.count}</span>
             </button>
           );
         })}

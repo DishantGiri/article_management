@@ -356,14 +356,43 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, [status, userId, refreshChatUsers]);
 
-  // Listen to OS/browser color-scheme preference for "System" chat mode
+  // Auto-sync chat dark/light mode with the site's active theme (`html.dark`)
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    setSystemDark(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
+    if (typeof window === "undefined") return;
+    const root = document.documentElement;
+    let mountedOnce = false;
+    let lastIsDark = root.classList.contains("dark");
+    setSystemDark(lastIsDark);
+
+    const syncFromSiteTheme = () => {
+      const nextIsDark = root.classList.contains("dark");
+      setSystemDark(nextIsDark);
+      if (mountedOnce && nextIsDark !== lastIsDark) {
+        // When user explicitly toggles site Light/Dark mode, sync chat default & active overrides immediately
+        setDefaultAppearance((prev) => (prev.mode === "System" ? prev : { ...prev, mode: "System" }));
+        setAppearanceOverrides((prev) => {
+          let changed = false;
+          const next: Record<string, ChatAppearanceConfig> = {};
+          for (const [k, v] of Object.entries(prev)) {
+            if (v.mode !== "System") {
+              changed = true;
+              next[k] = { ...v, mode: "System" };
+            } else {
+              next[k] = v;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
+      lastIsDark = nextIsDark;
+      mountedOnce = true;
+    };
+
+    mountedOnce = true;
+    const observer = new MutationObserver(syncFromSiteTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ["class", "data-theme"] });
+
+    return () => observer.disconnect();
   }, []);
 
   const refreshAppearance = useCallback(async () => {

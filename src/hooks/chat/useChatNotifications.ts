@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useFloatingChatStore } from "@/lib/chat/floating-store";
+import { showAppNotification } from "@/lib/browserNotification";
 
 const CHANNEL_NAME = "article_mgmt_chat_notifs_v1";
 
@@ -81,24 +82,13 @@ export function useChatNotifications() {
           createdAt: Date.now(),
         });
 
-        // Browser notification when tab is hidden and permission granted
-        if (
-          typeof document !== "undefined" &&
-          document.visibilityState !== "visible" &&
-          typeof window !== "undefined" &&
-          "Notification" in window &&
-          Notification.permission === "granted"
-        ) {
-          try {
-            new Notification(payload.title, {
-              body: bodyText,
-              icon: "/icon-192.png",
-              badge: "/icon-192.png",
-              tag: `chat-${payload.conversationId}`,
-            });
-          } catch {
-            // Ignore restricted environments
-          }
+        // Browser notification when tab is hidden and permission granted (absolute logo URL + SW support)
+        if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+          showAppNotification(payload.title, {
+            body: bodyText,
+            tag: `chat-${payload.conversationId}`,
+            url: "/messages",
+          });
         }
       }
     },

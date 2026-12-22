@@ -39,6 +39,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { showAppNotification } from "@/lib/browserNotification";
 import CustomSelect from "@/components/CustomSelect";
 import LoadingScreen from "@/components/LoadingScreen";
 import { useTheme } from "@/context/ThemeContext";
@@ -515,10 +516,9 @@ export default function SettingsPage() {
       if (permission === "granted") {
         setDesktopEnabled(true);
         localStorage.setItem("notif_desktop_enabled", "true");
-        new Notification("Notifications Enabled!", {
+        showAppNotification("Notifications Enabled!", {
           body: "You will now receive desktop alerts for important work events.",
-          icon: "/icon-192.png",
-          badge: "/icon-192.png",
+          url: "/notifications",
         });
         toast.success("Desktop notifications enabled!");
       } else {

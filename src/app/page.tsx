@@ -5,6 +5,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { showAppNotification } from "@/lib/browserNotification";
 import { useSession } from "next-auth/react";
 import { getActiveWorkspace, setActiveWorkspace } from "@/lib/workspace";
 import { normalizeArticleStatus } from "@/lib/article-status";
@@ -491,13 +492,10 @@ export default function DashboardPage() {
       if (!notif.silent && notif.message) {
         setNotifications((prev) => [notif, ...prev]);
 
-        if ("Notification" in window && Notification.permission === "granted") {
-          new Notification("Workflow Update", {
-            body: notif.message,
-            icon: "/icon-192.png",
-            badge: "/icon-192.png",
-          });
-        }
+        showAppNotification("Workflow Update", {
+          body: notif.message,
+          url: "/notifications",
+        });
       }
     };
     window.addEventListener("live-notification", handleLiveNotif);

@@ -14,6 +14,7 @@ import { isUserTargeted } from "@/lib/noticeUtils";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
 import { getActiveWorkspace, setActiveWorkspace } from "@/lib/workspace";
 import BrandLogo from "./BrandLogo";
+import { showAppNotification } from "@/lib/browserNotification";
 
 type Role = "SUPER_ADMIN" | "ADMIN" | "LINKER" | "WRITER" | "TEAM_LEAD" | "PRODUCT_RESEARCHER" | "GUEST";
 
@@ -341,16 +342,11 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                 audioObj.play().catch(() => { });
               }
 
-              if (desktopEnabled && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-                try {
-                  new Notification("Daily Work Report", {
-                    body: notif.message,
-                    icon: "/icon-192.png",
-                    badge: "/icon-192.png",
-                  });
-                } catch (e) {
-                  // Ignore notification construct errors on restricted environments
-                }
+              if (desktopEnabled) {
+                showAppNotification("Daily Work Report", {
+                  body: notif.message,
+                  url: getNotificationTargetUrl(notif) || "/notifications",
+                });
               }
             }
           } catch (err) {
