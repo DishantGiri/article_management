@@ -47,7 +47,7 @@ interface LinkLog {
   status: string;
   addedAt: string;
   geos: { id?: string; geo: string; affiliateLink?: string | null; affiliateName?: string | null }[];
-  addedBy: { name: string };
+  addedBy?: { name: string } | null;
   updatedBy?: { name: string } | null;
   product: {
     name: string;
@@ -220,7 +220,7 @@ function LinksPageContent() {
         l.affiliateLink,
         (l.geos || []).map((g) => g.geo).join("; "),
         l.status,
-        l.addedBy?.name || "",
+        l.addedBy?.name || "No Linker",
         new Date(l.addedAt).toLocaleDateString(),
         l.linkerRemarks || "",
       ]);
@@ -1196,7 +1196,7 @@ function LinksPageContent() {
                       </td>
                       {/* Added By (fades on hover) */}
                       <td className="px-3.5 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
-                        <span className="text-[13px] font-medium text-slate-600 dark:text-slate-300">{l.addedBy?.name || "-"}</span>
+                        <span className={`text-[13px] font-medium ${l.addedBy?.name ? "text-slate-600 dark:text-slate-300" : "text-slate-400 dark:text-slate-500 italic"}`}>{l.addedBy?.name || "No Linker"}</span>
                       </td>
 
                       {/* Modified By (fades on hover) */}

@@ -122,7 +122,9 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
-    const allAdderIds = totalUsersAgg.map((g) => g.addedById).filter(Boolean);
+    const allAdderIds = totalUsersAgg
+      .map((g) => g.addedById)
+      .filter((id): id is string => Boolean(id));
     const adderUsers =
       allAdderIds.length > 0
         ? await prisma.user.findMany({
@@ -133,11 +135,13 @@ export async function GET(req: NextRequest) {
     const userById = new Map(adderUsers.map((u) => [u.id, u]));
 
     const allUsersForFilter = totalUsersAgg
+      .filter((g) => Boolean(g.addedById))
       .map((g) => {
-        const u = userById.get(g.addedById);
+        const uid = g.addedById as string;
+        const u = userById.get(uid);
         return {
-          userId: g.addedById,
-          userName: u?.name?.trim() || "Unassigned",
+          userId: uid,
+          userName: u?.name?.trim() || "No Linker",
           totalLinks: g._count._all,
         };
       })
@@ -198,6 +202,7 @@ export async function GET(req: NextRequest) {
       { accepted: number; requested: number; issue: number; total: number }
     >();
     for (const row of statusByUser) {
+      if (!row.addedById) continue;
       const entry = baseStatsByUser.get(row.addedById) || {
         accepted: 0,
         requested: 0,
@@ -216,6 +221,7 @@ export async function GET(req: NextRequest) {
 
     const searchCountByUser = new Map<string, { count: number; latestDate: Date }>();
     for (const row of searchTotalGroups) {
+      if (!row.addedById) continue;
       searchCountByUser.set(row.addedById, {
         count: row._count._all,
         latestDate: row._max.addedAt || new Date(0),
@@ -228,6 +234,7 @@ export async function GET(req: NextRequest) {
     >();
     if (search) {
       for (const row of statusAndSearchGroups) {
+        if (!row.addedById) continue;
         const entry = searchStatusByUser.get(row.addedById) || {
           accepted: 0,
           requested: 0,

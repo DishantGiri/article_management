@@ -86,9 +86,19 @@ export function buildLinkLogWhere(params: LinkLogFilterParams): any {
   }
 
   if (params.addedById && params.addedById.trim() && params.addedById !== "ALL") {
-    andConditions.push({ addedById: params.addedById.trim() });
+    const abId = params.addedById.trim();
+    if (abId === "NO_LINKER" || abId === "No Linker") {
+      andConditions.push({ addedById: null });
+    } else {
+      andConditions.push({ addedById: abId });
+    }
   } else if (params.addedByName && params.addedByName.trim() && params.addedByName !== "ALL") {
-    andConditions.push({ addedBy: { name: params.addedByName.trim() } });
+    const abName = params.addedByName.trim();
+    if (abName === "No Linker" || abName === "NO_LINKER") {
+      andConditions.push({ addedById: null });
+    } else {
+      andConditions.push({ addedBy: { name: abName } });
+    }
   }
 
   if (params.deadOnly) {

@@ -137,8 +137,11 @@ export async function GET(req: NextRequest) {
           }),
         ]);
 
-        const adderIds = adderGroups.map((g) => g.addedById).filter(Boolean);
-        const adders =
+        const hasNoLinker = adderGroups.some((g) => !g.addedById);
+        const adderIds = adderGroups
+          .map((g) => g.addedById)
+          .filter((id): id is string => Boolean(id));
+        const fetchedAdders =
           adderIds.length > 0
             ? await prisma.user.findMany({
                 where: { id: { in: adderIds } },
@@ -146,6 +149,9 @@ export async function GET(req: NextRequest) {
                 orderBy: { name: "asc" },
               })
             : [];
+        const adders = hasNoLinker
+          ? [{ id: "NO_LINKER", name: "No Linker" }, ...fetchedAdders]
+          : fetchedAdders;
 
         return {
           counts: {

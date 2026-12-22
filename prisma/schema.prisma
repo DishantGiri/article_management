@@ -313,7 +313,7 @@ model SpecialApproval {
 model LinkLog {
   id             String     @id @default(cuid())
   productId      String
-  addedById      String
+  addedById      String?
   updatedById    String?
   bridgePageLink String?    @db.Text
   buyLink        String?    @db.Text
@@ -326,7 +326,7 @@ model LinkLog {
   updatedAt      DateTime   @updatedAt
 
   product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
-  addedBy   User          @relation("LinkAddedBy", fields: [addedById], references: [id])
+  addedBy   User?         @relation("LinkAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
   updatedBy User?         @relation("LinkUpdatedBy", fields: [updatedById], references: [id])
   history   LinkHistory[]
 
@@ -808,7 +808,7 @@ model ChatAppearancePreference {
   id         String   @id @default(cuid())
   userId     String
   workspace  String   @default("DEFAULT")
-  scopeKey   String   // "DEFAULT" for workspace default, "GLOBAL_MOTION" for master animation pref, or "CONV:<conversationId>"
+  scopeKey   String // "DEFAULT" for workspace default, "GLOBAL_MOTION" for master animation pref, or "CONV:<conversationId>"
   configJson String   @db.Text // Validated JSON matching ChatAppearanceConfig (no HTML/CSS/SVG/URLs)
   version    Int      @default(1)
   updatedAt  DateTime @updatedAt
@@ -824,7 +824,7 @@ model ChatWallpaperPhoto {
   workspace       String   @default("DEFAULT")
   storageKey      String   @unique // Opaque UUID filename outside public/
   thumbStorageKey String?  @unique // Optional thumbnail UUID filename outside public/
-  mimeType        String   // Verified image/jpeg, image/png, or image/webp
+  mimeType        String // Verified image/jpeg, image/png, or image/webp
   width           Int
   height          Int
   sizeBytes       Int
