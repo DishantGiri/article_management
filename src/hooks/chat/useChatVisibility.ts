@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 export interface ChatVisibilityState {
+  isReady: boolean;
   documentVisible: boolean;
   prefersReducedMotion: boolean;
   viewportWidth: number;
@@ -21,10 +22,11 @@ export function useChatVisibility(): ChatVisibilityState {
   const [documentVisible, setDocumentVisible] = useState(
     typeof document === "undefined" ? true : document.visibilityState === "visible"
   );
+  const [isReady, setIsReady] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({
-    w: typeof window === "undefined" ? 1280 : window.innerWidth,
-    h: typeof window === "undefined" ? 800 : window.innerHeight,
+    w: 1280,
+    h: 800,
   });
 
   useEffect(() => {
@@ -45,6 +47,10 @@ export function useChatVisibility(): ChatVisibilityState {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    // Immediately sync real browser viewport on mount so SSR defaults (1280x800) never leave bubbles centered
+    setViewport({ w: window.innerWidth, h: window.innerHeight });
+    setIsReady(true);
+
     let raf: number | null = null;
     const onResize = () => {
       if (raf !== null) return;
@@ -54,9 +60,11 @@ export function useChatVisibility(): ChatVisibilityState {
       });
     };
     window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("orientationchange", onResize, { passive: true });
     window.visualViewport?.addEventListener("resize", onResize, { passive: true });
     return () => {
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
       window.visualViewport?.removeEventListener("resize", onResize);
       if (raf !== null) cancelAnimationFrame(raf);
     };
@@ -71,6 +79,7 @@ export function useChatVisibility(): ChatVisibilityState {
   const maxHeads = isMobile ? 3 : 4;
 
   return {
+    isReady,
     documentVisible,
     prefersReducedMotion,
     viewportWidth: viewport.w,

@@ -56,16 +56,24 @@ export default function FloatingChatProvider() {
         launcherPos,
         launcherSize,
         visibility.viewportWidth,
-        visibility.viewportHeight
+        visibility.viewportHeight,
+        prefs.edgeSnapping
       ),
-    [prefs.positionPreset, launcherPos, launcherSize, visibility.viewportWidth, visibility.viewportHeight]
+    [
+      prefs.positionPreset,
+      launcherPos,
+      launcherSize,
+      visibility.viewportWidth,
+      visibility.viewportHeight,
+      prefs.edgeSnapping,
+    ]
   );
 
   const isAuthRoute = Boolean(pathname?.startsWith("/auth/"));
   const isMessagesRoute = pathname === "/messages" || Boolean(pathname?.startsWith("/messages/"));
   const isApproved = session?.user?.approved !== false;
 
-  if (!meId || !isApproved || isAuthRoute || isMessagesRoute || !prefs.enabled) {
+  if (!meId || !isApproved || isAuthRoute || isMessagesRoute || !prefs.enabled || !visibility.isReady) {
     return null;
   }
 

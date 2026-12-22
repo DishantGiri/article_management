@@ -38,8 +38,16 @@ export default function FloatingChatStack({
   const launcherSize = BUBBLE_SIZE_PX[prefs.bubbleSize] || 56;
   const headSize = Math.max(44, launcherSize - 6);
   const launcherCoords = useMemo(
-    () => getDefaultLauncherCoords(prefs.positionPreset, launcherPos, launcherSize, viewportWidth, viewportHeight),
-    [prefs.positionPreset, launcherPos, launcherSize, viewportWidth, viewportHeight]
+    () =>
+      getDefaultLauncherCoords(
+        prefs.positionPreset,
+        launcherPos,
+        launcherSize,
+        viewportWidth,
+        viewportHeight,
+        prefs.edgeSnapping
+      ),
+    [prefs.positionPreset, launcherPos, launcherSize, viewportWidth, viewportHeight, prefs.edgeSnapping]
   );
 
   const convMap = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);

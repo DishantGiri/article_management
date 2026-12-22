@@ -41,10 +41,19 @@ export function getDefaultLauncherCoords(
   customPos: BubbleCoordinates | null,
   size: number,
   vw: number,
-  vh: number
+  vh: number,
+  edgeSnapping = true
 ): BubbleCoordinates {
   if (preset === "custom" && customPos) {
-    return clampBubblePosition(customPos.x, customPos.y, size, vw, vh);
+    const clamped = clampBubblePosition(customPos.x, customPos.y, size, vw, vh);
+    if (edgeSnapping) {
+      const snappedX =
+        customPos.edge === "left"
+          ? EDGE_MARGIN
+          : Math.max(EDGE_MARGIN, vw - size - EDGE_MARGIN);
+      return { x: Math.round(snappedX), y: clamped.y, edge: customPos.edge };
+    }
+    return clamped;
   }
   const y = Math.max(TOP_SAFE_MARGIN, vh - size - BOTTOM_SAFE_MARGIN);
   if (preset === "bottom-left") {

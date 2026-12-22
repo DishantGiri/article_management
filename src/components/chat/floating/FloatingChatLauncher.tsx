@@ -37,8 +37,16 @@ export default function FloatingChatLauncher({
   );
 
   const pos = useMemo(
-    () => getDefaultLauncherCoords(prefs.positionPreset, launcherPos, size, viewportWidth, viewportHeight),
-    [prefs.positionPreset, launcherPos, size, viewportWidth, viewportHeight]
+    () =>
+      getDefaultLauncherCoords(
+        prefs.positionPreset,
+        launcherPos,
+        size,
+        viewportWidth,
+        viewportHeight,
+        prefs.edgeSnapping
+      ),
+    [prefs.positionPreset, launcherPos, size, viewportWidth, viewportHeight, prefs.edgeSnapping]
   );
 
   const { elRef, handlers } = useChatDrag({
