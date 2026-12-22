@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import GlobalSearchShortcut from "@/components/GlobalSearchShortcut";
+import { useChat } from "@/context/ChatContext";
 import type { Session } from "next-auth";
 
 interface AppShellProps {
@@ -15,26 +16,40 @@ interface AppShellProps {
 export default function AppShell({ children, initialSession }: AppShellProps) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
+  const { isOpen: isChatOpen, isMinimized: isChatMinimized } = useChat();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const manualCollapsedRef = useRef<boolean>(false);
+  const isChatViewActive = Boolean(pathname?.startsWith("/messages")) || (isChatOpen && !isChatMinimized);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("sidebar_collapsed");
-      if (saved === "true") {
-        setIsSidebarCollapsed(true);
-      }
+      const saved = localStorage.getItem("sidebar_collapsed") === "true";
+      manualCollapsedRef.current = saved;
+      setIsSidebarCollapsed(saved);
     } catch {
       // ignore storage access issues
     }
   }, []);
 
+  // Auto-minimize sidebar when chat (/messages or chat panel) is open; restore when switching to another tab
+  useEffect(() => {
+    if (isChatViewActive) {
+      setIsSidebarCollapsed(true);
+    } else {
+      setIsSidebarCollapsed(manualCollapsedRef.current);
+    }
+  }, [isChatViewActive]);
+
   const handleToggleSidebarCollapsed = () => {
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
-      try {
-        localStorage.setItem("sidebar_collapsed", String(next));
-      } catch {
-        // ignore storage access issues
+      if (!isChatViewActive) {
+        manualCollapsedRef.current = next;
+        try {
+          localStorage.setItem("sidebar_collapsed", String(next));
+        } catch {
+          // ignore storage access issues
+        }
       }
       return next;
     });

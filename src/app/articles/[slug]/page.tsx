@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { useChat } from "@/context/ChatContext";
 import { toast } from "react-hot-toast";
 import { consolidateLinkLogs } from "@/lib/utils";
 import LoadingScreen from "@/components/LoadingScreen";
@@ -194,6 +195,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
   const [savingStatus, setSavingStatus] = useState(false);
   const [addingSlot, setAddingSlot] = useState(false);
   const { data: session, status } = useSession();
+  const { openShareInChat } = useChat();
 
   const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
   const canManageWriters =
@@ -793,6 +795,21 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              openShareInChat({
+                id: article.id,
+                title: product.name || `Article ${formatShortId(article.id)}`,
+                siteName: product.site?.name,
+                status: article.status,
+              })
+            }
+            className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#15191F] border border-[#CBCBCB] dark:border-[#2A313B] hover:border-[#6D8196] dark:hover:border-[#8EAAC4] text-slate-700 dark:text-[#F3F5F7] text-xs font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-[#6D8196] dark:text-[#8EAAC4]" />
+            <span>Share in chat</span>
+          </button>
           {/* Status Badge */}
           {(() => {
             const displayStatus = normalizeArticleStatus(article.status, article.articleLink);

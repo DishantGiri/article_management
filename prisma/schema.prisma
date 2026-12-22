@@ -601,3 +601,219 @@ model SystemSetting {
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
 }
+
+// ─────────────────────────────────────────────
+// PRIVATE ENCRYPTED CHAT (Article Management)
+// No plaintext message bodies, edits, quotes, or media are stored server-side.
+// ─────────────────────────────────────────────
+
+enum ChatConversationType {
+  DIRECT
+  GROUP
+}
+
+enum ChatMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum ChatMessageType {
+  TEXT
+  ARTICLE_REF
+  REVIEW_REQUEST
+  IMAGE
+  VIDEO
+  VOICE
+  FILE
+  GIF
+}
+
+model ChatDevice {
+  id           String    @id @default(cuid())
+  userId       String
+  deviceLabel  String
+  publicKeyJwk String    @db.Text // ECDH P-256 public key (JWK JSON)
+  verified     Boolean   @default(false)
+  revokedAt    DateTime?
+  lastActiveAt DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+
+  conversationKeys ChatConversationKey[]
+
+  @@index([userId])
+  @@index([userId, revokedAt])
+}
+
+model ChatConversation {
+  id            String               @id @default(cuid())
+  type          ChatConversationType @default(DIRECT)
+  workspace     String               @default("DEFAULT")
+  directKey     String?              @unique // Deterministic pair key for 1:1 reuse inside workspace
+  title         String?
+  description   String?              @db.Text
+  avatarMediaId String?
+  createdById   String
+  lastMessageAt DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  members  ChatMember[]
+  messages ChatMessage[]
+  keys     ChatConversationKey[]
+  media    ChatMedia[]
+
+  @@index([type, lastMessageAt])
+  @@index([workspace])
+}
+
+model ChatMember {
+  id                String         @id @default(cuid())
+  conversationId    String
+  userId            String
+  role              ChatMemberRole @default(MEMBER)
+  joinedAt          DateTime       @default(now())
+  leftAt            DateTime?
+  removedAt         DateTime?
+  isPinned          Boolean        @default(false)
+  isArchived        Boolean        @default(false)
+  isMuted           Boolean        @default(false)
+  mutedUntil        DateTime?
+  mentionsOnly      Boolean        @default(false)
+  lastReadMessageId String?
+  lastReadAt        DateTime?
+  clearedBeforeAt   DateTime?
+  deletedChatAt     DateTime?
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, isArchived, deletedChatAt])
+  @@index([conversationId, leftAt, removedAt])
+}
+
+model ChatConversationKey {
+  id             String   @id @default(cuid())
+  conversationId String
+  deviceId       String
+  userId         String
+  keyVersion     Int      @default(1)
+  wrappedKey     String   @db.Text // Base64 AES-GCM wrapped room key using ECDH-derived KEK
+  wrapIv         String // Base64 IV used for wrapping
+  senderPubJwk   String   @db.Text // Ephemeral/sender ECDH public key JWK
+  createdAt      DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  device       ChatDevice       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, deviceId, keyVersion])
+  @@index([userId, deviceId])
+  @@index([conversationId, keyVersion])
+}
+
+model ChatMessage {
+  id             String          @id @default(cuid())
+  conversationId String
+  senderId       String
+  clientTxnId    String // Idempotent deduplication key per sender/conversation
+  type           ChatMessageType @default(TEXT)
+  keyVersion     Int             @default(1)
+  ciphertext     String          @db.LongText // Base64 AES-GCM-256 encrypted JSON payload
+  iv             String // Base64 96-bit IV
+  replyToId      String?
+  articleId      String? // Opaque article ID reference (resolved strictly via authorized API per viewer)
+  isPinned       Boolean         @default(false)
+  pinnedAt       DateTime?
+  pinnedById     String?
+  editedAt       DateTime?
+  unsentAt       DateTime?
+  unsentById     String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  conversation ChatConversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  reactions    ChatMessageReaction[]
+  receipts     ChatMessageReceipt[]
+  deletions    ChatMessageDeletion[]
+  media        ChatMedia[]
+
+  @@unique([conversationId, senderId, clientTxnId])
+  @@index([conversationId, createdAt])
+  @@index([conversationId, isPinned])
+  @@index([articleId])
+}
+
+model ChatMessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+model ChatMessageReceipt {
+  id          String    @id @default(cuid())
+  messageId   String
+  userId      String
+  deliveredAt DateTime?
+  seenAt      DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, seenAt])
+}
+
+model ChatMessageDeletion {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  deletedAt DateTime @default(now())
+
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId])
+}
+
+model ChatMedia {
+  id              String   @id @default(cuid())
+  conversationId  String
+  messageId       String?
+  uploaderId      String
+  storageKey      String   @unique // Random opaque filename inside private data/chat-media/
+  mimeType        String
+  sizeBytes       Int
+  keyVersion      Int      @default(1)
+  iv              String // Base64 IV for encrypted attachment bytes
+  thumbStorageKey String?  @unique
+  thumbIv         String?
+  durationMs      Int?
+  createdAt       DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      ChatMessage?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId, createdAt])
+  @@index([messageId])
+}
+
+model ChatAppearancePreference {
+  id         String   @id @default(cuid())
+  userId     String
+  workspace  String   @default("DEFAULT")
+  scopeKey   String   // "DEFAULT" for workspace default, or "CONV:<conversationId>" for conversation override
+  configJson String   @db.Text // Validated JSON matching ChatAppearanceConfig (no HTML/CSS/SVG/URLs)
+  version    Int      @default(1)
+  updatedAt  DateTime @updatedAt
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, workspace, scopeKey])
+  @@index([userId, workspace])
+}

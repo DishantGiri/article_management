@@ -1,6 +1,14 @@
 export async function sendRealtimeNotification(
   recipientId: string,
-  notification: { id: string; message: string; type: string; createdAt: Date; senderId?: string | null }
+  notification: {
+    id: string;
+    message: string;
+    type: string;
+    createdAt: Date;
+    senderId?: string | null;
+    silent?: boolean;
+    data?: unknown;
+  }
 ) {
   // Always call /notify on localhost directly - never through the public domain/Nginx.
   // Fire-and-forget with a short timeout so API responses are never blocked.
@@ -26,6 +34,8 @@ export async function sendRealtimeNotification(
       message: notification.message,
       type: notification.type,
       createdAt: notification.createdAt,
+      ...(notification.silent !== undefined ? { silent: notification.silent } : {}),
+      ...(notification.data !== undefined ? { data: notification.data } : {}),
     }),
   })
     .catch((err) => {

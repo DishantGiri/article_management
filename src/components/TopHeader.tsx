@@ -22,8 +22,10 @@ import {
   FileText,
   Package,
   Link2,
+  MessageSquare,
 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import { useChat } from "@/context/ChatContext";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
 import { twMerge } from "tailwind-merge";
 import { SearchShortcutBadge } from "@/components/SearchShortcutBadge";
@@ -59,6 +61,7 @@ export default function TopHeader({
   const router = useRouter();
   const { data: session } = useSession();
   const { resolvedTheme, setTheme } = useTheme();
+  const { togglePanel: toggleChatPanel, totalUnread: chatUnreadCount } = useChat();
 
   const isControlled = externalSearchQuery !== undefined;
   const [internalQuery, setInternalQuery] = useState("");
@@ -285,6 +288,22 @@ export default function TopHeader({
               <Sun className="w-4 h-4 text-zinc-100 group-hover:rotate-45 transition-transform duration-200" />
             ) : (
               <Moon className="w-4 h-4 text-zinc-900 group-hover:-rotate-12 transition-transform duration-200" />
+            )}
+          </button>
+
+          {/* Messages Button (Opens docked encrypted chat panel) */}
+          <button
+            type="button"
+            onClick={toggleChatPanel}
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-100 dark:bg-[#1C222B] hover:bg-zinc-200 dark:hover:bg-[#232A35] border border-zinc-200 dark:border-[#2A313B] flex items-center justify-center text-zinc-800 dark:text-[#F3F5F7] transition shadow-2xs cursor-pointer relative"
+            aria-label={chatUnreadCount > 0 ? `Messages (${chatUnreadCount} unread)` : "Messages"}
+            title="Messages"
+          >
+            <MessageSquare className="w-4 h-4" />
+            {chatUnreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#8B7CFF] text-white text-[9px] font-bold flex items-center justify-center">
+                {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
+              </span>
             )}
           </button>
 

@@ -1,0 +1,63 @@
+{
+  "defaults": {
+    "theme": "Iris",
+    "mode": "Light",
+    "wall": "Peaks",
+    "intensity": 88,
+    "font": "DM Sans",
+    "size": 16,
+    "radius": 20,
+    "light": {},
+    "dark": {}
+  },
+  "palettes": {
+    "Iris": [
+      "#6543ce",
+      "#e4e0ff",
+      "#46378f",
+      "#ffc991",
+      "#211c39",
+      "#ad98fc"
+    ],
+    "Lagoon": [
+      "#0969af",
+      "#d8edff",
+      "#174e83",
+      "#ffcd89",
+      "#101f33",
+      "#88c9ff"
+    ],
+    "Pine": [
+      "#087866",
+      "#ddf3e8",
+      "#115852",
+      "#ffcf91",
+      "#102a27",
+      "#73dac0"
+    ],
+    "Rose": [
+      "#b63568",
+      "#ffe5ef",
+      "#8a395c",
+      "#ffc489",
+      "#341d2b",
+      "#f6a9c6"
+    ],
+    "Amber": [
+      "#a64912",
+      "#ffe9d1",
+      "#8e4123",
+      "#ffb04d",
+      "#342317",
+      "#ffb98d"
+    ],
+    "Slate": [
+      "#415672",
+      "#e2e8ee",
+      "#324963",
+      "#ffdcaf",
+      "#19202b",
+      "#afc6e5"
+    ]
+  }
+}

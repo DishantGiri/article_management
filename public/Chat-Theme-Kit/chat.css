@@ -1,0 +1,8 @@
+/* Apply the tokens from mountTheme on .chat-root only. */
+.chat-root {color:var(--chat-text);background:var(--chat-panel);isolation:isolate;color-scheme:light}
+.chat-root[data-chat-mode=dark]{color-scheme:dark}
+.chat-timeline {background:var(--chat-bg);position:relative;isolation:isolate;container-type:size}
+.chat-timeline::before {content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:var(--chat-wall);background-position:center;background-repeat:no-repeat;background-size:100% 100%;opacity:var(--chat-opacity)}
+.chat-message {max-width:min(74%,490px);padding:11px 16px 9px;font:400 var(--chat-size)/1.42 var(--chat-font);overflow-wrap:anywhere;white-space:pre-wrap;background:var(--chat-in);color:var(--chat-on-in);border-radius:var(--chat-radius);border-bottom-left-radius:min(5px,var(--chat-radius));box-shadow:0 2px 5px #21173d12,0 1px 1px #21173d08,inset 0 0 0 1px #110d2a0a}
+.chat-message.outgoing {margin-left:auto;border-radius:var(--chat-radius);border-bottom-right-radius:min(5px,var(--chat-radius));color:var(--chat-on-out);background:var(--chat-out)}
+@media(max-width:650px){.chat-message{max-width:86%}.chat-timeline::before{background-size:max(100%,80cqh) 100%}}

@@ -1,0 +1,206 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getAuthenticatedChatUser, requireConversationMember } from "@/lib/chat/server";
+import { CHAT_APPEARANCE_DEFAULTS, cleanChatAppearance, type ChatAppearanceConfig } from "@/lib/chat/theme";
+import { sendRealtimeNotification } from "@/lib/notifier";
+
+const DEFAULT_SCOPE_KEY = "DEFAULT";
+const CONV_PREFIX = "CONV:";
+
+function parseConfigJson(raw: string): ChatAppearanceConfig {
+  try {
+    return cleanChatAppearance(JSON.parse(raw));
+  } catch {
+    return { ...CHAT_APPEARANCE_DEFAULTS };
+  }
+}
+
+async function emitAppearanceUpdated(userId: string, scopeKey: string, version: number, config: ChatAppearanceConfig | null) {
+  await sendRealtimeNotification(userId, {
+    id: `chat-appearance-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    type: "CHAT_APPEARANCE_UPDATED",
+    senderId: userId,
+    message: "",
+    createdAt: new Date(),
+    silent: true,
+    data: {
+      scopeKey,
+      version,
+      config,
+    },
+  });
+}
+
+/**
+ * GET /api/chat/appearance
+ * Returns the authenticated user's saved default chat appearance and per-conversation overrides
+ * for their active workspace.
+ */
+export async function GET() {
+  const me = await getAuthenticatedChatUser();
+  if (!me) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const rows = await prisma.chatAppearancePreference.findMany({
+      where: {
+        userId: me.id,
+        workspace: me.workspace,
+      },
+      select: {
+        scopeKey: true,
+        configJson: true,
+        version: true,
+        updatedAt: true,
+      },
+    });
+
+    let defaultConfig: ChatAppearanceConfig = { ...CHAT_APPEARANCE_DEFAULTS };
+    let defaultVersion = 0;
+    const overrides: Record<string, { config: ChatAppearanceConfig; version: number }> = {};
+
+    for (const row of rows) {
+      const parsed = parseConfigJson(row.configJson);
+      if (row.scopeKey === DEFAULT_SCOPE_KEY) {
+        defaultConfig = parsed;
+        defaultVersion = row.version;
+      } else if (row.scopeKey.startsWith(CONV_PREFIX)) {
+        const convId = row.scopeKey.slice(CONV_PREFIX.length);
+        if (convId) {
+          overrides[convId] = { config: parsed, version: row.version };
+        }
+      }
+    }
+
+    return NextResponse.json({
+      defaultConfig,
+      defaultVersion,
+      overrides,
+    });
+  } catch (error) {
+    console.error("[GET /api/chat/appearance]", error);
+    return NextResponse.json({ error: "Failed to load chat appearance" }, { status: 500 });
+  }
+}
+
+/**
+ * PUT /api/chat/appearance
+ * Body: { scope: "default" | "conversation", conversationId?: string, config: Partial<ChatAppearanceConfig> }
+ * Strictly validates every ID, hex color, and numeric range server-side.
+ * Never notifies other conversation members — only syncs to the owner's own tabs/devices.
+ */
+export async function PUT(req: NextRequest) {
+  const me = await getAuthenticatedChatUser();
+  if (!me) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  const scope = parsed.scope === "conversation" ? "conversation" : "default";
+  const conversationId = typeof parsed.conversationId === "string" ? parsed.conversationId.trim() : "";
+
+  if (scope === "conversation") {
+    if (!conversationId) {
+      return NextResponse.json({ error: "conversationId is required for conversation scope" }, { status: 400 });
+    }
+    const member = await requireConversationMember(conversationId, me.id);
+    if (!member) {
+      return NextResponse.json({ error: "Forbidden: not a member of this conversation" }, { status: 403 });
+    }
+  }
+
+  const cleanConfig = cleanChatAppearance(parsed.config);
+  const scopeKey = scope === "conversation" ? `${CONV_PREFIX}${conversationId}` : DEFAULT_SCOPE_KEY;
+  const configJson = JSON.stringify(cleanConfig);
+
+  try {
+    const saved = await prisma.chatAppearancePreference.upsert({
+      where: {
+        userId_workspace_scopeKey: {
+          userId: me.id,
+          workspace: me.workspace,
+          scopeKey,
+        },
+      },
+      create: {
+        userId: me.id,
+        workspace: me.workspace,
+        scopeKey,
+        configJson,
+        version: 1,
+      },
+      update: {
+        configJson,
+        version: { increment: 1 },
+      },
+      select: {
+        scopeKey: true,
+        version: true,
+      },
+    });
+
+    await emitAppearanceUpdated(me.id, saved.scopeKey, saved.version, cleanConfig);
+
+    return NextResponse.json({
+      ok: true,
+      scope,
+      conversationId: scope === "conversation" ? conversationId : null,
+      config: cleanConfig,
+      version: saved.version,
+    });
+  } catch (error) {
+    console.error("[PUT /api/chat/appearance]", error);
+    return NextResponse.json({ error: "Failed to save chat appearance" }, { status: 500 });
+  }
+}
+
+/**
+ * DELETE /api/chat/appearance?conversationId=<id>
+ * Removes only the authenticated user's override for the specified conversation.
+ */
+export async function DELETE(req: NextRequest) {
+  const me = await getAuthenticatedChatUser();
+  if (!me) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const conversationId = req.nextUrl.searchParams.get("conversationId")?.trim() || "";
+  if (!conversationId) {
+    return NextResponse.json({ error: "conversationId query parameter is required" }, { status: 400 });
+  }
+
+  const member = await requireConversationMember(conversationId, me.id);
+  if (!member) {
+    return NextResponse.json({ error: "Forbidden: not a member of this conversation" }, { status: 403 });
+  }
+
+  const scopeKey = `${CONV_PREFIX}${conversationId}`;
+
+  try {
+    await prisma.chatAppearancePreference.deleteMany({
+      where: {
+        userId: me.id,
+        workspace: me.workspace,
+        scopeKey,
+      },
+    });
+
+    await emitAppearanceUpdated(me.id, scopeKey, 0, null);
+
+    return NextResponse.json({
+      ok: true,
+      conversationId,
+    });
+  } catch (error) {
+    console.error("[DELETE /api/chat/appearance]", error);
+    return NextResponse.json({ error: "Failed to reset conversation appearance" }, { status: 500 });
+  }
+}

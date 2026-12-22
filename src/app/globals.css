@@ -756,3 +756,110 @@ body {
 .overflow-x-auto {
   -webkit-overflow-scrolling: touch;
 }
+
+/* =====================================================================
+   Chat Theme Kit — Locally hosted fonts & strictly scoped chat styles
+   Never touches article editor or unrelated website styles.
+   ===================================================================== */
+@font-face {
+  font-family: "DM Sans";
+  src: url("/Chat-Theme-Kit/fonts/DMSans_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/Chat-Theme-Kit/fonts/DMSans_700Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("/Chat-Theme-Kit/fonts/Nunito_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Lora";
+  src: url("/Chat-Theme-Kit/fonts/Lora_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Mono";
+  src: url("/Chat-Theme-Kit/fonts/DMMono_400Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.chat-root {
+  color: var(--chat-text);
+  background: var(--chat-panel);
+  isolation: isolate;
+  color-scheme: light;
+}
+.chat-root[data-chat-mode="dark"] {
+  color-scheme: dark;
+}
+.chat-timeline {
+  background: var(--chat-bg);
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  transition: background-color 180ms ease;
+}
+.chat-timeline::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image: var(--chat-wall);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: var(--chat-opacity, 0.88);
+  transition: opacity 180ms ease;
+}
+.chat-message {
+  padding: 10px 14px 9px;
+  font: 400 var(--chat-size, 15px) / 1.42 var(--chat-font, "DM Sans", "Inter", system-ui, sans-serif);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--chat-in);
+  color: var(--chat-on-in);
+  border-radius: var(--chat-radius, 20px);
+  border-bottom-left-radius: min(6px, var(--chat-radius, 20px));
+  box-shadow: 0 2px 5px rgba(33, 23, 61, 0.08), 0 1px 1px rgba(33, 23, 61, 0.05), inset 0 0 0 1px rgba(17, 13, 42, 0.06);
+  transition: background-color 160ms ease, color 160ms ease, border-radius 160ms ease;
+}
+.chat-message.outgoing {
+  border-radius: var(--chat-radius, 20px);
+  border-bottom-right-radius: min(6px, var(--chat-radius, 20px));
+  color: var(--chat-on-out);
+  background: var(--chat-out);
+}
+.chat-message.unsent {
+  background: var(--chat-soft);
+  color: var(--chat-muted);
+  border: 1px dashed var(--chat-line);
+  box-shadow: none;
+  font-style: italic;
+}
+@media (max-width: 650px) {
+  .chat-timeline::before {
+    background-size: max(100%, 80cqh) 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-timeline,
+  .chat-timeline::before,
+  .chat-message {
+    transition: none;
+  }
+}

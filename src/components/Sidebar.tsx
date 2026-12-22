@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { LayoutGrid, Package, FileText, Link as LinkIcon, Users, Globe, BarChart2, Bell, Settings, Clock, Menu, X, Calendar as CalendarIcon, Sun, Moon, Monitor, Megaphone, Coins, ReceiptText, PenLine, Link2, Tag, Compass, ChevronLeft, ChevronRight } from "lucide-react";
+import { LayoutGrid, Package, FileText, Link as LinkIcon, Users, Globe, BarChart2, Bell, Settings, Clock, Menu, X, Calendar as CalendarIcon, Sun, Moon, Monitor, Megaphone, Coins, ReceiptText, PenLine, Link2, Tag, Compass, ChevronLeft, ChevronRight, MessageSquare } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useTheme } from "@/context/ThemeContext";
 import { ArchedNotificationCard } from "./ArchedNotificationCard";
@@ -114,6 +114,12 @@ const NAV_ITEMS: NavItem[] = [
     label: "Users",
     roles: ["SUPER_ADMIN", "ADMIN"],
     icon: Users,
+  },
+  {
+    href: "/messages",
+    label: "Messages",
+    roles: ["SUPER_ADMIN", "ADMIN", "LINKER", "WRITER", "TEAM_LEAD", "PRODUCT_RESEARCHER", "GUEST"],
+    icon: MessageSquare,
   },
   {
     href: "/notifications",

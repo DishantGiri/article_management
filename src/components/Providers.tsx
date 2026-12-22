@@ -6,8 +6,10 @@ import { Toaster } from "react-hot-toast";
 import { useEffect } from "react";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { ImportProvider } from "@/context/ImportContext";
+import { ChatProvider } from "@/context/ChatContext";
 import NoticePopupModal from "@/components/NoticePopupModal";
 import GlobalImportPopup from "@/components/GlobalImportPopup";
+import ChatPanel from "@/components/chat/ChatPanel";
 import { installClientFetchCache } from "@/lib/clientFetchCache";
 
 // Install immediately on client module evaluation so child pages' initial fetches use the cache
@@ -70,9 +72,12 @@ export default function Providers({
     <SessionProvider session={session} refetchOnWindowFocus={false}>
       <ThemeProvider>
         <ImportProvider>
-          {children}
-          <NoticePopupModal />
-          <GlobalImportPopup />
+          <ChatProvider>
+            {children}
+            <ChatPanel />
+            <NoticePopupModal />
+            <GlobalImportPopup />
+          </ChatProvider>
           <Toaster
             position="top-right"
           toastOptions={{
