@@ -489,7 +489,10 @@ function EncryptedImageView({
 }
 
 export default function ChatEncryptedMedia({ media, roomKey, fileName }: ChatEncryptedMediaProps) {
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const isPlain = media.iv === "PLAIN";
+  const [objectUrl, setObjectUrl] = useState<string | null>(
+    isPlain ? `/api/chat/media/${media.id}` : null
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -498,6 +501,12 @@ export default function ChatEncryptedMedia({ media, roomKey, fileName }: ChatEnc
   const isAudio = media.mimeType.startsWith("audio/");
 
   useEffect(() => {
+    if (isPlain) {
+      setObjectUrl(`/api/chat/media/${media.id}`);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     if (!roomKey) return;
     let cancelled = false;
     let createdUrl: string | null = null;
@@ -527,9 +536,9 @@ export default function ChatEncryptedMedia({ media, roomKey, fileName }: ChatEnc
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [media.id, media.iv, media.mimeType, roomKey]);
+  }, [media.id, media.iv, media.mimeType, roomKey, isPlain]);
 
-  if (!roomKey) {
+  if (!isPlain && !roomKey) {
     return (
       <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/10 dark:bg-white/5 text-xs">
         <Lock className="w-3.5 h-3.5 shrink-0" />

@@ -39,7 +39,8 @@ export async function POST(req: NextRequest) {
     }
 
     await mkdir(MEDIA_DIR, { recursive: true });
-    const storageKey = `${crypto.randomUUID()}.enc`;
+    const isPlain = iv === "PLAIN";
+    const storageKey = `${crypto.randomUUID()}.${isPlain ? "bin" : "enc"}`;
     await writeFile(path.join(MEDIA_DIR, storageKey), buf);
 
     const record = await prisma.chatMedia.create({

@@ -164,6 +164,7 @@ export function ChatThreadView({
   const [editingMsg, setEditingMsg] = useState<{ id: string; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [newBelowCount, setNewBelowCount] = useState(0);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [openMenuMsgId, setOpenMenuMsgId] = useState<string | null>(null);
   const [openReactMsgId, setOpenReactMsgId] = useState<string | null>(null);
@@ -184,8 +185,24 @@ export function ChatThreadView({
   };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const bottomAnchorRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isAtBottomRef = useRef(true);
+  const lastConvIdRef = useRef<string | null>(null);
+  const lastTailMsgIdRef = useRef<string | null>(null);
+
+  const scrollToBottom = (behavior: ScrollBehavior = "auto") => {
+    const el = scrollRef.current;
+    if (!el) return;
+    isAtBottomRef.current = true;
+    setShowScrollBottom(false);
+    setNewBelowCount(0);
+    if (behavior === "smooth") {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
+  };
 
   // Cmd/Ctrl+K shortcut opens and focuses the in-thread message search pill
   useEffect(() => {
@@ -231,16 +248,57 @@ export function ChatThreadView({
     };
   }, [conversation.id, getRoomKey, messages.length]);
 
-  // Scroll to bottom when opening, receiving new message, or typing bubble appears while near bottom
+  // Reset to bottom when switching conversations, and keep anchored on new tail messages or typing
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    if (isAtBottomRef.current) {
-      el.scrollTop = el.scrollHeight;
-    } else if (messages.length > 0) {
-      setShowScrollBottom(true);
+    const convChanged = lastConvIdRef.current !== conversation.id;
+    const tailMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+    const tailId = tailMsg?.id || null;
+    const tailChanged = tailId !== lastTailMsgIdRef.current;
+
+    if (convChanged) {
+      lastConvIdRef.current = conversation.id;
+      lastTailMsgIdRef.current = tailId;
+      isAtBottomRef.current = true;
+      setShowScrollBottom(false);
+      setNewBelowCount(0);
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+        requestAnimationFrame(() => {
+          if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        });
+      }
+      return;
     }
-  }, [messages.length, typingUsers.length, conversation.id]);
+
+    if (!el) return;
+
+    if (tailChanged && tailMsg) {
+      const hadPreviousTail = lastTailMsgIdRef.current !== null;
+      lastTailMsgIdRef.current = tailId;
+      const isMine = tailMsg.senderId === meId;
+
+      if (!hadPreviousTail || isMine || isAtBottomRef.current) {
+        el.scrollTop = el.scrollHeight;
+        requestAnimationFrame(() => {
+          if (scrollRef.current && (isMine || isAtBottomRef.current)) {
+            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+          }
+        });
+        setShowScrollBottom(false);
+        setNewBelowCount(0);
+      } else {
+        setShowScrollBottom(true);
+        setNewBelowCount((c) => c + 1);
+      }
+      return;
+    }
+
+    // Typing bubble appeared while already at bottom
+    if (typingUsers.length > 0 && isAtBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, typingUsers.length, conversation.id, meId]);
 
   // Mark incoming messages Seen only when visible, active, and tab is focused
   useEffect(() => {
@@ -503,7 +561,7 @@ export function ChatThreadView({
                     <Lock className="w-2.5 h-2.5 text-[#35C98A] shrink-0" />
                     <span className="truncate">
                       {conversation.members.length} members
-                      {groupOnlineCount > 0 ? ` · ${groupOnlineCount} online` : " · Encrypted"}
+                      {groupOnlineCount > 0 ? ` · ${groupOnlineCount} online` : " · Private"}
                     </span>
                   </>
                 ) : (
@@ -516,7 +574,7 @@ export function ChatThreadView({
                     <span className={peerOnline ? "text-[#35C98A] font-medium" : ""}>
                       {peerOnline ? "Active now" : "Offline"}
                     </span>
-                    <span className="opacity-65">· Encrypted</span>
+                    <span className="opacity-65">· Private</span>
                   </>
                 )}
               </p>
@@ -833,12 +891,18 @@ export function ChatThreadView({
           onScroll={(e) => {
             const el = e.currentTarget;
             const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-            const atBottom = distFromBottom < 80;
+            const atBottom = distFromBottom < 90;
             isAtBottomRef.current = atBottom;
-            if (atBottom) setShowScrollBottom(false);
+            if (atBottom) {
+              setShowScrollBottom(false);
+              setNewBelowCount(0);
+            } else if (messages.length > 0 && distFromBottom > 160) {
+              setShowScrollBottom(true);
+            }
           }}
-          className="relative z-10 h-full overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 py-4 space-y-2"
+          className="relative z-10 h-full overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 py-4"
         >
+        <div className="min-h-full flex flex-col justify-end space-y-2">
         {hasMoreByConv[conversation.id] && (
           <div className="text-center pb-2">
             <button
@@ -857,7 +921,7 @@ export function ChatThreadView({
           <div className="py-16 text-center space-y-2 px-4">
             <Lock className="w-6 h-6 text-[#35C98A] mx-auto" />
             <p className="text-xs font-semibold text-slate-700 dark:text-[#F3F5F7]">
-              End-to-end encrypted conversation
+              Private team conversation
             </p>
             <p className="text-[11px] text-slate-400 dark:text-[#77818E]">
               Say hello, share an article with /article, or record a voice note.
@@ -1342,20 +1406,63 @@ export function ChatThreadView({
           isGroup={conversation.type === "GROUP"}
         />
 
+        <div ref={bottomAnchorRef} className="h-px shrink-0" aria-hidden="true" />
+        </div>
+        </div>
+
+        {/* Floating Jump-to-Latest / New Messages Button */}
         {showScrollBottom && (
           <button
             type="button"
             onClick={() => {
-              const el = scrollRef.current;
-              if (el) el.scrollTop = el.scrollHeight;
-              setShowScrollBottom(false);
+              scrollToBottom("smooth");
+              const unseen = messages
+                .filter(
+                  (m) =>
+                    m.senderId !== meId &&
+                    !m.unsentAt &&
+                    !m.receipts.some((r) => r.userId === meId && r.seenAt)
+                )
+                .map((m) => m.id)
+                .filter((id) => !id.startsWith("txn_"));
+              if (unseen.length > 0) {
+                markVisibleSeen(conversation.id, unseen);
+              }
             }}
-            className="sticky bottom-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1C222B] text-[#F3F5F7] border border-[#2A313B] text-[11px] font-bold shadow-lg cursor-pointer"
+            style={
+              newBelowCount > 0
+                ? {
+                    backgroundColor: "var(--chat-accent, #8B7CFF)",
+                    color: "var(--chat-on-accent, #ffffff)",
+                  }
+                : {
+                    backgroundColor: "var(--chat-panel, #1C222B)",
+                    borderColor: "var(--chat-line, #2A313B)",
+                    color: "var(--chat-text, #F3F5F7)",
+                  }
+            }
+            aria-label={
+              newBelowCount > 0
+                ? `${newBelowCount} new message${newBelowCount > 1 ? "s" : ""}, scroll to bottom`
+                : "Scroll to latest message"
+            }
+            className={`floating-win-open absolute bottom-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1.5 rounded-full text-[11.5px] font-bold shadow-[0_8px_24px_rgba(15,23,42,0.28)] cursor-pointer transition hover:scale-105 active:scale-95 ${
+              newBelowCount > 0 ? "px-3.5 py-2 border border-white/20" : "w-9 h-9 justify-center border"
+            }`}
           >
-            <ArrowDown className="w-3 h-3" /> New messages
+            {newBelowCount > 0 ? (
+              <>
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-white/25 text-[10px] font-extrabold flex items-center justify-center tabular-nums">
+                  {newBelowCount > 99 ? "99+" : newBelowCount}
+                </span>
+                <span>{newBelowCount === 1 ? "New message" : "New messages"}</span>
+                <ArrowDown className="w-3.5 h-3.5" />
+              </>
+            ) : (
+              <ArrowDown className="w-4 h-4" />
+            )}
           </button>
         )}
-        </div>
       </div>
 
       {/* Composer */}

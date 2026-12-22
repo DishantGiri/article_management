@@ -514,6 +514,16 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (msg.unsentAt || !msg.ciphertext || !msg.iv) {
         return { ...msg, decrypted: null, decryptError: false };
       }
+      // Cross-device plain mode: immediately readable on any device after email login
+      if (msg.iv === "PLAIN") {
+        try {
+          const parsed = JSON.parse(msg.ciphertext) as DecryptedMessagePayload;
+          return { ...msg, decrypted: parsed, decryptError: false };
+        } catch {
+          return { ...msg, decrypted: { text: msg.ciphertext }, decryptError: false };
+        }
+      }
+      // Backward compatibility for legacy encrypted messages on browsers that still hold the key
       const key = await getRoomKey(msg.conversationId, msg.keyVersion);
       if (!key) {
         return { ...msg, decrypted: null, decryptError: true };
@@ -556,6 +566,24 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
             }
           }
           if (conv.latestMessage && !conv.latestMessage.unsentAt && conv.latestMessage.ciphertext) {
+            if (conv.latestMessage.iv === "PLAIN") {
+              try {
+                const dec = JSON.parse(conv.latestMessage.ciphertext) as DecryptedMessagePayload;
+                return {
+                  ...conv,
+                  latestMessage: { ...conv.latestMessage, decrypted: dec, decryptError: false },
+                };
+              } catch {
+                return {
+                  ...conv,
+                  latestMessage: {
+                    ...conv.latestMessage,
+                    decrypted: { text: conv.latestMessage.ciphertext },
+                    decryptError: false,
+                  },
+                };
+              }
+            }
             const key =
               roomKeyMemRef.current.get(`${conv.id}:v${conv.latestMessage.keyVersion}`) ||
               (await getCachedRoomKey(conv.id, conv.latestMessage.keyVersion));
@@ -756,10 +784,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               };
             });
             if (ciphertext && iv) {
-              const key = await getRoomKey(convId);
-              if (key) {
+              if (iv === "PLAIN") {
                 try {
-                  const dec = await decryptMessagePayload(key, ciphertext, iv);
+                  const dec = JSON.parse(ciphertext) as DecryptedMessagePayload;
                   setMessagesByConv((prev) => ({
                     ...prev,
                     [convId]: (prev[convId] || []).map((m) =>
@@ -767,7 +794,22 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                     ),
                   }));
                 } catch {
-                  // Ignore
+                  // Ignore malformed payload
+                }
+              } else {
+                const key = await getRoomKey(convId);
+                if (key) {
+                  try {
+                    const dec = await decryptMessagePayload(key, ciphertext, iv);
+                    setMessagesByConv((prev) => ({
+                      ...prev,
+                      [convId]: (prev[convId] || []).map((m) =>
+                        m.id === messageId ? { ...m, decrypted: dec, decryptError: false } : m
+                      ),
+                    }));
+                  } catch {
+                    // Ignore
+                  }
                 }
               }
             }
@@ -922,6 +964,82 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     };
   }, [activeConversationId, deviceId, conversations, messagesByConv, decryptOne]);
 
+  // Automatically share any cached room keys with newly registered devices (e.g. mobile login) missing envelopes
+  useEffect(() => {
+    if (!activeConversationId || !deviceId || !userId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/chat/conversations/${encodeURIComponent(activeConversationId)}/keys?deviceId=${encodeURIComponent(deviceId)}`
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        const devices: Array<{ id: string; userId: string; publicKeyJwk: string }> = Array.isArray(data?.devices)
+          ? data.devices
+          : [];
+        const existingPairs: Array<{ deviceId: string; keyVersion: number }> = Array.isArray(data?.existingKeyPairs)
+          ? data.existingKeyPairs
+          : [];
+        const myEnvelopes: Array<{
+          keyVersion: number;
+          wrappedKey: string;
+          wrapIv: string;
+          senderPubJwk: string;
+        }> = Array.isArray(data?.myEnvelopes) ? data.myEnvelopes : [];
+        const existingSet = new Set(existingPairs.map((p) => `${p.deviceId}:v${p.keyVersion}`));
+
+        // Collect all keyVersions this device holds locally (from memory/IDB or myEnvelopes)
+        const myVersions = new Set<number>(myEnvelopes.map((e) => e.keyVersion));
+        roomKeyMemRef.current.forEach((_v, k) => {
+          const prefix = `${activeConversationId}:v`;
+          if (k.startsWith(prefix)) {
+            const ver = Number(k.slice(prefix.length));
+            if (Number.isFinite(ver) && ver > 0) myVersions.add(ver);
+          }
+        });
+
+        const toUpload: Array<{
+          deviceId: string;
+          userId: string;
+          keyVersion: number;
+          wrappedKey: string;
+          wrapIv: string;
+          senderPubJwk: string;
+        }> = [];
+
+        for (const ver of myVersions) {
+          const missing = devices.filter((d) => !existingSet.has(`${d.id}:v${ver}`));
+          if (missing.length === 0) continue;
+          const roomKey = await getRoomKey(activeConversationId, ver);
+          if (!roomKey || cancelled) continue;
+          for (const d of missing) {
+            const wrapped = await wrapRoomKeyForDevice(roomKey, d.publicKeyJwk);
+            toUpload.push({
+              deviceId: d.id,
+              userId: d.userId,
+              keyVersion: ver,
+              ...wrapped,
+            });
+          }
+        }
+
+        if (toUpload.length > 0 && !cancelled) {
+          await fetch(`/api/chat/conversations/${encodeURIComponent(activeConversationId)}/keys`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ keyEnvelopes: toUpload }),
+          });
+        }
+      } catch {
+        // Non-fatal background sync
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeConversationId, deviceId, userId, getRoomKey]);
+
   const ensureWrappedKeysForConversation = useCallback(
     async (convId: string): Promise<{ roomKey: string; keyVersion: number } | null> => {
       const qs = deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : "";
@@ -939,6 +1057,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         wrapIv: string;
         senderPubJwk: string;
       }> = Array.isArray(data?.myEnvelopes) ? data.myEnvelopes : [];
+      const existingPairs: Array<{ deviceId: string; keyVersion: number }> = Array.isArray(
+        data?.existingKeyPairs
+      )
+        ? data.existingKeyPairs
+        : [];
+      const existingPairSet = new Set(existingPairs.map((p) => `${p.deviceId}:v${p.keyVersion}`));
       const serverLatestVersion = Number(data?.latestKeyVersion) || 0;
 
       // Always unwrap and cache any envelopes meant for this device first
@@ -957,10 +1081,28 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Reuse the latest room key this device already holds (NEVER overwrite an existing version!)
+      // Reuse the latest room key this device already holds, AND backfill any newly registered device missing that key!
       if (serverLatestVersion > 0) {
         const cachedLatest = await getRoomKey(convId, serverLatestVersion);
         if (cachedLatest) {
+          const missingDevices = devices.filter(
+            (d) => !existingPairSet.has(`${d.id}:v${serverLatestVersion}`)
+          );
+          if (missingDevices.length > 0) {
+            const backfill = await Promise.all(
+              missingDevices.map(async (d) => ({
+                deviceId: d.id,
+                userId: d.userId,
+                keyVersion: serverLatestVersion,
+                ...(await wrapRoomKeyForDevice(cachedLatest, d.publicKeyJwk)),
+              }))
+            );
+            fetch(`/api/chat/conversations/${encodeURIComponent(convId)}/keys`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ keyEnvelopes: backfill }),
+            }).catch(() => {});
+          }
           return { roomKey: cachedLatest, keyVersion: serverLatestVersion };
         }
       }
@@ -1115,12 +1257,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const clientTxnId = options?.retryTxnId || `txn_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       const type: ChatMessageType = options?.type || "TEXT";
 
-      const keyBundle = await ensureWrappedKeysForConversation(convId);
-      if (!keyBundle) {
-        toast.error("Encryption key unavailable for this conversation");
-        return false;
-      }
-      const { roomKey, keyVersion } = keyBundle;
+      // Plain cross-device storage (no per-device encryption): visible on every device after email login
+      const keyVersion = 1;
 
       const optimistic: ChatMessageRecord = {
         id: clientTxnId,
@@ -1158,22 +1296,20 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         const mediaIds: string[] = [];
         const uploadedMedia: ChatMediaRecord[] = [];
         if (options?.attachment) {
-          const rawBytes = await options.attachment.file.arrayBuffer();
-          const { encrypted, iv: mediaIv } = await encryptBinaryBytes(roomKey, rawBytes);
           const form = new FormData();
           form.append("conversationId", convId);
           form.append("mimeType", options.attachment.mimeType);
-          form.append("iv", mediaIv);
-          form.append("keyVersion", String(keyVersion));
+          form.append("iv", "PLAIN");
+          form.append("keyVersion", "1");
           if (options.attachment.durationMs !== undefined) {
             form.append("durationMs", String(options.attachment.durationMs));
           }
-          form.append("file", encrypted, "blob.enc");
+          form.append("file", options.attachment.file, options.attachment.fileName || "attachment");
 
           const upRes = await fetch("/api/chat/media", { method: "POST", body: form });
           if (!upRes.ok) {
             const err = await upRes.json().catch(() => ({}));
-            throw new Error(err.error || "Failed to upload encrypted attachment");
+            throw new Error(err.error || "Failed to upload attachment");
           }
           const upData = await upRes.json();
           if (upData?.media?.id) {
@@ -1182,7 +1318,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
-        const { ciphertext, iv } = await encryptMessagePayload(roomKey, payload);
+        const ciphertext = JSON.stringify(payload);
+        const iv = "PLAIN";
         const res = await fetch(`/api/chat/conversations/${convId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1225,19 +1362,18 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [userId, userName, ensureWrappedKeysForConversation, refreshConversations]
+    [userId, userName, refreshConversations]
   );
 
   const editMessage = useCallback(
     async (convId: string, messageId: string, newText: string): Promise<boolean> => {
-      const key = await getRoomKey(convId);
-      if (!key) return false;
       const existing = (messagesByConv[convId] || []).find((m) => m.id === messageId);
       const nextPayload: DecryptedMessagePayload = {
         ...(existing?.decrypted || {}),
         text: newText,
       };
-      const { ciphertext, iv } = await encryptMessagePayload(key, nextPayload);
+      const ciphertext = JSON.stringify(nextPayload);
+      const iv = "PLAIN";
       const res = await fetch(`/api/chat/messages/${messageId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1254,7 +1390,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       }));
       return true;
     },
-    [getRoomKey, messagesByConv]
+    [messagesByConv]
   );
 
   const togglePinMessage = useCallback(

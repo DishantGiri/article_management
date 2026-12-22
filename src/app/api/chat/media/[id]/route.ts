@@ -30,11 +30,13 @@ export async function GET(
 
   try {
     const bytes = await readFile(fullPath);
+    const isPlain = record.iv === "PLAIN";
     return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
-        "Content-Type": "application/octet-stream",
-        "Cache-Control": "private, max-age=3600",
+        "Content-Type": isPlain ? record.mimeType : "application/octet-stream",
+        "Cache-Control": isPlain ? "private, max-age=86400" : "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
         "X-Chat-Media-Iv": record.iv,
         "X-Chat-Media-Mime": record.mimeType,
       },

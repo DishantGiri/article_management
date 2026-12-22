@@ -158,7 +158,7 @@ export async function POST(
       return NextResponse.json({ error: "Invalid message type" }, { status: 400 });
     }
     if (ciphertext.length > 100000) {
-      return NextResponse.json({ error: "Encrypted payload too large" }, { status: 413 });
+      return NextResponse.json({ error: "Message payload too large" }, { status: 413 });
     }
 
     // Idempotent deduplication on retry

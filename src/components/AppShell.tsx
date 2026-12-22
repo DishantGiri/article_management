@@ -82,7 +82,11 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
         />
       )}
       <main
-        className={`flex-1 min-w-0 min-h-screen overflow-y-auto overflow-x-clip transition-all duration-200 ${
+        className={`flex-1 min-w-0 transition-all duration-200 ${
+          pathname?.startsWith("/messages")
+            ? "h-[100dvh] overflow-hidden"
+            : "min-h-screen overflow-y-auto overflow-x-clip"
+        } ${
           showSidebar
             ? isSidebarCollapsed
               ? "pt-16 lg:pt-0 ml-0 lg:ml-20"

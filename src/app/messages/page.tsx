@@ -76,6 +76,7 @@ export default function MessagesPage() {
   const [filter, setFilter] = useState<"ALL" | "PEOPLE" | "UNREAD" | "GROUPS" | "ARCHIVED">("ALL");
   const [search, setSearch] = useState("");
   const [showDetails, setShowDetails] = useState(true);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [detailsTab, setDetailsTab] = useState<"media" | "links" | "files" | "voice" | "pinned" | "members">("media");
   const [detailsTabSeq, setDetailsTabSeq] = useState(0);
   const [jumpRequest, setJumpRequest] = useState<{ id: string; seq: number } | null>(null);
@@ -171,9 +172,13 @@ export default function MessagesPage() {
   const activeConv = conversations.find((c) => c.id === activeConversationId) || null;
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-[#FAF9F5] dark:bg-[#0B0D10] overflow-hidden">
-      {/* Top Bar */}
-      <div className="px-4 py-2.5 border-b border-slate-200 dark:border-[#2A313B] bg-white dark:bg-[#101318] flex items-center justify-between shrink-0">
+    <div className="h-[calc(100dvh-4rem)] lg:h-[100dvh] flex flex-col bg-[#FAF9F5] dark:bg-[#0B0D10] overflow-hidden">
+      {/* Top Bar (hidden on mobile when a conversation is open to prevent stacked headers) */}
+      <div
+        className={`${
+          activeConv ? "hidden md:flex" : "flex"
+        } px-4 py-2.5 border-b border-slate-200 dark:border-[#2A313B] bg-white dark:bg-[#101318] items-center justify-between shrink-0`}
+      >
         <div className="flex items-center gap-3">
           <Link
             href="/articles"
@@ -197,7 +202,7 @@ export default function MessagesPage() {
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-[#77818E]">
             <Lock className="w-3 h-3 text-[#35C98A]" />
-            End-to-end encrypted
+            Private chat
           </span>
           <button
             type="button"
@@ -485,13 +490,21 @@ export default function MessagesPage() {
                 setShowAppearance(false);
                 setDetailsTab("media");
                 setDetailsTabSeq((n) => n + 1);
-                setShowDetails((v) => !v);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                  setMobileDetailsOpen(true);
+                } else {
+                  setShowDetails((v) => !v);
+                }
               }}
               onOpenPinned={() => {
                 setShowAppearance(false);
                 setDetailsTab("pinned");
                 setDetailsTabSeq((n) => n + 1);
-                setShowDetails(true);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                  setMobileDetailsOpen(true);
+                } else {
+                  setShowDetails(true);
+                }
               }}
               onOpenAppearance={() => {
                 setShowAppearance(true);
@@ -585,19 +598,38 @@ export default function MessagesPage() {
             </div>
           </>
         ) : (
-          activeConv &&
-          showDetails && (
-            <section className="hidden lg:block w-[320px] shrink-0">
-              <ChatDetailsDrawer
-                conversation={activeConv}
-                initialTab={detailsTab}
-                tabRequestSeq={detailsTabSeq}
-                onClose={() => setShowDetails(false)}
-                onJumpToMessage={(msgId) => {
-                  setJumpRequest({ id: msgId, seq: Date.now() });
-                }}
-              />
-            </section>
+          activeConv && (
+            <>
+              {showDetails && (
+                <section className="hidden lg:block w-[320px] shrink-0">
+                  <ChatDetailsDrawer
+                    conversation={activeConv}
+                    initialTab={detailsTab}
+                    tabRequestSeq={detailsTabSeq}
+                    onClose={() => setShowDetails(false)}
+                    onJumpToMessage={(msgId) => {
+                      setJumpRequest({ id: msgId, seq: Date.now() });
+                    }}
+                  />
+                </section>
+              )}
+              {mobileDetailsOpen && (
+                <div className="lg:hidden fixed inset-0 z-[80] bg-black/50 backdrop-blur-xs flex items-end">
+                  <div className="w-full h-[80dvh] rounded-t-3xl overflow-hidden shadow-2xl">
+                    <ChatDetailsDrawer
+                      conversation={activeConv}
+                      initialTab={detailsTab}
+                      tabRequestSeq={detailsTabSeq}
+                      onClose={() => setMobileDetailsOpen(false)}
+                      onJumpToMessage={(msgId) => {
+                        setMobileDetailsOpen(false);
+                        setJumpRequest({ id: msgId, seq: Date.now() });
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </>
           )
         )}
       </div>

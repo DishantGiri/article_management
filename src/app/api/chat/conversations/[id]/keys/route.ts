@@ -25,7 +25,7 @@ export async function GET(
   const deviceId = (new URL(req.url).searchParams.get("deviceId") || "").trim();
 
   const memberIds = await getActiveMemberUserIds(conversationId);
-  const [devices, latestKey, myEnvelopes] = await Promise.all([
+  const [devices, latestKey, myEnvelopes, existingKeyPairs] = await Promise.all([
     prisma.chatDevice.findMany({
       where: {
         userId: { in: memberIds },
@@ -59,12 +59,20 @@ export async function GET(
           },
         })
       : Promise.resolve([]),
+    prisma.chatConversationKey.findMany({
+      where: { conversationId },
+      select: {
+        deviceId: true,
+        keyVersion: true,
+      },
+    }),
   ]);
 
   return NextResponse.json({
     devices,
     latestKeyVersion: latestKey?.keyVersion || 0,
     myEnvelopes,
+    existingKeyPairs,
   });
 }
 

@@ -592,7 +592,7 @@ export default function ChatComposer({
 
   return (
     <div
-      className={`border-t p-2.5 sm:px-4 sm:py-3 space-y-2 relative transition-colors ${
+      className={`border-t px-2.5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3 space-y-2 relative shrink-0 transition-colors ${
         isDragging ? "ring-2 ring-inset ring-[#8B7CFF]" : ""
       }`}
       style={{
