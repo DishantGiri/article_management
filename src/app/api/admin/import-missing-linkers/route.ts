@@ -405,20 +405,39 @@ export async function POST(req: NextRequest) {
     });
 
     if (!dryRun && (pendingProductUpdates.length > 0 || pendingLinkLogUpdates.length > 0)) {
-      await prisma.$transaction([
-        ...pendingProductUpdates.map((u) =>
-          prisma.product.update({
-            where: { id: u.id },
-            data: { addedById: u.linkerId },
-          })
-        ),
-        ...pendingLinkLogUpdates.map((u) =>
-          prisma.linkLog.update({
-            where: { id: u.id },
-            data: { addedById: u.linkerId },
-          })
-        ),
-      ]);
+      const CHUNK_SIZE = 250;
+
+      const groupByLinker = (items: Array<{ id: string; linkerId: string }>) => {
+        const grouped = new Map<string, string[]>();
+        for (const item of items) {
+          const list = grouped.get(item.linkerId) || [];
+          list.push(item.id);
+          grouped.set(item.linkerId, list);
+        }
+        return grouped;
+      };
+
+      const productGroups = groupByLinker(pendingProductUpdates);
+      for (const [linkerId, ids] of productGroups.entries()) {
+        for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+          const slice = ids.slice(i, i + CHUNK_SIZE);
+          await prisma.product.updateMany({
+            where: { id: { in: slice } },
+            data: { addedById: linkerId },
+          });
+        }
+      }
+
+      const linkGroups = groupByLinker(pendingLinkLogUpdates);
+      for (const [linkerId, ids] of linkGroups.entries()) {
+        for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+          const slice = ids.slice(i, i + CHUNK_SIZE);
+          await prisma.linkLog.updateMany({
+            where: { id: { in: slice } },
+            data: { addedById: linkerId },
+          });
+        }
+      }
 
       try {
         await Promise.all([
