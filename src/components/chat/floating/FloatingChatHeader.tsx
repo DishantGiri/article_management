@@ -2,7 +2,7 @@
 
 import React, { useRef } from "react";
 import Link from "next/link";
-import { Lock, Maximize2, Minus, Settings, X } from "lucide-react";
+import { Lock, Maximize2, Minus, Settings, Users, X } from "lucide-react";
 import type { ChatConversationSummary } from "@/lib/chat/types";
 import { PresenceAvatar, TypingDots } from "@/components/chat/TypingIndicator";
 
@@ -12,6 +12,7 @@ interface FloatingChatHeaderProps {
   online: boolean;
   typingUsers: Array<{ userId: string; userName: string }>;
   onOpenAppearance: () => void;
+  onOpenMembers?: () => void;
   onMinimize: () => void;
   onClose: () => void;
   onExpandFull: () => void;
@@ -26,6 +27,7 @@ export default function FloatingChatHeader({
   online,
   typingUsers,
   onOpenAppearance,
+  onOpenMembers,
   onMinimize,
   onClose,
   onExpandFull,
@@ -78,6 +80,18 @@ export default function FloatingChatHeader({
       </div>
 
       <div className="flex items-center gap-0.5 shrink-0">
+        {conversation.type === "GROUP" && onOpenMembers && (
+          <button
+            type="button"
+            onClick={onOpenMembers}
+            className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+            style={{ color: "var(--chat-muted)" }}
+            title="Manage members"
+            aria-label="Manage group members"
+          >
+            <Users className="w-3.5 h-3.5" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenAppearance}

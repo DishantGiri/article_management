@@ -99,6 +99,11 @@ const FloatingChatWindow = React.memo(function FloatingChatWindow({
         online={online}
         typingUsers={typingUsers}
         onOpenAppearance={() => setMode((m) => (m === "appearance" ? "thread" : "appearance"))}
+        onOpenMembers={() => {
+          setDetailsTab("members");
+          setDetailsSeq((n) => n + 1);
+          setMode((m) => (m === "details" && detailsTab === "members" ? "thread" : "details"));
+        }}
         onMinimize={() => onMinimize(conversationId)}
         onClose={() => onClose(conversationId)}
         onExpandFull={() => onExpandFull(conversationId)}
@@ -137,6 +142,11 @@ const FloatingChatWindow = React.memo(function FloatingChatWindow({
             }}
             onOpenPinned={() => {
               setDetailsTab("pinned");
+              setDetailsSeq((n) => n + 1);
+              setMode("details");
+            }}
+            onOpenMembers={() => {
+              setDetailsTab("members");
               setDetailsSeq((n) => n + 1);
               setMode("details");
             }}

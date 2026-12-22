@@ -5,6 +5,7 @@ import {
   requireConversationMember,
   getActiveMemberUserIds,
   emitChatEventToMembers,
+  postChatSystemMessage,
 } from "@/lib/chat/server";
 
 // PATCH /api/chat/conversations/[id] - Update preferences, clear/delete chat, manage group & membership
@@ -81,11 +82,20 @@ export async function PATCH(
 
     if (action === "UPDATE_GROUP") {
       if (!isAdminOrOwner) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const nextTitle =
+        body.title !== undefined ? String(body.title).trim().slice(0, 120) || conv.title : conv.title;
+      const nextDesc =
+        body.description !== undefined
+          ? String(body.description).trim().slice(0, 500) || null
+          : conv.description;
+      const titleChanged = nextTitle !== conv.title;
+      const descChanged = nextDesc !== conv.description;
+
       const updated = await prisma.chatConversation.update({
         where: { id: conversationId },
         data: {
-          ...(body.title !== undefined ? { title: String(body.title).trim().slice(0, 120) || conv.title } : {}),
-          ...(body.description !== undefined ? { description: String(body.description).trim().slice(0, 500) || null } : {}),
+          title: nextTitle,
+          description: nextDesc,
           ...(body.avatarMediaId !== undefined ? { avatarMediaId: body.avatarMediaId ? String(body.avatarMediaId) : null } : {}),
         },
       });
@@ -95,17 +105,48 @@ export async function PATCH(
         conversationId,
         senderId: me.id,
       });
+      if (titleChanged) {
+        await postChatSystemMessage(
+          conversationId,
+          me.id,
+          me.name,
+          `${me.name} renamed the group to ${nextTitle}`,
+          "GROUP_UPDATED"
+        );
+      } else if (descChanged) {
+        await postChatSystemMessage(
+          conversationId,
+          me.id,
+          me.name,
+          `${me.name} updated the group description`,
+          "GROUP_UPDATED"
+        );
+      }
       return NextResponse.json({ conversation: updated });
     }
 
     if (action === "INVITE") {
       if (!isAdminOrOwner) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       const userIds: string[] = Array.isArray(body.userIds)
-        ? body.userIds.map((u: unknown) => String(u).trim()).filter(Boolean)
+        ? Array.from(new Set(body.userIds.map((u: unknown) => String(u).trim()).filter(Boolean)))
         : [];
+      if (userIds.length === 0) {
+        return NextResponse.json({ error: "Select at least one member to add" }, { status: 400 });
+      }
+      const existingActive = await prisma.chatMember.findMany({
+        where: { conversationId, userId: { in: userIds }, leftAt: null, removedAt: null },
+        select: { userId: true },
+      });
+      const activeSet = new Set(existingActive.map((m) => m.userId));
+      const newIds = userIds.filter((uid) => !activeSet.has(uid));
+
+      if (newIds.length === 0) {
+        return NextResponse.json({ success: true, invited: [] });
+      }
+
       const validUsers = await prisma.user.findMany({
-        where: { id: { in: userIds }, approved: true, hasLeftCompany: false },
-        select: { id: true },
+        where: { id: { in: newIds }, approved: true, hasLeftCompany: false },
+        select: { id: true, name: true },
       });
       const now = new Date();
       for (const u of validUsers) {
@@ -119,6 +160,7 @@ export async function PATCH(
             clearedBeforeAt: now, // Default new members to history from joining
           },
           update: {
+            role: "MEMBER",
             leftAt: null,
             removedAt: null,
             deletedChatAt: null,
@@ -133,6 +175,22 @@ export async function PATCH(
         conversationId,
         senderId: me.id,
       });
+      if (validUsers.length > 0) {
+        const names = validUsers.map((u) => u.name || "Member");
+        const label =
+          names.length === 1
+            ? names[0]
+            : names.length === 2
+              ? `${names[0]} and ${names[1]}`
+              : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+        await postChatSystemMessage(
+          conversationId,
+          me.id,
+          me.name,
+          `${me.name} added ${label} to the group`,
+          "GROUP_UPDATED"
+        );
+      }
       return NextResponse.json({ success: true, invited: validUsers.map((u) => u.id) });
     }
 
@@ -140,13 +198,21 @@ export async function PATCH(
       if (!isAdminOrOwner) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       const targetUserId = String(body.userId || "").trim();
       if (!targetUserId) return NextResponse.json({ error: "userId is required" }, { status: 400 });
+      if (targetUserId === me.id) {
+        return NextResponse.json({ error: "Use Leave group to remove yourself" }, { status: 400 });
+      }
 
       const targetMember = await prisma.chatMember.findUnique({
         where: { conversationId_userId: { conversationId, userId: targetUserId } },
       });
-      if (!targetMember) return NextResponse.json({ error: "Member not found" }, { status: 404 });
+      if (!targetMember || targetMember.leftAt || targetMember.removedAt) {
+        return NextResponse.json({ error: "Member not found" }, { status: 404 });
+      }
       if (targetMember.role === "OWNER" && !isOwner) {
         return NextResponse.json({ error: "Only an owner can remove an owner" }, { status: 403 });
+      }
+      if (targetMember.role === "ADMIN" && !isOwner) {
+        return NextResponse.json({ error: "Only an owner can remove an admin" }, { status: 403 });
       }
       if (targetMember.role === "OWNER") {
         const ownerCount = await prisma.chatMember.count({
@@ -156,6 +222,11 @@ export async function PATCH(
           return NextResponse.json({ error: "Cannot remove the last owner. Transfer ownership first." }, { status: 400 });
         }
       }
+
+      const targetUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { name: true },
+      });
 
       await prisma.chatMember.update({
         where: { id: targetMember.id },
@@ -171,6 +242,13 @@ export async function PATCH(
         conversationId,
         senderId: me.id,
       });
+      await postChatSystemMessage(
+        conversationId,
+        me.id,
+        me.name,
+        `${me.name} removed ${targetUser?.name || "a member"} from the group`,
+        "GROUP_UPDATED"
+      );
       return NextResponse.json({ success: true });
     }
 
@@ -191,11 +269,60 @@ export async function PATCH(
         data: { leftAt: new Date() },
       });
       const memberIds = await getActiveMemberUserIds(conversationId);
+      await emitChatEventToMembers([...memberIds, me.id], {
+        type: "CHAT_MEMBER_UPDATED",
+        conversationId,
+        senderId: me.id,
+      });
+      await postChatSystemMessage(
+        conversationId,
+        me.id,
+        me.name,
+        `${me.name} left the group`,
+        "GROUP_UPDATED"
+      );
+      return NextResponse.json({ success: true });
+    }
+
+    if (action === "TRANSFER_OWNERSHIP") {
+      if (!isOwner) return NextResponse.json({ error: "Only owners can transfer ownership" }, { status: 403 });
+      const targetUserId = String(body.userId || "").trim();
+      if (!targetUserId || targetUserId === me.id) {
+        return NextResponse.json({ error: "Select another member to transfer ownership to" }, { status: 400 });
+      }
+      const targetMember = await prisma.chatMember.findUnique({
+        where: { conversationId_userId: { conversationId, userId: targetUserId } },
+      });
+      if (!targetMember || targetMember.leftAt || targetMember.removedAt) {
+        return NextResponse.json({ error: "Member not found" }, { status: 404 });
+      }
+      const targetUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { name: true },
+      });
+      await prisma.$transaction([
+        prisma.chatMember.update({
+          where: { id: targetMember.id },
+          data: { role: "OWNER" },
+        }),
+        prisma.chatMember.update({
+          where: { id: myMember.id },
+          data: { role: "ADMIN" },
+        }),
+      ]);
+      const memberIds = await getActiveMemberUserIds(conversationId);
       await emitChatEventToMembers(memberIds, {
         type: "CHAT_MEMBER_UPDATED",
         conversationId,
         senderId: me.id,
       });
+      await postChatSystemMessage(
+        conversationId,
+        me.id,
+        me.name,
+        `${me.name} transferred group ownership to ${targetUser?.name || "a member"}`,
+        "GROUP_UPDATED"
+      );
       return NextResponse.json({ success: true });
     }
 
@@ -212,6 +339,9 @@ export async function PATCH(
       if (!targetMember || targetMember.leftAt || targetMember.removedAt) {
         return NextResponse.json({ error: "Member not found" }, { status: 404 });
       }
+      if (targetMember.role === nextRole) {
+        return NextResponse.json({ success: true });
+      }
       if (targetMember.role === "OWNER" && nextRole !== "OWNER") {
         const ownerCount = await prisma.chatMember.count({
           where: { conversationId, role: "OWNER", leftAt: null, removedAt: null },
@@ -220,6 +350,10 @@ export async function PATCH(
           return NextResponse.json({ error: "Cannot demote the last owner" }, { status: 400 });
         }
       }
+      const targetUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { name: true },
+      });
       await prisma.chatMember.update({
         where: { id: targetMember.id },
         data: { role: nextRole as "OWNER" | "ADMIN" | "MEMBER" },
@@ -230,6 +364,13 @@ export async function PATCH(
         conversationId,
         senderId: me.id,
       });
+      const roleMsg =
+        nextRole === "ADMIN"
+          ? `${me.name} made ${targetUser?.name || "a member"} an admin`
+          : nextRole === "OWNER"
+            ? `${me.name} made ${targetUser?.name || "a member"} an owner`
+            : `${me.name} changed ${targetUser?.name || "a member"} to member`;
+      await postChatSystemMessage(conversationId, me.id, me.name, roleMsg, "GROUP_UPDATED");
       return NextResponse.json({ success: true });
     }
 

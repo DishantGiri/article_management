@@ -13,22 +13,28 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Crown,
   Edit3,
   Info,
   Lock,
+  LogOut,
   Maximize2,
   MessageSquare,
   Minimize2,
   MoreHorizontal,
   MoreVertical,
   Palette,
+  Pencil,
   Pin,
   Plus,
   Reply,
   Search,
   Settings,
+  Shield,
   SmilePlus,
   Trash2,
+  UserMinus,
+  UserPlus,
   Users,
   Volume2,
   VolumeX,
@@ -107,6 +113,7 @@ export function ChatThreadView({
   onToggleDetails,
   onOpenAppearance,
   onOpenPinned,
+  onOpenMembers,
   jumpRequest,
   isWallpaperVisible = true,
   hideHeader = false,
@@ -117,6 +124,7 @@ export function ChatThreadView({
   onToggleDetails?: () => void;
   onOpenAppearance?: () => void;
   onOpenPinned?: () => void;
+  onOpenMembers?: () => void;
   jumpRequest?: { id: string; seq: number } | null;
   isWallpaperVisible?: boolean;
   hideHeader?: boolean;
@@ -642,6 +650,19 @@ export function ChatThreadView({
                 <Pin className="w-3.5 h-3.5" />
                 <span>{conversation.me.isPinned ? "Unpin chat" : "Pin chat"}</span>
               </button>
+              {conversation.type === "GROUP" && onOpenMembers && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenMembers();
+                    setShowHeaderMenu(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Manage members</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -968,7 +989,7 @@ export function ChatThreadView({
                   </div>
                 )}
 
-                {msg.decrypted?.systemEvent === "THEME_CHANGED" ? (
+                {msg.decrypted?.systemEvent === "THEME_CHANGED" || msg.decrypted?.systemEvent === "GROUP_UPDATED" ? (
                   <div id={`chat-msg-${msg.id}`} className="flex items-center justify-center my-2 px-4">
                     <span
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium backdrop-blur-xs border shadow-xs text-center ${
@@ -977,7 +998,11 @@ export function ChatThreadView({
                           : "bg-white/85 text-slate-700 border-black/10"
                       }`}
                     >
-                      <Palette className="w-3 h-3 shrink-0" style={{ color: "var(--chat-accent)" }} />
+                      {msg.decrypted.systemEvent === "THEME_CHANGED" ? (
+                        <Palette className="w-3 h-3 shrink-0" style={{ color: "var(--chat-accent)" }} />
+                      ) : (
+                        <Users className="w-3 h-3 shrink-0" style={{ color: "var(--chat-accent)" }} />
+                      )}
                       <span>{msg.decrypted.text}</span>
                     </span>
                   </div>
@@ -1507,9 +1532,116 @@ export function ChatDetailsDrawer({
 }) {
   const { data: session } = useSession();
   const meId = String(session?.user?.id || "");
-  const { messagesByConv, getRoomKey, isUserOnline } = useChat();
+  const {
+    messagesByConv,
+    getRoomKey,
+    isUserOnline,
+    chatUsers,
+    refreshChatUsers,
+    refreshConversations,
+    setActiveConversation,
+  } = useChat();
   const [tab, setTab] = useState<"media" | "links" | "files" | "voice" | "pinned" | "members">(initialTab);
   const [roomKey, setRoomKey] = useState<string | null>(null);
+
+  // Group management state
+  const isGroup = conversation.type === "GROUP";
+  const isOwner = conversation.me.role === "OWNER";
+  const isAdminOrOwner = conversation.me.role === "OWNER" || conversation.me.role === "ADMIN";
+  const ownerCount = conversation.members.filter((m) => m.role === "OWNER").length;
+  const isLastOwner = isOwner && ownerCount <= 1;
+
+  const [editingGroup, setEditingGroup] = useState(false);
+  const [editTitle, setEditTitle] = useState(conversation.title || "");
+  const [editDesc, setEditDesc] = useState(conversation.description || "");
+  const [showAddMembers, setShowAddMembers] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [selectedAddIds, setSelectedAddIds] = useState<string[]>([]);
+  const [openMemberMenuId, setOpenMemberMenuId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<
+    { type: "remove"; userId: string; name: string } | { type: "transfer"; userId: string; name: string } | { type: "leave" } | null
+  >(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEditTitle(conversation.title || "");
+    setEditDesc(conversation.description || "");
+    setEditingGroup(false);
+    setShowAddMembers(false);
+    setSelectedAddIds([]);
+    setOpenMemberMenuId(null);
+    setConfirmAction(null);
+  }, [conversation.id, conversation.title, conversation.description]);
+
+  useEffect(() => {
+    if (showAddMembers && chatUsers.length === 0) {
+      refreshChatUsers();
+    }
+  }, [showAddMembers, chatUsers.length, refreshChatUsers]);
+
+  const callGroupAction = async (
+    payload: Record<string, unknown>,
+    successMsg: string,
+    key: string,
+    after?: () => void
+  ) => {
+    setBusyKey(key);
+    try {
+      const res = await fetch(`/api/chat/conversations/${conversation.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data?.error || "Could not update group");
+        return false;
+      }
+      await refreshConversations();
+      toast.success(successMsg);
+      after?.();
+      return true;
+    } catch {
+      toast.error("Network error. Please try again.");
+      return false;
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const activeMemberIds = useMemo(
+    () => new Set(conversation.members.map((m) => m.userId)),
+    [conversation.members]
+  );
+
+  const sortedMembers = useMemo(() => {
+    const rank: Record<string, number> = { OWNER: 0, ADMIN: 1, MEMBER: 2 };
+    return [...conversation.members].sort((a, b) => {
+      const diff = (rank[a.role] ?? 9) - (rank[b.role] ?? 9);
+      if (diff !== 0) return diff;
+      return (a.user.name || "").localeCompare(b.user.name || "");
+    });
+  }, [conversation.members]);
+
+  const addableUsers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    return chatUsers
+      .filter((u) => !activeMemberIds.has(u.id))
+      .filter((u) => {
+        if (!q) return true;
+        return (
+          u.name.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          (u.role || "").toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const ao = isUserOnline(a.id) ? 0 : 1;
+        const bo = isUserOnline(b.id) ? 0 : 1;
+        if (ao !== bo) return ao - bo;
+        return a.name.localeCompare(b.name);
+      });
+  }, [chatUsers, activeMemberIds, memberSearch, isUserOnline]);
 
   useEffect(() => {
     if (initialTab) setTab(initialTab);
@@ -1652,34 +1784,409 @@ export function ChatDetailsDrawer({
           ))}
 
         {tab === "members" && (
-          <div className="space-y-1.5">
-            {conversation.members.map((m) => (
-              <div key={m.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200/70 dark:border-[#2A313B]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <PresenceAvatar
-                    name={m.user.name}
-                    online={isUserOnline(m.userId)}
-                    image={m.user.image}
-                    size="sm"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-800 dark:text-[#F3F5F7] truncate">
-                      {m.user.name} {m.userId === meId ? "(You)" : ""}
-                    </p>
-                    <p className="text-[10px] text-slate-400 truncate">
-                      {isUserOnline(m.userId) ? (
-                        <span className="text-[#35C98A] font-medium">Active now</span>
-                      ) : (
-                        m.user.email
-                      )}
-                    </p>
+          <div className="space-y-3">
+            {/* Group Info Header + Rename */}
+            {isGroup && (
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] space-y-2">
+                {editingGroup ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      maxLength={120}
+                      placeholder="Group name"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B0D10] border border-slate-200 dark:border-[#2A313B] text-xs text-slate-900 dark:text-[#F3F5F7] focus:outline-none focus:ring-2 focus:ring-[#8B7CFF]/40"
+                    />
+                    <textarea
+                      value={editDesc}
+                      onChange={(e) => setEditDesc(e.target.value)}
+                      maxLength={500}
+                      rows={2}
+                      placeholder="Description (optional)"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B0D10] border border-slate-200 dark:border-[#2A313B] text-xs text-slate-900 dark:text-[#F3F5F7] focus:outline-none focus:ring-2 focus:ring-[#8B7CFF]/40 resize-none"
+                    />
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditTitle(conversation.title || "");
+                          setEditDesc(conversation.description || "");
+                          setEditingGroup(false);
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-200/70 dark:hover:bg-[#1C222B] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!editTitle.trim() || busyKey === "edit"}
+                        onClick={() =>
+                          callGroupAction(
+                            { action: "UPDATE_GROUP", title: editTitle.trim(), description: editDesc.trim() },
+                            "Group details updated",
+                            "edit",
+                            () => setEditingGroup(false)
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#8EAAC4] hover:bg-[#A7BED3] text-[#0B0D10] disabled:opacity-50 cursor-pointer"
+                      >
+                        {busyKey === "edit" ? "Saving..." : "Save"}
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8]">
-                  {m.role}
-                </span>
+                ) : (
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-[#F3F5F7] truncate">
+                        {conversation.title || "Group Chat"}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-[#A3ACB8] mt-0.5 line-clamp-2">
+                        {conversation.description || `${conversation.members.length} members`}
+                      </p>
+                    </div>
+                    {isAdminOrOwner && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingGroup(true)}
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-200/70 dark:hover:bg-[#1C222B] hover:text-slate-900 dark:hover:text-[#F3F5F7] cursor-pointer shrink-0"
+                        title="Edit group name & description"
+                        aria-label="Edit group"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {isAdminOrOwner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAddMembers((v) => !v);
+                      setSelectedAddIds([]);
+                      setMemberSearch("");
+                    }}
+                    className={`w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                      showAddMembers
+                        ? "bg-[#1C222B] text-[#F3F5F7] border-[#2A313B]"
+                        : "bg-white dark:bg-[#0B0D10] text-slate-700 dark:text-[#F3F5F7] border-slate-200 dark:border-[#2A313B] hover:border-[#8EAAC4]"
+                    }`}
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>{showAddMembers ? "Close member picker" : "Add members"}</span>
+                  </button>
+                )}
               </div>
-            ))}
+            )}
+
+            {/* Add Members Picker */}
+            {isGroup && isAdminOrOwner && showAddMembers && (
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] space-y-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={memberSearch}
+                    onChange={(e) => setMemberSearch(e.target.value)}
+                    placeholder="Search teammates to add..."
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-white dark:bg-[#0B0D10] border border-slate-200 dark:border-[#2A313B] text-xs text-slate-900 dark:text-[#F3F5F7] focus:outline-none focus:ring-2 focus:ring-[#8B7CFF]/40"
+                  />
+                </div>
+                <div className="max-h-48 overflow-y-auto space-y-1 pr-0.5">
+                  {addableUsers.length === 0 ? (
+                    <p className="text-center text-[11px] text-slate-400 py-4">
+                      {memberSearch.trim() ? "No matching teammates found." : "Everyone is already in this group."}
+                    </p>
+                  ) : (
+                    addableUsers.map((u) => {
+                      const checked = selectedAddIds.includes(u.id);
+                      const online = isUserOnline(u.id);
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedAddIds((prev) =>
+                              prev.includes(u.id) ? prev.filter((id) => id !== u.id) : [...prev, u.id]
+                            )
+                          }
+                          className={`w-full flex items-center justify-between gap-2 p-1.5 rounded-lg text-left transition cursor-pointer ${
+                            checked
+                              ? "bg-[#8B7CFF]/15 border border-[#8B7CFF]/40"
+                              : "hover:bg-slate-200/60 dark:hover:bg-[#1C222B] border border-transparent"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <PresenceAvatar name={u.name} online={online} image={u.image} size="sm" />
+                            <div className="min-w-0">
+                              <p className="text-[11.5px] font-semibold text-slate-800 dark:text-[#F3F5F7] truncate">
+                                {u.name}
+                              </p>
+                              <p className="text-[10px] text-slate-400 truncate">
+                                {online ? "Active now" : u.email}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
+                              checked
+                                ? "bg-[#8B7CFF] border-[#8B7CFF] text-white"
+                                : "border-slate-300 dark:border-[#2A313B]"
+                            }`}
+                          >
+                            {checked && <Check className="w-3 h-3" />}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={selectedAddIds.length === 0 || busyKey === "invite"}
+                  onClick={() =>
+                    callGroupAction(
+                      { action: "INVITE", userIds: selectedAddIds },
+                      `Added ${selectedAddIds.length} member${selectedAddIds.length === 1 ? "" : "s"}`,
+                      "invite",
+                      () => {
+                        setSelectedAddIds([]);
+                        setMemberSearch("");
+                        setShowAddMembers(false);
+                      }
+                    )
+                  }
+                  className="w-full py-1.5 rounded-lg bg-[#8EAAC4] hover:bg-[#A7BED3] text-[#0B0D10] text-[11px] font-bold disabled:opacity-40 cursor-pointer"
+                >
+                  {busyKey === "invite"
+                    ? "Adding..."
+                    : `Add selected${selectedAddIds.length > 0 ? ` (${selectedAddIds.length})` : ""}`}
+                </button>
+              </div>
+            )}
+
+            {/* Inline Confirmation Banner */}
+            {confirmAction && (
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                <p className="text-[11px] font-medium text-slate-800 dark:text-[#F3F5F7]">
+                  {confirmAction.type === "remove"
+                    ? `Remove ${confirmAction.name} from this group?`
+                    : confirmAction.type === "transfer"
+                      ? `Transfer ownership to ${confirmAction.name}? You will become an admin.`
+                      : "Leave this group? You won't receive new messages unless re-added."}
+                </p>
+                <div className="flex items-center justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction(null)}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-[#A3ACB8] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyKey === "confirm"}
+                    onClick={() => {
+                      if (confirmAction.type === "remove") {
+                        callGroupAction(
+                          { action: "REMOVE_MEMBER", userId: confirmAction.userId },
+                          `Removed ${confirmAction.name}`,
+                          "confirm",
+                          () => setConfirmAction(null)
+                        );
+                      } else if (confirmAction.type === "transfer") {
+                        callGroupAction(
+                          { action: "TRANSFER_OWNERSHIP", userId: confirmAction.userId },
+                          `Transferred ownership to ${confirmAction.name}`,
+                          "confirm",
+                          () => setConfirmAction(null)
+                        );
+                      } else {
+                        callGroupAction(
+                          { action: "LEAVE" },
+                          "Left the group",
+                          "confirm",
+                          () => {
+                            setConfirmAction(null);
+                            setActiveConversation(null);
+                            onClose();
+                          }
+                        );
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
+                      confirmAction.type === "transfer"
+                        ? "bg-[#8EAAC4] text-[#0B0D10]"
+                        : "bg-rose-500/90 hover:bg-rose-500 text-white"
+                    }`}
+                  >
+                    {busyKey === "confirm"
+                      ? "Working..."
+                      : confirmAction.type === "remove"
+                        ? "Remove"
+                        : confirmAction.type === "transfer"
+                          ? "Transfer"
+                          : "Leave"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Members List */}
+            <div className="space-y-1.5">
+              {sortedMembers.map((m) => {
+                const isMe = m.userId === meId;
+                const canRemove =
+                  isGroup &&
+                  !isMe &&
+                  ((isOwner && (m.role !== "OWNER" || ownerCount > 1)) ||
+                    (isAdminOrOwner && !isOwner && m.role === "MEMBER"));
+                const canManageRoles = isGroup && isOwner && !isMe;
+                const showMenu = canRemove || canManageRoles;
+                const menuOpen = openMemberMenuId === m.userId;
+
+                return (
+                  <div
+                    key={m.id}
+                    className="relative flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200/70 dark:border-[#2A313B]"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <PresenceAvatar
+                        name={m.user.name}
+                        online={isUserOnline(m.userId)}
+                        image={m.user.image}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-800 dark:text-[#F3F5F7] truncate">
+                          {m.user.name} {isMe ? "(You)" : ""}
+                        </p>
+                        <p className="text-[10px] text-slate-400 truncate">
+                          {isUserOnline(m.userId) ? (
+                            <span className="text-[#35C98A] font-medium">Active now</span>
+                          ) : (
+                            m.user.email
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span
+                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide ${
+                          m.role === "OWNER"
+                            ? "bg-[#8B7CFF]/15 text-[#8B7CFF]"
+                            : m.role === "ADMIN"
+                              ? "bg-[#8EAAC4]/20 text-[#6D8196] dark:text-[#8EAAC4]"
+                              : "bg-slate-200 dark:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8]"
+                        }`}
+                      >
+                        {m.role}
+                      </span>
+
+                      {showMenu && (
+                        <button
+                          type="button"
+                          onClick={() => setOpenMemberMenuId(menuOpen ? null : m.userId)}
+                          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-[#F3F5F7] hover:bg-slate-200/70 dark:hover:bg-[#1C222B] cursor-pointer"
+                          aria-label={`Manage ${m.user.name}`}
+                        >
+                          <MoreVertical className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {showMenu && menuOpen && (
+                      <div className="absolute right-2 top-11 z-30 w-48 rounded-xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] shadow-2xl p-1 text-[11px]">
+                        {canManageRoles && m.role === "MEMBER" && (
+                          <button
+                            type="button"
+                            disabled={busyKey === `role-${m.userId}`}
+                            onClick={() => {
+                              setOpenMemberMenuId(null);
+                              callGroupAction(
+                                { action: "SET_ROLE", userId: m.userId, role: "ADMIN" },
+                                `${m.user.name} is now an admin`,
+                                `role-${m.userId}`
+                              );
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
+                          >
+                            <Shield className="w-3.5 h-3.5 text-[#8EAAC4]" />
+                            <span>Make admin</span>
+                          </button>
+                        )}
+                        {canManageRoles && m.role === "ADMIN" && (
+                          <button
+                            type="button"
+                            disabled={busyKey === `role-${m.userId}`}
+                            onClick={() => {
+                              setOpenMemberMenuId(null);
+                              callGroupAction(
+                                { action: "SET_ROLE", userId: m.userId, role: "MEMBER" },
+                                `${m.user.name} is now a member`,
+                                `role-${m.userId}`
+                              );
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
+                          >
+                            <Shield className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Remove admin role</span>
+                          </button>
+                        )}
+                        {canManageRoles && m.role !== "OWNER" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMemberMenuId(null);
+                              setConfirmAction({ type: "transfer", userId: m.userId, name: m.user.name });
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
+                          >
+                            <Crown className="w-3.5 h-3.5 text-[#F4B740]" />
+                            <span>Transfer ownership</span>
+                          </button>
+                        )}
+                        {canRemove && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMemberMenuId(null);
+                              setConfirmAction({ type: "remove", userId: m.userId, name: m.user.name });
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-rose-500/10 text-rose-600 dark:text-[#F06A78] cursor-pointer"
+                          >
+                            <UserMinus className="w-3.5 h-3.5" />
+                            <span>Remove from group</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Leave Group Footer */}
+            {isGroup && (
+              <div className="pt-2 border-t border-slate-200 dark:border-[#2A313B] space-y-1.5">
+                {isLastOwner && (
+                  <p className="text-[10.5px] text-amber-600 dark:text-[#F4B740] text-center">
+                    Transfer ownership before leaving as the last owner.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={isLastOwner}
+                  onClick={() => setConfirmAction({ type: "leave" })}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/30 bg-rose-500/5 hover:bg-rose-500/15 text-rose-600 dark:text-[#F06A78] text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Leave group</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1980,6 +2487,11 @@ export default function ChatPanel() {
             onBack={() => setActiveConversation(null)}
             onToggleDetails={() => {
               setDetailsTab("media");
+              setDetailsTabSeq((n) => n + 1);
+              setShowDetails(true);
+            }}
+            onOpenMembers={() => {
+              setDetailsTab("members");
               setDetailsTabSeq((n) => n + 1);
               setShowDetails(true);
             }}

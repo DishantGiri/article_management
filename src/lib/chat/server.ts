@@ -103,6 +103,68 @@ export async function emitChatEventToMembers(
 }
 
 /**
+ * Persist and broadcast a quiet Messenger-style centered system notice (no sound/toast/unread bump).
+ */
+export async function postChatSystemMessage(
+  conversationId: string,
+  senderId: string,
+  senderName: string,
+  text: string,
+  systemEvent: "THEME_CHANGED" | "GROUP_UPDATED"
+) {
+  const payload = { text, systemEvent };
+  const now = new Date();
+  const created = await prisma.chatMessage.create({
+    data: {
+      conversationId,
+      senderId,
+      clientTxnId: `sys_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      type: "TEXT",
+      keyVersion: 1,
+      ciphertext: JSON.stringify(payload),
+      iv: "PLAIN",
+    },
+    include: { reactions: true, receipts: true, media: true },
+  });
+
+  await prisma.chatConversation.update({
+    where: { id: conversationId },
+    data: { lastMessageAt: now },
+  });
+
+  const memberIds = await getActiveMemberUserIds(conversationId);
+  await emitChatEventToMembers(memberIds, {
+    type: "CHAT_MESSAGE_CREATED",
+    conversationId,
+    senderId,
+    data: {
+      message: {
+        id: created.id,
+        conversationId: created.conversationId,
+        senderId: created.senderId,
+        senderName,
+        senderImage: null,
+        clientTxnId: created.clientTxnId,
+        type: created.type,
+        keyVersion: created.keyVersion,
+        ciphertext: created.ciphertext,
+        iv: created.iv,
+        replyToId: null,
+        articleId: null,
+        isPinned: false,
+        pinnedAt: null,
+        editedAt: null,
+        unsentAt: null,
+        createdAt: created.createdAt.toISOString(),
+        reactions: [],
+        receipts: [],
+        media: [],
+      },
+    },
+  });
+}
+
+/**
  * Enrich an array of userIds with safe public profile fields.
  */
 export async function getChatUserMap(userIds: string[]) {

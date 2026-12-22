@@ -114,6 +114,7 @@ export function useFloatingChat() {
     for (const c of conversations) {
       const latest = c.latestMessage;
       if (!latest?.id || latest.unsentAt) continue;
+      if (latest.decrypted?.systemEvent) continue;
       if (seenMsgIdsRef.current.has(latest.id)) continue;
       seenMsgIdsRef.current.add(latest.id);
       if (latest.senderId === userId) continue;

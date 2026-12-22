@@ -566,8 +566,8 @@ export async function PUT(req: NextRequest) {
       );
 
       // Post Messenger-style system notice pill inside the conversation for visible shared changes
-      const sharedChanged =
-        !prevSharedConfig || JSON.stringify(prevSharedConfig) !== JSON.stringify(sharedConfig);
+      const baseForDiff = prevSharedConfig || CHAT_APPEARANCE_DEFAULTS;
+      const sharedChanged = JSON.stringify(baseForDiff) !== JSON.stringify(sharedConfig);
       if (sharedChanged) {
         const noticeText = describeThemeChanges(me.name, prevSharedConfig, sharedConfig);
         await postThemeSystemMessage(conversationId, me.id, me.name, noticeText);

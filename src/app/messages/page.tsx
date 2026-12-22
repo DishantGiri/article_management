@@ -506,6 +506,16 @@ export default function MessagesPage() {
                   setShowDetails(true);
                 }
               }}
+              onOpenMembers={() => {
+                setShowAppearance(false);
+                setDetailsTab("members");
+                setDetailsTabSeq((n) => n + 1);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                  setMobileDetailsOpen(true);
+                } else {
+                  setShowDetails(true);
+                }
+              }}
               onOpenAppearance={() => {
                 setShowAppearance(true);
               }}

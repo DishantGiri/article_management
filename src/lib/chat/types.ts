@@ -37,8 +37,8 @@ export interface DecryptedMessagePayload {
   mediaKind?: "gif" | "sticker" | "meme";
   mediaProvider?: "KLIPY";
   mediaSlug?: string;
-  // Messenger-style centered system notice (e.g. theme/color/font changes)
-  systemEvent?: "THEME_CHANGED";
+  // Messenger-style centered system notice (e.g. theme/color/font or group member changes)
+  systemEvent?: "THEME_CHANGED" | "GROUP_UPDATED";
   mentions?: string[];
   links?: string[];
 }
