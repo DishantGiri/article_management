@@ -170,7 +170,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
   const router = useRouter();
   const { data: session, status, update } = useSession();
   const { theme, setTheme, resolvedTheme } = useTheme();
-  const { totalUnread: chatUnreadCount } = useChat();
+  const { totalUnread: chatUnreadCount, activeConversationId: activeChatConvId } = useChat();
+  const hideMobileHeaderForChat = Boolean(pathname?.startsWith("/messages")) && Boolean(activeChatConvId);
   const [unreadCount, setUnreadCount] = useState(0);
   const [trendmapPendingCount, setTrendmapPendingCount] = useState(0);
   const [showSwitcher, setShowSwitcher] = useState(false);
@@ -563,7 +564,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
   const isActive = (href: string) => href === activeHref;
   return (
     <>
-      {/* Mobile Top Header */}
+      {/* Mobile Top Header (hidden during full-screen mobile chat conversation) */}
+      {!hideMobileHeaderForChat && (
       <header className="lg:hidden fixed top-0 left-0 right-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-[#CBCBCB]/40 dark:border-slate-700 px-3 sm:px-4 flex items-center justify-between gap-2 shadow-xs" suppressHydrationWarning>
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
@@ -602,6 +604,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
           )}
         </div>
       </header>
+      )}
 
       {/* Mobile Drawer Backdrop */}
       {isMobileOpen && (

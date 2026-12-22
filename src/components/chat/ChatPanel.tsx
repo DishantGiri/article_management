@@ -15,7 +15,9 @@ import {
   Copy,
   Crown,
   Edit3,
+  Forward,
   Info,
+  KeyRound,
   Lock,
   LogOut,
   Maximize2,
@@ -27,10 +29,12 @@ import {
   Pencil,
   Pin,
   Plus,
+  RefreshCw,
   Reply,
   Search,
   Settings,
   Shield,
+  ShieldCheck,
   SmilePlus,
   Trash2,
   UserMinus,
@@ -57,6 +61,7 @@ import ChatEncryptedMedia from "./ChatEncryptedMedia";
 import ChatArticleCard from "./ChatArticleCard";
 import ChatAppearancePanel from "./ChatAppearancePanel";
 import ChatWallpaperLayer from "./ChatWallpaperLayer";
+import LinkedDevicesPanel from "./LinkedDevicesPanel";
 import { PresenceAvatar, TypingBubble, TypingDots } from "./TypingIndicator";
 import { getChatThemeStyleVars } from "@/lib/chat/theme";
 import { isStandaloneEmoji } from "@/lib/chat/klipy-types";
@@ -117,6 +122,7 @@ export function ChatThreadView({
   jumpRequest,
   isWallpaperVisible = true,
   hideHeader = false,
+  keyboardOpen = false,
 }: {
   conversation: ChatConversationSummary;
   onBack?: () => void;
@@ -128,10 +134,12 @@ export function ChatThreadView({
   jumpRequest?: { id: string; seq: number } | null;
   isWallpaperVisible?: boolean;
   hideHeader?: boolean;
+  keyboardOpen?: boolean;
 }) {
   const { data: session } = useSession();
   const meId = String(session?.user?.id || "");
   const {
+    conversations,
     messagesByConv,
     hasMoreByConv,
     loadingMessages,
@@ -146,6 +154,8 @@ export function ChatThreadView({
     markVisibleSeen,
     typingByConv,
     getRoomKey,
+    retryDecryptAll,
+    deviceId,
     updateConversationPrefs,
     clearChatForMe,
     deleteChatForMe,
@@ -155,6 +165,13 @@ export function ChatThreadView({
     prefersReducedMotion,
     isUserOnline,
   } = useChat();
+
+  const [forwardingMsg, setForwardingMsg] = useState<ChatMessageRecord | null>(null);
+  const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+  const [syncingKeys, setSyncingKeys] = useState(false);
+  const [swipeState, setSwipeState] = useState<{ msgId: string; dx: number } | null>(null);
+  const touchStartRef = useRef<{ msgId: string; x: number; y: number; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  const lastTapRef = useRef<{ msgId: string; at: number } | null>(null);
 
   const resolvedAppearanceConfig = getResolvedAppearance(conversation.id);
   const { style: chatThemeStyle, resolved: chatThemeResolved } = useMemo(
@@ -463,7 +480,7 @@ export function ChatThreadView({
 
   return (
     <div
-      className="chat-root relative flex flex-col h-full min-h-0"
+      className="chat-root mobile-chat-grid relative h-full min-h-0"
       data-chat-mode={chatThemeResolved.dark ? "dark" : "light"}
       style={chatThemeStyle}
       onDragEnter={(e) => {
@@ -511,26 +528,27 @@ export function ChatThreadView({
           <p className="text-xs opacity-75">Images, files, or text go straight into the input box</p>
         </div>
       )}
-      {/* Header (matches active chat theme) */}
+      {/* Header (compact sticky MD3/Messenger style on mobile, full actions on desktop) */}
       {!hideHeader && (
       <div
-        className="px-3 py-2 flex items-center justify-between gap-2 shrink-0 border-b transition-colors"
+        className="px-2 sm:px-3 py-2 flex items-center justify-between gap-2 shrink-0 border-b transition-colors min-h-[60px]"
         style={{
           backgroundColor: "var(--chat-panel)",
           borderColor: "var(--chat-line)",
           color: "var(--chat-text)",
+          paddingTop: "max(0.5rem, env(safe-area-inset-top))",
         }}
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           {showBack && (
             <button
               type="button"
               onClick={onBack}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0 transition"
-              style={{ color: "var(--chat-muted)" }}
+              className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0 transition"
+              style={{ color: "var(--chat-text)" }}
               aria-label="Back to conversations"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 md:w-4 md:h-4" />
             </button>
           )}
           <button
@@ -543,17 +561,17 @@ export function ChatThreadView({
               isGroup={conversation.type === "GROUP"}
               online={peerOnline}
               image={peerMember?.user?.image}
-              size="sm"
+              size="md"
             />
             <div className="min-w-0 flex-1">
               <p
-                className="text-[13.5px] font-bold truncate leading-tight"
+                className="text-[16px] md:text-[14px] font-semibold md:font-bold truncate leading-tight"
                 style={{ color: "var(--chat-text)" }}
               >
                 {convTitle}
               </p>
               <p
-                className="text-[10.5px] flex items-center gap-1 truncate mt-0.5"
+                className="text-[11.5px] md:text-[10.5px] flex items-center gap-1 truncate mt-0.5"
                 style={{ color: "var(--chat-muted)" }}
               >
                 {typingUsers.length > 0 ? (
@@ -583,7 +601,6 @@ export function ChatThreadView({
                     <span className={peerOnline ? "text-[#35C98A] font-medium" : ""}>
                       {peerOnline ? "Active now" : "Offline"}
                     </span>
-                    <span className="opacity-65">· Private</span>
                   </>
                 )}
               </p>
@@ -595,18 +612,18 @@ export function ChatThreadView({
           <button
             type="button"
             onClick={() => setThreadSearchOpen((v) => !v)}
-            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+            className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
             style={{ color: threadSearchOpen ? "var(--chat-accent)" : "var(--chat-muted)" }}
             title="Search in conversation (⌘K / Ctrl+K)"
             aria-label="Search in conversation"
           >
-            <Search className="w-4 h-4" />
+            <Search className="w-5 h-5 md:w-4 md:h-4" />
           </button>
           {onOpenAppearance && (
             <button
               type="button"
               onClick={onOpenAppearance}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              className="hidden md:flex w-9 h-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
               style={{ color: "var(--chat-muted)" }}
               title="Chat appearance"
               aria-label="Chat appearance"
@@ -618,7 +635,7 @@ export function ChatThreadView({
             <button
               type="button"
               onClick={onToggleDetails}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              className="hidden md:flex w-9 h-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
               style={{ color: "var(--chat-muted)" }}
               title="Conversation details"
               aria-label="Conversation details"
@@ -629,16 +646,53 @@ export function ChatThreadView({
           <button
             type="button"
             onClick={() => setShowHeaderMenu((v) => !v)}
-            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+            className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
             style={{ color: "var(--chat-muted)" }}
             title="Conversation options"
             aria-label="Conversation options"
           >
-            <MoreVertical className="w-4 h-4" />
+            <MoreVertical className="w-5 h-5 md:w-4 md:h-4" />
           </button>
 
           {showHeaderMenu && (
-            <div className="absolute right-0 top-full mt-1 w-48 rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] shadow-2xl p-1.5 z-50 text-xs">
+            <div className="absolute right-0 top-full mt-1 w-56 rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] shadow-2xl p-1.5 z-50 text-xs space-y-0.5">
+              {onToggleDetails && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleDetails();
+                    setShowHeaderMenu(false);
+                  }}
+                  className="md:hidden w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
+                >
+                  <Info className="w-4 h-4" />
+                  <span>View details &amp; media</span>
+                </button>
+              )}
+              {onOpenAppearance && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAppearance();
+                    setShowHeaderMenu(false);
+                  }}
+                  className="md:hidden w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
+                >
+                  <Palette className="w-4 h-4" />
+                  <span>Chat appearance</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRecoveryModal(true);
+                  setShowHeaderMenu(false);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[#35C98A]" />
+                <span>Linked devices &amp; backup</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -938,8 +992,101 @@ export function ChatThreadView({
         )}
 
         {loadingMessages && messages.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400">Loading encrypted messages...</div>
-        ) : filteredMessages.length === 0 ? (
+          <div className="py-12 text-center text-xs text-slate-400">Loading messages...</div>
+        ) : null}
+
+        {/* Single Compact Multi-Device Recovery Banner (replaces repetitive error bubbles) */}
+        {(() => {
+          const decryptErrCount = filteredMessages.filter((m) => !m.unsentAt && m.decryptError).length;
+          if (decryptErrCount === 0) return null;
+          return (
+            <div
+              className="mx-auto my-2 w-full max-w-md rounded-2xl border p-3 shadow-sm backdrop-blur-xs space-y-2 text-xs"
+              style={{
+                backgroundColor: chatThemeResolved.dark ? "rgba(21, 25, 31, 0.88)" : "rgba(255, 255, 255, 0.92)",
+                borderColor: chatThemeResolved.dark ? "rgba(139, 124, 255, 0.35)" : "rgba(139, 124, 255, 0.3)",
+                color: "var(--chat-text)",
+              }}
+            >
+              <div className="flex items-start gap-2.5">
+                {syncingKeys ? (
+                  <RefreshCw className="w-4 h-4 text-[#8B7CFF] animate-spin shrink-0 mt-0.5" />
+                ) : (
+                  <KeyRound className="w-4 h-4 text-[#8B7CFF] shrink-0 mt-0.5" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-snug">
+                    {syncingKeys
+                      ? "Syncing your messages from other devices…"
+                      : "Verify this device to restore your chat history."}
+                  </p>
+                  <p className="text-[11px] opacity-75 mt-0.5">
+                    {decryptErrCount} older message{decryptErrCount === 1 ? "" : "s"} were encrypted on another browser. Messages are never deleted.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!deviceId) {
+                      setShowRecoveryModal(true);
+                      return;
+                    }
+                    setSyncingKeys(true);
+                    try {
+                      await fetch("/api/chat/devices", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ deviceId, action: "VERIFY" }),
+                      });
+                      const count = await retryDecryptAll();
+                      toast.success(
+                        count > 0
+                          ? `Verified & restored ${count} message${count === 1 ? "" : "s"}`
+                          : "Device verified. Enter recovery key if older messages need restoring."
+                      );
+                    } finally {
+                      setSyncingKeys(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-[#8B7CFF] text-white text-[11px] font-semibold cursor-pointer hover:opacity-90"
+                >
+                  Verify device
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRecoveryModal(true)}
+                  className="px-2.5 py-1 rounded-lg border border-[#8B7CFF]/40 text-[#8B7CFF] text-[11px] font-semibold cursor-pointer hover:bg-[#8B7CFF]/10"
+                >
+                  Enter recovery key
+                </button>
+                <button
+                  type="button"
+                  disabled={syncingKeys}
+                  onClick={async () => {
+                    setSyncingKeys(true);
+                    try {
+                      const count = await retryDecryptAll();
+                      toast(
+                        count > 0 ? `Restored ${count} message${count === 1 ? "" : "s"}` : "No new keys available yet",
+                        { icon: count > 0 ? "🔓" : "ℹ️" }
+                      );
+                    } finally {
+                      setSyncingKeys(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
+                  style={{ borderColor: "var(--chat-line)" }}
+                >
+                  Retry sync
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {loadingMessages && messages.length === 0 ? null : filteredMessages.length === 0 ? (
           <div className="py-16 text-center space-y-2 px-4">
             <Lock className="w-6 h-6 text-[#35C98A] mx-auto" />
             <p className="text-xs font-semibold text-slate-700 dark:text-[#F3F5F7]">
@@ -953,9 +1100,29 @@ export function ChatThreadView({
           filteredMessages.map((msg, idx) => {
             const isMine = msg.senderId === meId;
             const prev = filteredMessages[idx - 1];
+            const next = filteredMessages[idx + 1];
             const showDate =
               !prev || new Date(prev.createdAt).toDateString() !== new Date(msg.createdAt).toDateString();
-            const isSameSender = prev && prev.senderId === msg.senderId && !showDate;
+            const isSameSender =
+              Boolean(prev) &&
+              !prev.decrypted?.systemEvent &&
+              prev.senderId === msg.senderId &&
+              !showDate;
+            const nextDiffDate =
+              !next || new Date(next.createdAt).toDateString() !== new Date(msg.createdAt).toDateString();
+            const isSameAsNext =
+              Boolean(next) &&
+              !next.decrypted?.systemEvent &&
+              next.senderId === msg.senderId &&
+              !nextDiffDate;
+            const groupCornerClass = isSameSender && isSameAsNext
+              ? "grp-mid"
+              : isSameSender
+              ? "grp-last"
+              : isSameAsNext
+              ? "grp-first"
+              : "grp-single";
+            const isSwiping = swipeState?.msgId === msg.id && swipeState.dx > 0;
             const isSelected = selectedIds.includes(msg.id);
             const isHighlighted = highlightId === msg.id;
 
@@ -1027,7 +1194,73 @@ export function ChatThreadView({
                     </span>
                   )}
 
-                  <div className="relative max-w-[82%] sm:max-w-[72%]">
+                  <div
+                    className="relative max-w-[82%] sm:max-w-[72%] transition-transform duration-150 ease-out"
+                    style={
+                      isSwiping
+                        ? { transform: `translate3d(${Math.min(68, swipeState.dx)}px, 0, 0)`, transition: "none" }
+                        : undefined
+                    }
+                    onTouchStart={(e) => {
+                      if (msg.unsentAt || editingMsg?.id === msg.id) return;
+                      const t = e.touches[0];
+                      if (!t) return;
+                      const timer = setTimeout(() => {
+                        setOpenMenuMsgId(msg.id);
+                        setOpenReactMsgId(msg.id);
+                      }, 450);
+                      touchStartRef.current = { msgId: msg.id, x: t.clientX, y: t.clientY, timer };
+                    }}
+                    onTouchMove={(e) => {
+                      const s = touchStartRef.current;
+                      const t = e.touches[0];
+                      if (!s || !t || s.msgId !== msg.id) return;
+                      const dx = t.clientX - s.x;
+                      const dy = Math.abs(t.clientY - s.y);
+                      if (Math.abs(dx) > 10 || dy > 10) {
+                        if (s.timer) {
+                          clearTimeout(s.timer);
+                          s.timer = null;
+                        }
+                      }
+                      if (dx > 12 && dy < 24) {
+                        setSwipeState({ msgId: msg.id, dx });
+                      }
+                    }}
+                    onTouchEnd={() => {
+                      const s = touchStartRef.current;
+                      if (s?.timer) clearTimeout(s.timer);
+                      if (swipeState?.msgId === msg.id && swipeState.dx >= 52) {
+                        setReplyTo(conversation.id, msg);
+                      }
+                      setSwipeState(null);
+                      touchStartRef.current = null;
+                    }}
+                    onDoubleClick={() => {
+                      if (msg.unsentAt || msg.decryptError) return;
+                      toggleReaction(conversation.id, msg.id, "❤️");
+                    }}
+                    onClick={() => {
+                      if (selectedIds.length > 0) return;
+                      const now = Date.now();
+                      if (lastTapRef.current?.msgId === msg.id && now - lastTapRef.current.at < 280) {
+                        if (!msg.unsentAt && !msg.decryptError) {
+                          toggleReaction(conversation.id, msg.id, "❤️");
+                        }
+                        lastTapRef.current = null;
+                      } else {
+                        lastTapRef.current = { msgId: msg.id, at: now };
+                      }
+                    }}
+                  >
+                    {isSwiping && (
+                      <span
+                        className="pointer-events-none absolute -left-8 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center bg-[#8B7CFF]/20 text-[#8B7CFF]"
+                        aria-hidden="true"
+                      >
+                        <Reply className="w-3.5 h-3.5" />
+                      </span>
+                    )}
                     {(() => {
                       const isBigEmoji =
                         !msg.unsentAt &&
@@ -1048,7 +1281,7 @@ export function ChatThreadView({
                           onClick={() => {
                             if (selectedIds.length > 0) toggleSelect(msg.id);
                           }}
-                          className={`chat-message transition ${
+                          className={`chat-message ${groupCornerClass} transition ${
                             isBigEmoji
                               ? "!bg-transparent !shadow-none !p-1 !text-[2.6rem] !leading-tight"
                               : isFramelessKlipy
@@ -1082,10 +1315,14 @@ export function ChatThreadView({
                       {msg.unsentAt ? (
                         <span className="text-xs">Message unsent</span>
                       ) : msg.decryptError ? (
-                        <span className="text-xs italic opacity-85 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowRecoveryModal(true)}
+                          className="text-[12px] italic opacity-75 flex items-center gap-1.5 text-left cursor-pointer hover:opacity-100"
+                        >
                           <Lock className="w-3 h-3 shrink-0" />
-                          <span>Encrypted on another device (key unavailable)</span>
-                        </span>
+                          <span>Encrypted before this device was linked</span>
+                        </button>
                       ) : editingMsg?.id === msg.id ? (
                         <div className="space-y-1.5 min-w-[180px]">
                           <textarea
@@ -1341,6 +1578,19 @@ export function ChatThreadView({
                                   <span>Edit</span>
                                 </button>
                               )}
+                              {!msg.decryptError && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setForwardingMsg(msg);
+                                    setOpenMenuMsgId(null);
+                                  }}
+                                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer text-left"
+                                >
+                                  <Forward className="w-3.5 h-3.5 opacity-75" />
+                                  <span>Forward</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={async () => {
@@ -1512,7 +1762,87 @@ export function ChatThreadView({
         onOpenSearch={() => setThreadSearchOpen(true)}
         onOpenMedia={onToggleDetails}
         droppedPayload={droppedPayload}
+        keyboardOpen={keyboardOpen}
       />
+
+      {/* Forward Message Picker Modal */}
+      {forwardingMsg && (
+        <div className="fixed inset-0 z-[95] bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] shadow-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-[#F3F5F7]">Forward message</h4>
+              <button
+                type="button"
+                onClick={() => setForwardingMsg(null)}
+                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] cursor-pointer"
+                aria-label="Close forward modal"
+              >
+                <X className="w-4 h-4 text-slate-400" />
+              </button>
+            </div>
+            <div className="max-h-64 overflow-y-auto space-y-1">
+              {conversations
+                .filter((c) => c.id !== conversation.id && !c.me.isArchived)
+                .map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={async () => {
+                      const targetId = c.id;
+                      const payload = forwardingMsg.decrypted || {};
+                      setForwardingMsg(null);
+                      const ok = await sendMessage(targetId, payload, {
+                        type: forwardingMsg.type === "REVIEW_REQUEST" ? "TEXT" : forwardingMsg.type,
+                        articleId: forwardingMsg.articleId,
+                      });
+                      if (ok) toast.success(`Forwarded to ${getConversationTitle(c, meId)}`);
+                    }}
+                    className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-[#1C222B] text-left text-xs cursor-pointer"
+                  >
+                    <PresenceAvatar
+                      name={getConversationTitle(c, meId)}
+                      isGroup={c.type === "GROUP"}
+                      size="sm"
+                    />
+                    <span className="font-semibold text-slate-800 dark:text-[#F3F5F7] truncate">
+                      {getConversationTitle(c, meId)}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Linked Devices & Encrypted Recovery Key Modal */}
+      {showRecoveryModal && (
+        <div className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-md max-h-[86dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-white dark:bg-[#101318] border border-slate-200 dark:border-[#2A313B] shadow-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-[#2A313B] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#35C98A]" />
+                <h4 className="text-sm font-bold text-slate-900 dark:text-[#F3F5F7]">
+                  Linked Devices &amp; Recovery
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRecoveryModal(false)}
+                className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] cursor-pointer"
+                aria-label="Close linked devices modal"
+              >
+                <X className="w-4 h-4 text-slate-400" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <LinkedDevicesPanel
+                focusMode="recovery"
+                onRecovered={() => setShowRecoveryModal(false)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

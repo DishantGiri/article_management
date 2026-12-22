@@ -4,7 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
 import {
+  Camera,
   Paperclip,
+  Plus,
   Smile,
   Mic,
   Send,
@@ -61,6 +63,7 @@ interface ChatComposerProps {
   onOpenSearch?: () => void;
   onOpenMedia?: () => void;
   droppedPayload?: ChatComposerDropPayload | null;
+  keyboardOpen?: boolean;
 }
 
 export default function ChatComposer({
@@ -68,6 +71,7 @@ export default function ChatComposer({
   onOpenSearch,
   onOpenMedia,
   droppedPayload,
+  keyboardOpen = false,
 }: ChatComposerProps) {
   const { data: session } = useSession();
   const meId = session?.user?.id ? String(session.user.id) : null;
@@ -98,6 +102,7 @@ export default function ChatComposer({
 
   const [pickerTab, setPickerTab] = useState<PickerTab | null>(null);
   const [showVoice, setShowVoice] = useState(false);
+  const [showAttachSheet, setShowAttachSheet] = useState(false);
   const [showArticlePicker, setShowArticlePicker] = useState<"article" | "review" | null>(null);
   const [articleQuery, setArticleQuery] = useState("");
   const [articleResults, setArticleResults] = useState<
@@ -119,6 +124,10 @@ export default function ChatComposer({
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const docInputRef = useRef<HTMLInputElement | null>(null);
   const isComposingRef = useRef(false);
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pickedMentionsRef = useRef<Map<string, string>>(new Map());
@@ -898,6 +907,98 @@ export default function ChatComposer({
         </div>
       )}
 
+      {/* Material Design Attachment Bottom Sheet (Mobile) / Popover (Desktop) */}
+      {showAttachSheet && (
+        <>
+          <div
+            className="fixed inset-0 z-[85] bg-black/45 md:hidden"
+            onClick={() => setShowAttachSheet(false)}
+          />
+          <div
+            className="fixed inset-x-0 bottom-0 z-[86] rounded-t-3xl md:absolute md:inset-auto md:bottom-full md:left-2.5 md:mb-2 md:w-[300px] md:rounded-2xl border shadow-2xl p-4 md:p-3 chat-picker-reveal"
+            style={{
+              backgroundColor: "var(--chat-panel, #ffffff)",
+              borderColor: "var(--chat-line, #e2e8f0)",
+              color: "var(--chat-text, #1e1d29)",
+              paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
+            }}
+          >
+            <div className="md:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mb-3" />
+            <div className="grid grid-cols-4 gap-2 text-center">
+              {[
+                {
+                  id: "camera",
+                  label: "Camera",
+                  icon: Camera,
+                  tint: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
+                  onClick: () => cameraInputRef.current?.click(),
+                },
+                {
+                  id: "gallery",
+                  label: "Gallery",
+                  icon: ImageIcon,
+                  tint: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+                  onClick: () => galleryInputRef.current?.click(),
+                },
+                {
+                  id: "video",
+                  label: "Video",
+                  icon: Film,
+                  tint: "bg-purple-500/15 text-purple-600 dark:text-purple-400",
+                  onClick: () => videoInputRef.current?.click(),
+                },
+                {
+                  id: "document",
+                  label: "Document",
+                  icon: FileText,
+                  tint: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+                  onClick: () => docInputRef.current?.click(),
+                },
+                {
+                  id: "gif",
+                  label: "GIF",
+                  icon: Film,
+                  tint: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
+                  onClick: () => setPickerTab("gifs"),
+                },
+                {
+                  id: "sticker",
+                  label: "Sticker",
+                  icon: Sticker,
+                  tint: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
+                  onClick: () => setPickerTab("stickers"),
+                },
+                {
+                  id: "article",
+                  label: "Article",
+                  icon: ClipboardCheck,
+                  tint: "bg-teal-500/15 text-teal-600 dark:text-teal-400",
+                  onClick: () => setShowArticlePicker("article"),
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setShowAttachSheet(false);
+                      item.onClick();
+                    }}
+                    className="flex flex-col items-center gap-1.5 py-2 rounded-2xl hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer min-h-[64px]"
+                  >
+                    <span className={`w-11 h-11 rounded-2xl flex items-center justify-center ${item.tint}`}>
+                      <Icon className="w-5 h-5" />
+                    </span>
+                    <span className="text-[11px] font-medium">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+
       {/* Voice Recorder or Multiline Composer */}
       {showVoice ? (
         <VoiceRecorder
@@ -908,7 +1009,13 @@ export default function ChatComposer({
           }}
         />
       ) : (
-        <div className="flex items-end gap-1.5">
+        <div
+          className="flex items-end gap-1.5"
+          style={{
+            paddingBottom: keyboardOpen ? "0px" : "env(safe-area-inset-bottom, 0px)",
+          }}
+        >
+          {/* Hidden specialized file inputs */}
           <input
             ref={fileInputRef}
             type="file"
@@ -918,167 +1025,218 @@ export default function ChatComposer({
               const f = e.target.files?.[0];
               if (f) {
                 const mime = f.type || "application/octet-stream";
-                if (mime.startsWith("image/")) {
-                  stageImageFile(f, f.name, mime);
-                } else {
-                  handleUploadFile(f, f.name, mime);
-                }
+                if (mime.startsWith("image/")) stageImageFile(f, f.name, mime);
+                else handleUploadFile(f, f.name, mime);
               }
               e.target.value = "";
             }}
           />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            className="hidden"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) stageImageFile(f, f.name, f.type || "image/jpeg");
+              e.target.value = "";
+            }}
+          />
+          <input
+            ref={galleryInputRef}
+            type="file"
+            className="hidden"
+            accept="image/*"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) stageImageFile(f, f.name, f.type || "image/jpeg");
+              e.target.value = "";
+            }}
+          />
+          <input
+            ref={videoInputRef}
+            type="file"
+            className="hidden"
+            accept="video/*"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleUploadFile(f, f.name, f.type || "video/mp4");
+              e.target.value = "";
+            }}
+          />
+          <input
+            ref={docInputRef}
+            type="file"
+            className="hidden"
+            accept=".pdf,.txt,.csv,.doc,.docx,application/pdf"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleUploadFile(f, f.name, f.type || "application/octet-stream");
+              e.target.value = "";
+            }}
+          />
 
-          <div className="flex items-center shrink-0 gap-0.5">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
-              style={{ color: "var(--chat-muted, #64748b)" }}
-              title="Attach file"
-              aria-label="Attach file"
-            >
-              <Paperclip className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPickerTab((cur) => (cur === "emojis" ? null : "emojis"))}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
-              style={{ color: pickerTab === "emojis" ? "var(--chat-accent)" : "var(--chat-muted, #64748b)" }}
-              title="Emoji picker"
-              aria-label="Emoji picker"
-            >
-              <Smile className="w-4 h-4" />
-            </button>
+          {/* Compact + button (opens MD3 bottom sheet on mobile, popover on desktop) */}
+          <button
+            type="button"
+            onClick={() => setShowAttachSheet((v) => !v)}
+            className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition shrink-0"
+            style={{
+              backgroundColor: showAttachSheet ? "var(--chat-accent)" : "var(--chat-soft, transparent)",
+              color: showAttachSheet ? "var(--chat-on-accent, #ffffff)" : "var(--chat-muted, #64748b)",
+            }}
+            title="Attach media or share article"
+            aria-label="Add attachment"
+          >
+            <Plus className={`w-5 h-5 md:w-4 md:h-4 transition-transform duration-150 ${showAttachSheet ? "rotate-45" : ""}`} />
+          </button>
+
+          {/* Desktop-only quick GIF button (on mobile, lives in + sheet to keep bar spacious) */}
+          {!text.trim() && (
             <button
               type="button"
               onClick={() => setPickerTab((cur) => (cur === "gifs" ? null : "gifs"))}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              className="hidden sm:flex w-9 h-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition shrink-0"
               style={{ color: pickerTab === "gifs" || pickerTab === "stickers" || pickerTab === "memes" ? "var(--chat-accent)" : "var(--chat-muted, #64748b)" }}
               title="GIFs, stickers & memes (KLIPY)"
               aria-label="GIFs, stickers and memes picker"
             >
               <Film className="w-4 h-4" />
             </button>
-          </div>
+          )}
 
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={text}
-            onCompositionStart={() => {
-              isComposingRef.current = true;
+          {/* Pill-shaped auto-growing input container (16px font prevents iOS Safari auto-zoom) */}
+          <div
+            className="flex-1 min-w-0 flex items-end rounded-[24px] border transition-shadow focus-within:ring-2 focus-within:ring-[var(--chat-accent,#8B7CFF)]/40"
+            style={{
+              backgroundColor: "var(--chat-soft, #f1f5f9)",
+              borderColor: "var(--chat-line, #e2e8f0)",
             }}
-            onCompositionEnd={() => {
-              isComposingRef.current = false;
-            }}
-            onPaste={(e) => {
-              // Support pasted screenshots & copied images via clipboardData.items AND clipboardData.files
-              const items = Array.from(e.clipboardData.items || []);
-              const imageItem = items.find((item) => item.kind === "file" && item.type.startsWith("image/"));
-              if (imageItem) {
-                const imgFile = imageItem.getAsFile();
-                if (imgFile) {
+          >
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                isComposingRef.current = false;
+              }}
+              onPaste={(e) => {
+                const items = Array.from(e.clipboardData.items || []);
+                const imageItem = items.find((item) => item.kind === "file" && item.type.startsWith("image/"));
+                if (imageItem) {
+                  const imgFile = imageItem.getAsFile();
+                  if (imgFile) {
+                    e.preventDefault();
+                    stageImageFile(imgFile, imgFile.name || "", imgFile.type || "image/png");
+                    return;
+                  }
+                }
+                const file = e.clipboardData.files?.[0];
+                if (file) {
                   e.preventDefault();
-                  stageImageFile(imgFile, imgFile.name || "", imgFile.type || "image/png");
-                  return;
+                  const mime = file.type || "application/octet-stream";
+                  if (mime.startsWith("image/")) stageImageFile(file, file.name, mime);
+                  else handleUploadFile(file, file.name, mime);
                 }
-              }
-              const file = e.clipboardData.files?.[0];
-              if (file) {
-                e.preventDefault();
-                const mime = file.type || "application/octet-stream";
-                if (mime.startsWith("image/")) {
-                  stageImageFile(file, file.name, mime);
+              }}
+              onChange={(e) => {
+                const val = e.target.value;
+                setDraft(conversationId, val);
+                updateMentionMatch(val, e.target.selectionStart);
+                if (val.trim()) {
+                  sendTyping(conversationId, true);
+                  scheduleStopTyping();
                 } else {
-                  handleUploadFile(file, file.name, mime);
+                  if (typingStopTimerRef.current) {
+                    clearTimeout(typingStopTimerRef.current);
+                    typingStopTimerRef.current = null;
+                  }
+                  sendTyping(conversationId, false);
                 }
-              }
-            }}
-            onChange={(e) => {
-              const val = e.target.value;
-              setDraft(conversationId, val);
-              updateMentionMatch(val, e.target.selectionStart);
-              if (val.trim()) {
-                sendTyping(conversationId, true);
-                scheduleStopTyping();
-              } else {
+              }}
+              onClick={(e) => {
+                updateMentionMatch(e.currentTarget.value, e.currentTarget.selectionStart);
+              }}
+              onKeyUp={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                  updateMentionMatch(e.currentTarget.value, e.currentTarget.selectionStart);
+                }
+              }}
+              onBlur={() => {
+                setMentionMatch(null);
                 if (typingStopTimerRef.current) {
                   clearTimeout(typingStopTimerRef.current);
                   typingStopTimerRef.current = null;
                 }
                 sendTyping(conversationId, false);
-              }
-            }}
-            onClick={(e) => {
-              updateMentionMatch(e.currentTarget.value, e.currentTarget.selectionStart);
-            }}
-            onKeyUp={(e) => {
-              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                updateMentionMatch(e.currentTarget.value, e.currentTarget.selectionStart);
-              }
-            }}
-            onBlur={() => {
-              setMentionMatch(null);
-              if (typingStopTimerRef.current) {
-                clearTimeout(typingStopTimerRef.current);
-                typingStopTimerRef.current = null;
-              }
-              sendTyping(conversationId, false);
-            }}
-            onKeyDown={(e) => {
-              if (isComposingRef.current) return;
-              if (mentionMatch && matchingMentions.length > 0 && !isSlashOpen) {
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setMentionIndex((i) => (i + 1) % matchingMentions.length);
-                  return;
+              }}
+              onKeyDown={(e) => {
+                if (isComposingRef.current) return;
+                if (mentionMatch && matchingMentions.length > 0 && !isSlashOpen) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setMentionIndex((i) => (i + 1) % matchingMentions.length);
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setMentionIndex((i) => (i - 1 + matchingMentions.length) % matchingMentions.length);
+                    return;
+                  }
+                  if (e.key === "Enter" || e.key === "Tab") {
+                    e.preventDefault();
+                    insertMention(matchingMentions[mentionIndex] || matchingMentions[0]);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setMentionMatch(null);
+                    return;
+                  }
                 }
-                if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setMentionIndex((i) => (i - 1 + matchingMentions.length) % matchingMentions.length);
-                  return;
+                if (isSlashOpen && matchingCommands.length > 0) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setSlashIndex((i) => (i + 1) % matchingCommands.length);
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setSlashIndex((i) => (i - 1 + matchingCommands.length) % matchingCommands.length);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setDraft(conversationId, "");
+                    return;
+                  }
                 }
-                if (e.key === "Enter" || e.key === "Tab") {
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  insertMention(matchingMentions[mentionIndex] || matchingMentions[0]);
-                  return;
+                  handleSendText();
                 }
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  setMentionMatch(null);
-                  return;
-                }
-              }
-              if (isSlashOpen && matchingCommands.length > 0) {
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setSlashIndex((i) => (i + 1) % matchingCommands.length);
-                  return;
-                }
-                if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setSlashIndex((i) => (i - 1 + matchingCommands.length) % matchingCommands.length);
-                  return;
-                }
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  setDraft(conversationId, "");
-                  return;
-                }
-              }
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSendText();
-              }
-            }}
-            placeholder="Write a message..."
-            style={{
-              backgroundColor: "var(--chat-soft, #f1f5f9)",
-              borderColor: "var(--chat-line, #e2e8f0)",
-              color: "var(--chat-text, #1e1d29)",
-            }}
-            className="flex-1 min-h-[38px] max-h-[140px] resize-none rounded-[22px] px-4 py-2 text-[14px] leading-snug border placeholder:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--chat-accent,#8B7CFF)]/40"
-          />
+              }}
+              placeholder="Message..."
+              style={{
+                color: "var(--chat-text, #1e1d29)",
+              }}
+              className="flex-1 min-w-0 min-h-[42px] md:min-h-[38px] max-h-[126px] resize-none bg-transparent pl-4 pr-1 py-2.5 md:py-2 text-[16px] md:text-[14.5px] leading-snug placeholder:opacity-60 focus:outline-none transition-[height] duration-150"
+            />
+            <button
+              type="button"
+              onClick={() => setPickerTab((cur) => (cur === "emojis" ? null : "emojis"))}
+              className="w-10 h-10 md:w-9 md:h-9 mr-0.5 mb-0.5 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition shrink-0"
+              style={{ color: pickerTab === "emojis" ? "var(--chat-accent)" : "var(--chat-muted, #64748b)" }}
+              title="Emoji picker"
+              aria-label="Emoji picker"
+            >
+              <Smile className="w-5 h-5 md:w-4 md:h-4" />
+            </button>
+          </div>
 
           {text.trim() || pendingArticleShare || stagedImage ? (
             <button
@@ -1089,10 +1247,10 @@ export default function ChatComposer({
                 backgroundColor: "var(--chat-accent, #8B7CFF)",
                 color: "var(--chat-on-accent, #ffffff)",
               }}
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 hover:opacity-90 transition shadow-xs"
+              className="w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 hover:opacity-90 active:scale-95 transition-transform shadow-xs"
               aria-label="Send message"
             >
-              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-5 h-5 md:w-4 md:h-4" />}
             </button>
           ) : (
             <button
@@ -1102,11 +1260,11 @@ export default function ChatComposer({
                 backgroundColor: "var(--chat-soft, #f1f5f9)",
                 color: "var(--chat-text, #334155)",
               }}
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer hover:opacity-85 transition"
+              className="w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer hover:opacity-85 active:scale-95 transition"
               title="Record voice note"
               aria-label="Record voice note"
             >
-              <Mic className="w-4 h-4" />
+              <Mic className="w-5 h-5 md:w-4 md:h-4" />
             </button>
           )}
         </div>

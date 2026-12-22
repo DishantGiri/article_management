@@ -16,6 +16,7 @@ import {
   Trash2,
   RefreshCw,
   Info,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useChat } from "@/context/ChatContext";
@@ -40,6 +41,7 @@ import {
 } from "@/lib/chat/theme";
 import ChatWallpaperLayer, { loadPrivateWallpaperPhotoUrl } from "./ChatWallpaperLayer";
 import WallpaperPhotoCropper from "./WallpaperPhotoCropper";
+import LinkedDevicesPanel from "./LinkedDevicesPanel";
 
 interface ChatAppearancePanelProps {
   conversationId: string | null;
@@ -258,6 +260,7 @@ export default function ChatAppearancePanel({
   const [wallTab, setWallTab] = useState<"builtin" | "photos">("builtin");
   const [removeOverrideOnSave, setRemoveOverrideOnSave] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [panelTab, setPanelTab] = useState<"appearance" | "devices">("appearance");
   const [showCustomColors, setShowCustomColors] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -422,11 +425,15 @@ export default function ChatAppearancePanel({
             <Palette className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-bold leading-tight truncate">Chat appearance</h3>
+            <h3 className="text-sm font-bold leading-tight truncate">
+              {panelTab === "devices" ? "Linked devices & backup" : "Chat appearance"}
+            </h3>
             <p className="text-[11px] text-slate-500 dark:text-[#A3ACB8] truncate">
-              {scope === "conversation"
-                ? "Shared with everyone in this chat."
-                : "Only you can see your default theme."}
+              {panelTab === "devices"
+                ? "Manage authorized browsers and encrypted recovery keys."
+                : scope === "conversation"
+                  ? "Shared with everyone in this chat."
+                  : "Only you can see your default theme."}
             </p>
           </div>
         </div>
@@ -441,6 +448,43 @@ export default function ChatAppearancePanel({
           </button>
         )}
       </div>
+
+      {/* Section switcher: Appearance / Linked Devices */}
+      <div className="px-4 pt-2.5 pb-1 shrink-0">
+        <div className="grid grid-cols-2 p-1 rounded-full bg-slate-100 dark:bg-[#1C222B] border border-slate-200/80 dark:border-[#2A313B]">
+          <button
+            type="button"
+            onClick={() => setPanelTab("appearance")}
+            className={`py-1.5 px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              panelTab === "appearance"
+                ? "bg-white dark:bg-[#15191F] text-slate-900 dark:text-[#F3F5F7] shadow-xs"
+                : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span>Appearance</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanelTab("devices")}
+            className={`py-1.5 px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              panelTab === "devices"
+                ? "bg-white dark:bg-[#15191F] text-slate-900 dark:text-[#F3F5F7] shadow-xs"
+                : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Linked Devices</span>
+          </button>
+        </div>
+      </div>
+
+      {panelTab === "devices" ? (
+        <div className="flex-1 overflow-y-auto px-4 py-3">
+          <LinkedDevicesPanel />
+        </div>
+      ) : (
+        <>
 
       {/* All chats / This chat segmented switch */}
       {conversationId && (
@@ -1108,6 +1152,8 @@ export default function ChatAppearancePanel({
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

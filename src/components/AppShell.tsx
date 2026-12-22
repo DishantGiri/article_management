@@ -16,10 +16,12 @@ interface AppShellProps {
 export default function AppShell({ children, initialSession }: AppShellProps) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
-  const { isOpen: isChatOpen, isMinimized: isChatMinimized } = useChat();
+  const { isOpen: isChatOpen, isMinimized: isChatMinimized, activeConversationId } = useChat();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const manualCollapsedRef = useRef<boolean>(false);
-  const isChatViewActive = Boolean(pathname?.startsWith("/messages")) || (isChatOpen && !isChatMinimized);
+  const isMessagesRoute = Boolean(pathname?.startsWith("/messages"));
+  const isChatViewActive = isMessagesRoute || (isChatOpen && !isChatMinimized);
+  const isMobileFullScreenChat = isMessagesRoute && Boolean(activeConversationId);
 
   useEffect(() => {
     try {
@@ -83,14 +85,14 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
       )}
       <main
         className={`flex-1 min-w-0 transition-all duration-200 ${
-          pathname?.startsWith("/messages")
-            ? "h-[100dvh] overflow-hidden"
+          isMessagesRoute
+            ? "h-[var(--chat-vv-height,100dvh)] overflow-hidden"
             : "min-h-screen overflow-y-auto overflow-x-clip"
         } ${
           showSidebar
             ? isSidebarCollapsed
-              ? "pt-16 lg:pt-0 ml-0 lg:ml-20"
-              : "pt-16 lg:pt-0 ml-0 lg:ml-64"
+              ? `${isMobileFullScreenChat ? "pt-0" : "pt-16"} lg:pt-0 ml-0 lg:ml-20`
+              : `${isMobileFullScreenChat ? "pt-0" : "pt-16"} lg:pt-0 ml-0 lg:ml-64`
             : ""
         }`}
         suppressHydrationWarning

@@ -304,3 +304,145 @@ export async function decryptBinaryBytes(
   );
   return new Blob([plain], { type: mimeType });
 }
+
+// =========================================================================
+// Multi-Device Encrypted Key Backup & Recovery (PBKDF2-SHA-256 + AES-GCM-256)
+// Server strictly receives ciphertext, salt, IV, and iteration count.
+// =========================================================================
+
+export const BACKUP_KDF_ITERATIONS = 310_000;
+
+export function generateRecoveryKeyString(): string {
+  // 24 unambiguous alphanumeric chars grouped as XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  let raw = "";
+  for (let i = 0; i < 24; i++) {
+    raw += alphabet[bytes[i] % alphabet.length];
+  }
+  return raw.match(/.{1,4}/g)!.join("-");
+}
+
+function normalizePassphrase(input: string): string {
+  return input.trim().replace(/\s+/g, " ");
+}
+
+async function deriveBackupKey(
+  passphrase: string,
+  salt: Uint8Array<ArrayBuffer>,
+  iterations: number
+): Promise<CryptoKey> {
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(normalizePassphrase(passphrase)),
+    "PBKDF2",
+    false,
+    ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+export async function exportAllCachedRoomKeys(): Promise<Record<string, string>> {
+  return openCryptoDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const out: Record<string, string> = {};
+        const tx = db.transaction(STORE_ROOM_KEYS, "readonly");
+        const req = tx.objectStore(STORE_ROOM_KEYS).openCursor();
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) {
+            resolve(out);
+            return;
+          }
+          const val = cursor.value as { cacheKey?: string; rawBase64?: string };
+          if (val?.cacheKey && val?.rawBase64) {
+            out[val.cacheKey] = val.rawBase64;
+          }
+          cursor.continue();
+        };
+        req.onerror = () => reject(req.error);
+      })
+  );
+}
+
+export async function importRoomKeysBulk(entries: Record<string, string>): Promise<number> {
+  const pairs = Object.entries(entries).filter(
+    ([k, v]) => k.includes(":v") && typeof v === "string" && v.length > 0
+  );
+  if (pairs.length === 0) return 0;
+  return openCryptoDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_ROOM_KEYS, "readwrite");
+        const store = tx.objectStore(STORE_ROOM_KEYS);
+        for (const [cacheKey, rawBase64] of pairs) {
+          const sepIdx = cacheKey.lastIndexOf(":v");
+          const conversationId = cacheKey.slice(0, sepIdx);
+          const keyVersion = Math.max(1, Number(cacheKey.slice(sepIdx + 2)) || 1);
+          store.put({ cacheKey, conversationId, keyVersion, rawBase64 });
+        }
+        tx.oncomplete = () => resolve(pairs.length);
+        tx.onerror = () => reject(tx.error);
+      })
+  );
+}
+
+export interface EncryptedKeyBackupPayload {
+  salt: string;
+  iv: string;
+  ciphertext: string;
+  iterations: number;
+  keyCount: number;
+}
+
+export async function encryptKeyBackup(
+  passphrase: string,
+  roomKeys: Record<string, string>,
+  iterations = BACKUP_KDF_ITERATIONS
+): Promise<EncryptedKeyBackupPayload> {
+  if (normalizePassphrase(passphrase).length < 8) {
+    throw new Error("Recovery key must be at least 8 characters.");
+  }
+  const salt = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(16)));
+  const iv = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(12)));
+  const key = await deriveBackupKey(passphrase, salt, iterations);
+  const body = JSON.stringify({ v: 1, roomKeys, exportedAt: new Date().toISOString() });
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(body)
+  );
+  return {
+    salt: bufToBase64(salt),
+    iv: bufToBase64(iv),
+    ciphertext: bufToBase64(encrypted),
+    iterations,
+    keyCount: Object.keys(roomKeys).length,
+  };
+}
+
+export async function decryptKeyBackup(
+  passphrase: string,
+  backup: { salt: string; iv: string; ciphertext: string; iterations: number }
+): Promise<Record<string, string>> {
+  const salt = base64ToBytes(backup.salt);
+  const iv = base64ToBytes(backup.iv);
+  const key = await deriveBackupKey(passphrase, salt, backup.iterations || BACKUP_KDF_ITERATIONS);
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    base64ToBytes(backup.ciphertext)
+  );
+  const parsed = JSON.parse(new TextDecoder().decode(plain)) as { roomKeys?: Record<string, string> };
+  if (!parsed || typeof parsed.roomKeys !== "object" || !parsed.roomKeys) {
+    throw new Error("Invalid backup payload");
+  }
+  return parsed.roomKeys;
+}

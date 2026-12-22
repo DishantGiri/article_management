@@ -797,6 +797,24 @@ body {
   font-display: swap;
 }
 
+/* Mobile keyboard & full-screen viewport lock (eliminates white gap behind soft keyboard) */
+html.chat-viewport-lock,
+html.chat-viewport-lock body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  height: 100%;
+  background-color: #FFFFFF;
+}
+html.dark.chat-viewport-lock,
+html.dark.chat-viewport-lock body {
+  background-color: #0B0D10;
+}
+
+.mobile-chat-grid {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
 .chat-root {
   color: var(--chat-text);
   background: var(--chat-panel);
@@ -811,6 +829,8 @@ body {
   position: relative;
   isolation: isolate;
   container-type: size;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   transition: background-color 180ms ease;
 }
 .chat-timeline::before {
@@ -827,22 +847,47 @@ body {
   transition: opacity 180ms ease;
 }
 .chat-message {
-  padding: 7px 13px;
-  font: 400 var(--chat-size, 15px) / 1.38 var(--chat-font, "DM Sans", "Inter", system-ui, sans-serif);
+  padding: 10px 14px;
+  font: 400 max(15px, var(--chat-size, 15px)) / 1.42 var(--chat-font, "DM Sans", "Inter", system-ui, sans-serif);
   overflow-wrap: anywhere;
+  word-break: break-word;
   white-space: pre-wrap;
   background: var(--chat-in);
   color: var(--chat-on-in);
-  border-radius: min(var(--chat-radius, 18px), 20px);
-  border-bottom-left-radius: min(6px, var(--chat-radius, 18px));
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  border-radius: min(var(--chat-radius, 20px), 22px);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   transition: background-color 160ms ease, color 160ms ease, border-radius 160ms ease;
 }
 .chat-message.outgoing {
-  border-radius: min(var(--chat-radius, 18px), 20px);
-  border-bottom-right-radius: min(6px, var(--chat-radius, 18px));
   color: var(--chat-on-out);
   background: var(--chat-out);
+}
+/* Grouped message adjoining corner softening (Messenger / WhatsApp style) */
+.chat-message.grp-first:not(.outgoing) {
+  border-bottom-left-radius: 6px;
+}
+.chat-message.grp-mid:not(.outgoing) {
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+.chat-message.grp-last:not(.outgoing) {
+  border-top-left-radius: 6px;
+}
+.chat-message.grp-single:not(.outgoing) {
+  border-bottom-left-radius: 6px;
+}
+.chat-message.outgoing.grp-first {
+  border-bottom-right-radius: 6px;
+}
+.chat-message.outgoing.grp-mid {
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+.chat-message.outgoing.grp-last {
+  border-top-right-radius: 6px;
+}
+.chat-message.outgoing.grp-single {
+  border-bottom-right-radius: 6px;
 }
 .chat-message.unsent {
   background: var(--chat-soft);
@@ -853,7 +898,8 @@ body {
 }
 @media (max-width: 650px) {
   .chat-timeline::before {
-    background-size: max(100%, 80cqh) 100%;
+    background-size: cover;
+    background-position: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

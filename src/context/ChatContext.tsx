@@ -131,6 +131,7 @@ export interface ChatContextValue {
   markVisibleSeen: (convId: string, messageIds: string[]) => Promise<void>;
   sendTyping: (convId: string, isTyping: boolean) => void;
   getRoomKey: (convId: string, keyVersion?: number) => Promise<string | null>;
+  retryDecryptAll: () => Promise<number>;
   setIsExpanded: (expanded: boolean) => void;
   // Chat appearance preferences (per-user, per-conversation override -> workspace default -> app default)
   defaultAppearance: ChatAppearanceConfig;
@@ -879,6 +880,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               return { ...prev, [convId]: next };
             });
           } else if (type === "CHAT_CONVERSATION_UPDATED" || type === "CHAT_MEMBER_UPDATED") {
+            refreshConversations();
+          } else if (type === "CHAT_DEVICE_LINKED") {
+            const devLabel = String(payload?.data?.deviceLabel || "New device");
+            const devId = String(payload?.data?.deviceId || "");
+            if (devId && devId !== deviceId) {
+              toast(`New device signed in: ${devLabel}`, { icon: "🔐" });
+            }
+            refreshConversations();
+          } else if (type === "CHAT_DEVICE_UPDATED") {
             refreshConversations();
           } else if (type === "CHAT_APPEARANCE_UPDATED") {
             const { scopeKey, config, animateWallpapers: nextMotion, floatingPrefs: nextFloating } = payload?.data || {};
@@ -1631,6 +1641,28 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [conversations]
   );
 
+  // Re-attempt decryption across all loaded conversations after device approval or recovery key restore
+  const retryDecryptAll = useCallback(async (): Promise<number> => {
+    let recoveredCount = 0;
+    const entries = Object.entries(messagesByConv);
+    for (const [convId, list] of entries) {
+      if (!list.some((m) => m.decryptError && !m.unsentAt)) continue;
+      const updated = await Promise.all(
+        list.map(async (m) => {
+          if (!m.decryptError || m.unsentAt) return m;
+          const next = await decryptOne(m);
+          if (!next.decryptError) recoveredCount += 1;
+          return next;
+        })
+      );
+      setMessagesByConv((prev) => ({
+        ...prev,
+        [convId]: updated,
+      }));
+    }
+    return recoveredCount;
+  }, [messagesByConv, decryptOne]);
+
   const hasAppearanceOverride = useCallback(
     (convId: string) => Boolean(convId && appearanceOverrides[convId]),
     [appearanceOverrides]
@@ -1832,6 +1864,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     markVisibleSeen,
     sendTyping,
     getRoomKey,
+    retryDecryptAll,
     setIsExpanded,
     defaultAppearance,
     appearanceOverrides,

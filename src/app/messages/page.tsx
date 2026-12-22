@@ -19,6 +19,7 @@ import { useChat } from "@/context/ChatContext";
 import { ChatThreadView, ChatDetailsDrawer } from "@/components/chat/ChatPanel";
 import ChatAppearancePanel from "@/components/chat/ChatAppearancePanel";
 import { PresenceAvatar, TypingDots } from "@/components/chat/TypingIndicator";
+import { useVisualViewport } from "@/hooks/chat/useVisualViewport";
 import type { ChatConversationSummary } from "@/lib/chat/types";
 
 interface ChatUserOption {
@@ -170,9 +171,36 @@ export default function MessagesPage() {
   }, [conversations, filter, search, meId]);
 
   const activeConv = conversations.find((c) => c.id === activeConversationId) || null;
+  const vv = useVisualViewport(true);
+  const [isMobileScreen, setIsMobileScreen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobileScreen(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const mobileFullScreenActive = isMobileScreen && Boolean(activeConv);
 
   return (
-    <div className="h-[calc(100dvh-4rem)] lg:h-[100dvh] flex flex-col bg-[#FAF9F5] dark:bg-[#0B0D10] overflow-hidden">
+    <div
+      className={`flex flex-col bg-[#FAF9F5] dark:bg-[#0B0D10] overflow-hidden ${
+        mobileFullScreenActive
+          ? "fixed inset-x-0 z-40"
+          : "h-[calc(var(--chat-vv-height,100dvh)-4rem)] lg:h-[100dvh]"
+      }`}
+      style={
+        mobileFullScreenActive
+          ? {
+              top: `${vv.offsetTop}px`,
+              height: `${vv.height}px`,
+            }
+          : undefined
+      }
+    >
       {/* Top Bar (hidden on mobile when a conversation is open to prevent stacked headers) */}
       <div
         className={`${
@@ -478,13 +506,14 @@ export default function MessagesPage() {
         </section>
 
         {/* Center Fluid Thread */}
-        <section className={`${activeConv ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0`}>
+        <section className={`${activeConv ? "flex" : "hidden md:flex"} flex-1 flex-col min-w-0 min-h-0 h-full overflow-hidden`}>
           {activeConv ? (
             <ChatThreadView
               conversation={activeConv}
               showBack={true}
               isWallpaperVisible={!showAppearance}
               jumpRequest={jumpRequest}
+              keyboardOpen={vv.keyboardOpen}
               onBack={() => setActiveConversation(null)}
               onToggleDetails={() => {
                 setShowAppearance(false);
