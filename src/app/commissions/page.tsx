@@ -17,6 +17,7 @@ import {
   Pill,
   ShoppingBag,
   Plus,
+  Calculator,
   RefreshCw,
   X,
   Calendar,
@@ -52,6 +53,7 @@ import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton, FilterSegmentedTabs } from "@/components/SearchFilterBar";
+import CommissionTestModal from "@/components/CommissionTestModal";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import {
@@ -260,6 +262,7 @@ export default function CommissionsPage() {
 
   // Modal: Record Sale (Works for both specific product or any product selector)
   const [isRecordSaleModalOpen, setIsRecordSaleModalOpen] = useState(false);
+  const [isTestCalcOpen, setIsTestCalcOpen] = useState(false);
   const [selectedProductForSale, setSelectedProductForSale] = useState<ProductCommissionRow | null>(null);
   const [modalProductId, setModalProductId] = useState<string>("");
   const [modalSaleType, setModalSaleType] = useState<"FIRST_SALE" | "RESALE" | "REDIRECT">("FIRST_SALE");
@@ -1532,6 +1535,22 @@ export default function CommissionsPage() {
               </Link>
             </div>
 
+            {/* Dry-Run Test Calculator (Never saves to DB) */}
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsTestCalcOpen(true);
+                  handleRecordSaleProductSearch("");
+                }}
+                className="px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-[#F4B740] text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+                title="Test commission calculation without saving to database"
+              >
+                <Calculator className="w-4 h-4" />
+                <span>Test Commission</span>
+              </button>
+            )}
+
             {/* Record Sale Action */}
             {isSuperAdmin && (
               <button
@@ -2725,6 +2744,14 @@ export default function CommissionsPage() {
       )}
 
       {/* ─── MODAL: RECORD COMMISSION SALE ───────────────────────────── */}
+      <CommissionTestModal
+        open={isTestCalcOpen}
+        onClose={() => setIsTestCalcOpen(false)}
+        productOptions={productSelectOptions}
+        onSearchChange={handleRecordSaleProductSearch}
+        searchLoading={loadingRecordSaleOptions}
+      />
+
       {isRecordSaleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 max-w-xl sm:max-w-2xl w-full shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">

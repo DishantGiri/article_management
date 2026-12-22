@@ -1277,6 +1277,7 @@ async function createCommissionSaleForProduct(params: {
   writerLeftCompany?: boolean;
   isRedirect?: boolean;
   allowMultipleFirstSales?: boolean;
+  dryRun?: boolean;
   createdById: string | null;
 }) {
   const {
@@ -1289,6 +1290,7 @@ async function createCommissionSaleForProduct(params: {
     writerLeftCompany,
     isRedirect,
     allowMultipleFirstSales,
+    dryRun,
     createdById,
   } = params;
 
@@ -1374,7 +1376,7 @@ async function createCommissionSaleForProduct(params: {
     : "FIRST_SALE";
 
   // 2. Resolve category key according to Site configuration (falls back to product category if site allows both)
-  const { categoryKey: catKey } = resolveSiteProductCategory(
+  const { categoryKey: catKey, categoryName: resolvedCatName, enforcedBySite } = resolveSiteProductCategory(
     product.category?.name,
     product.site?.categories
   );
@@ -1523,6 +1525,63 @@ async function createCommissionSaleForProduct(params: {
   const status = paymentStatus === "PAID" || (!hasAnyPayableRole && partyAmount > 0) ? "PAID" : "PENDING";
   const paidAt = status === "PAID" ? new Date() : null;
 
+  const computedNotes =
+    notes?.trim() ||
+    (isRedirectSale
+      ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) — Linker +50% bonus, normal other commissions`
+      : null);
+
+  // Strict DRY-RUN simulation: returns exact calculated breakdown without saving anything to the database or invalidating caches
+  if (dryRun) {
+    const preview = {
+      dryRun: true as const,
+      productId: product.id,
+      productName: product.name,
+      siteId: product.siteId,
+      siteName: product.site?.name || "Unknown Site",
+      productCategoryName: product.category?.name || "Uncategorized",
+      resolvedCategoryName: resolvedCatName,
+      categoryKey: catKey,
+      enforcedBySite,
+      saleType: type,
+      resolvedBaseType: baseLookupType,
+      isRedirect: isRedirectSale,
+      isAlreadyFirstSold,
+      wasAutoReclassified: !canRecordFirst && (saleType === "FIRST_SALE" || requestedRedirectBase === "FIRST_SALE"),
+      rateType: setting?.rateType || "FIXED",
+      standardTotal,
+      redirectBonus: isRedirectSale ? redirectBonus : 0,
+      amount,
+      writerId: writer?.id || null,
+      writerName: writer?.name || (isWriterLeft ? "Departed Writer" : "Unassigned"),
+      writerAmount,
+      writerLeftCompany: isWriterLeft,
+      writerToPartyFund: Boolean(writer?.commissionToPartyFund),
+      writerTransferredToParty,
+      linkerId: linker && linker.role !== "PRODUCT_RESEARCHER" ? linker.id : null,
+      linkerName: linker && linker.role !== "PRODUCT_RESEARCHER" ? linker.name : "Unassigned",
+      linkerAmount: linker && linker.role !== "PRODUCT_RESEARCHER" ? linkerAmount : 0,
+      linkerBaseAmount: baseLinkerAmount,
+      linkerTransferred,
+      teamLeadId,
+      teamLeadName,
+      tlAmount,
+      tlTransferred,
+      seoAmount,
+      bonusAmount,
+      basePartyAmount,
+      partyAmount,
+      paymentStatus: status,
+      notes: computedNotes,
+    };
+    return {
+      dryRun: true as const,
+      preview,
+      message: "Simulation complete — nothing was saved to the database.",
+      status: 200 as const,
+    };
+  }
+
   const createdSale = await prisma.commissionSale.create({
     data: {
       productId: product.id,
@@ -1597,6 +1656,7 @@ export async function POST(req: NextRequest) {
       writerLeftCompany,
       isRedirect,
       allowMultipleFirstSales,
+      dryRun,
     } = body;
 
     if (!productId) {
@@ -1613,11 +1673,20 @@ export async function POST(req: NextRequest) {
       writerLeftCompany,
       isRedirect,
       allowMultipleFirstSales,
+      dryRun: dryRun === true,
       createdById: session.user.id ? String(session.user.id) : null,
     });
 
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+
+    if ("dryRun" in result && result.dryRun) {
+      return NextResponse.json({
+        dryRun: true,
+        message: result.message,
+        preview: result.preview,
+      });
     }
 
     return NextResponse.json({
