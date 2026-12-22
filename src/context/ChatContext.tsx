@@ -728,14 +728,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 body: JSON.stringify({ messageIds: [rawMsg.id], kind: "DELIVERED" }),
               }).catch(() => {});
 
+              const isSystemEvent = Boolean(dec.decrypted?.systemEvent);
               const convMeta = conversations.find((c) => c.id === convId);
               const isMuted = convMeta?.me?.isMuted;
               const isMentioned = Boolean(
                 dec.decrypted?.mentions?.some((m) => m === userId || m === "everyone")
               );
 
-              // Play real-time message pop sound for non-muted incoming messages (or when mentioned)
-              if (!isMuted || isMentioned) {
+              // Play real-time message pop sound for non-muted incoming messages (skip subtle theme change notices)
+              if (!isSystemEvent && (!isMuted || isMentioned)) {
                 playMessagePopSound();
               }
 
@@ -745,7 +746,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 document.visibilityState === "visible";
 
               // Immediately bump unread count optimistically for instant badge feedback
-              if (!isVisibleHere) {
+              if (!isVisibleHere && !isSystemEvent) {
                 setConversations((prev) =>
                   prev.map((c) =>
                     c.id === convId
@@ -755,7 +756,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 );
               }
 
-              if (!isVisibleHere && (!isMuted || isMentioned)) {
+              if (!isVisibleHere && !isSystemEvent && (!isMuted || isMentioned)) {
                 toast(isMentioned ? `${rawMsg.senderName || "Someone"} mentioned you` : "New message", {
                   icon: isMentioned ? "@" : "💬",
                 });

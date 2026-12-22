@@ -21,6 +21,7 @@ import {
   Minimize2,
   MoreHorizontal,
   MoreVertical,
+  Palette,
   Pin,
   Plus,
   Reply,
@@ -967,6 +968,20 @@ export function ChatThreadView({
                   </div>
                 )}
 
+                {msg.decrypted?.systemEvent === "THEME_CHANGED" ? (
+                  <div id={`chat-msg-${msg.id}`} className="flex items-center justify-center my-2 px-4">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium backdrop-blur-xs border shadow-xs text-center ${
+                        chatThemeResolved.dark
+                          ? "bg-black/45 text-white/90 border-white/15"
+                          : "bg-white/85 text-slate-700 border-black/10"
+                      }`}
+                    >
+                      <Palette className="w-3 h-3 shrink-0" style={{ color: "var(--chat-accent)" }} />
+                      <span>{msg.decrypted.text}</span>
+                    </span>
+                  </div>
+                ) : (
                 <div
                   id={`chat-msg-${msg.id}`}
                   className={`relative flex flex-col group ${isMine ? "items-end" : "items-start"} ${
@@ -1395,6 +1410,7 @@ export function ChatThreadView({
                     )}
                   </div>
                 </div>
+                )}
               </React.Fragment>
             );
           })

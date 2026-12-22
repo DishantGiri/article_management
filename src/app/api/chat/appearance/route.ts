@@ -1,13 +1,129 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedChatUser, requireConversationMember } from "@/lib/chat/server";
-import { CHAT_APPEARANCE_DEFAULTS, cleanChatAppearance, type ChatAppearanceConfig } from "@/lib/chat/theme";
+import { getAuthenticatedChatUser, requireConversationMember, getActiveMemberUserIds, emitChatEventToMembers } from "@/lib/chat/server";
+import { ANIMATED_WALLPAPER_MAP, CHAT_APPEARANCE_DEFAULTS, cleanChatAppearance, isAnimatedWallpaperId, type ChatAppearanceConfig } from "@/lib/chat/theme";
 import { sendRealtimeNotification } from "@/lib/notifier";
 
 const DEFAULT_SCOPE_KEY = "DEFAULT";
 const GLOBAL_MOTION_SCOPE_KEY = "GLOBAL_MOTION";
 const FLOATING_PREFS_SCOPE_KEY = "FLOATING_PREFS";
+const SHARED_THEME_USER_ID = "SHARED";
 const CONV_PREFIX = "CONV:";
+
+function stripPrivatePhoto(cfg: ChatAppearanceConfig): ChatAppearanceConfig {
+  return {
+    ...cfg,
+    wall: cfg.wall === "photo" ? "Plain" : cfg.wall,
+    photoId: null,
+  };
+}
+
+function describeThemeChanges(
+  actorName: string,
+  prev: ChatAppearanceConfig | null,
+  next: ChatAppearanceConfig
+): string {
+  const base = prev || CHAT_APPEARANCE_DEFAULTS;
+  const changes: string[] = [];
+
+  if (next.theme !== base.theme) {
+    changes.push(`theme to ${next.theme}`);
+  }
+  if (next.wall !== base.wall) {
+    const wallLabel = isAnimatedWallpaperId(next.wall)
+      ? ANIMATED_WALLPAPER_MAP.get(next.wall)?.title || next.wall
+      : next.wall;
+    changes.push(`wallpaper to ${wallLabel}`);
+  }
+  if (next.font !== base.font) {
+    changes.push(`font to ${next.font}`);
+  }
+  if (next.size !== base.size) {
+    changes.push(`text size to ${next.size} px`);
+  }
+  if (next.radius !== base.radius) {
+    changes.push(`bubble shape to ${next.radius} px`);
+  }
+  if (next.mode !== base.mode) {
+    changes.push(`mode to ${next.mode}`);
+  }
+  if (
+    JSON.stringify(next.light) !== JSON.stringify(base.light) ||
+    JSON.stringify(next.dark) !== JSON.stringify(base.dark)
+  ) {
+    changes.push("custom colors");
+  }
+
+  if (changes.length === 0) {
+    return `${actorName} updated the chat theme`;
+  }
+  if (changes.length === 1) {
+    return `${actorName} changed the ${changes[0]}`;
+  }
+  const last = changes.pop();
+  return `${actorName} changed the ${changes.join(", ")} and ${last}`;
+}
+
+async function postThemeSystemMessage(
+  conversationId: string,
+  senderId: string,
+  senderName: string,
+  text: string
+) {
+  const payload = {
+    text,
+    systemEvent: "THEME_CHANGED" as const,
+  };
+  const now = new Date();
+  const created = await prisma.chatMessage.create({
+    data: {
+      conversationId,
+      senderId,
+      clientTxnId: `theme_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      type: "TEXT",
+      keyVersion: 1,
+      ciphertext: JSON.stringify(payload),
+      iv: "PLAIN",
+    },
+    include: { reactions: true, receipts: true, media: true },
+  });
+
+  await prisma.chatConversation.update({
+    where: { id: conversationId },
+    data: { lastMessageAt: now },
+  });
+
+  const memberIds = await getActiveMemberUserIds(conversationId);
+  await emitChatEventToMembers(memberIds, {
+    type: "CHAT_MESSAGE_CREATED",
+    conversationId,
+    senderId,
+    data: {
+      message: {
+        id: created.id,
+        conversationId: created.conversationId,
+        senderId: created.senderId,
+        senderName,
+        senderImage: null,
+        clientTxnId: created.clientTxnId,
+        type: created.type,
+        keyVersion: created.keyVersion,
+        ciphertext: created.ciphertext,
+        iv: created.iv,
+        replyToId: null,
+        articleId: null,
+        isPinned: false,
+        pinnedAt: null,
+        editedAt: null,
+        unsentAt: null,
+        createdAt: created.createdAt.toISOString(),
+        reactions: [],
+        receipts: [],
+        media: [],
+      },
+    },
+  });
+}
 
 const DEFAULT_FLOATING_PREFS = {
   enabled: true,
@@ -94,18 +210,45 @@ export async function GET() {
   }
 
   try {
-    const rows = await prisma.chatAppearancePreference.findMany({
-      where: {
-        userId: me.id,
-        workspace: me.workspace,
-      },
-      select: {
-        scopeKey: true,
-        configJson: true,
-        version: true,
-        updatedAt: true,
-      },
-    });
+    const [rows, memberships] = await Promise.all([
+      prisma.chatAppearancePreference.findMany({
+        where: {
+          userId: me.id,
+          workspace: me.workspace,
+        },
+        select: {
+          scopeKey: true,
+          configJson: true,
+          version: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.chatMember.findMany({
+        where: {
+          userId: me.id,
+          leftAt: null,
+          removedAt: null,
+        },
+        select: { conversationId: true },
+      }),
+    ]);
+
+    const convScopeKeys = memberships.map((m) => `${CONV_PREFIX}${m.conversationId}`);
+    const sharedRows =
+      convScopeKeys.length > 0
+        ? await prisma.chatAppearancePreference.findMany({
+            where: {
+              userId: SHARED_THEME_USER_ID,
+              workspace: me.workspace,
+              scopeKey: { in: convScopeKeys },
+            },
+            select: {
+              scopeKey: true,
+              configJson: true,
+              version: true,
+            },
+          })
+        : [];
 
     let defaultConfig: ChatAppearanceConfig = { ...CHAT_APPEARANCE_DEFAULTS };
     let defaultVersion = 0;
@@ -113,6 +256,20 @@ export async function GET() {
     let floatingPrefs = { ...DEFAULT_FLOATING_PREFS };
     const overrides: Record<string, { config: ChatAppearanceConfig; version: number }> = {};
 
+    // First apply shared conversation themes visible to all members
+    for (const sRow of sharedRows) {
+      if (sRow.scopeKey.startsWith(CONV_PREFIX)) {
+        const convId = sRow.scopeKey.slice(CONV_PREFIX.length);
+        if (convId) {
+          overrides[convId] = {
+            config: stripPrivatePhoto(parseConfigJson(sRow.configJson)),
+            version: sRow.version,
+          };
+        }
+      }
+    }
+
+    // Then overlay the user's own personal defaults, motion prefs, and private photo overrides
     for (const row of rows) {
       if (row.scopeKey === FLOATING_PREFS_SCOPE_KEY) {
         try {
@@ -141,7 +298,25 @@ export async function GET() {
       } else if (row.scopeKey.startsWith(CONV_PREFIX)) {
         const convId = row.scopeKey.slice(CONV_PREFIX.length);
         if (convId) {
-          overrides[convId] = { config: parsed, version: row.version };
+          // If the user has a personal uploaded photo for this conversation, keep it overlaid on top of the shared theme
+          if (parsed.wall === "photo" && parsed.photoId) {
+            const sharedBase = overrides[convId]?.config || parsed;
+            overrides[convId] = {
+              config: {
+                ...sharedBase,
+                wall: "photo",
+                photoId: parsed.photoId,
+                focalX: parsed.focalX,
+                focalY: parsed.focalY,
+                intensity: parsed.intensity,
+                dim: parsed.dim,
+                brightness: parsed.brightness,
+              },
+              version: Math.max(overrides[convId]?.version || 0, row.version),
+            };
+          } else if (!overrides[convId]) {
+            overrides[convId] = { config: parsed, version: row.version };
+          }
         }
       }
     }
@@ -296,9 +471,119 @@ export async function PUT(req: NextRequest) {
   }
 
   const scopeKey = scope === "conversation" ? `${CONV_PREFIX}${conversationId}` : DEFAULT_SCOPE_KEY;
-  const configJson = JSON.stringify(cleanConfig);
 
   try {
+    if (scope === "conversation" && conversationId) {
+      const isPrivatePhoto = cleanConfig.wall === "photo" && Boolean(cleanConfig.photoId);
+
+      // If the user selected a personal photo, save it ONLY to their own private account (never shared!)
+      if (isPrivatePhoto) {
+        await prisma.chatAppearancePreference.upsert({
+          where: {
+            userId_workspace_scopeKey: {
+              userId: me.id,
+              workspace: me.workspace,
+              scopeKey,
+            },
+          },
+          create: {
+            userId: me.id,
+            workspace: me.workspace,
+            scopeKey,
+            configJson: JSON.stringify(cleanConfig),
+            version: 1,
+          },
+          update: {
+            configJson: JSON.stringify(cleanConfig),
+            version: { increment: 1 },
+          },
+        });
+      } else {
+        // User switched back to a built-in/shared wallpaper — clear their personal photo override for this chat
+        await prisma.chatAppearancePreference.deleteMany({
+          where: {
+            userId: me.id,
+            workspace: me.workspace,
+            scopeKey,
+          },
+        });
+      }
+
+      // Fetch previous shared theme for diff description
+      const existingShared = await prisma.chatAppearancePreference.findUnique({
+        where: {
+          userId_workspace_scopeKey: {
+            userId: SHARED_THEME_USER_ID,
+            workspace: me.workspace,
+            scopeKey,
+          },
+        },
+        select: { configJson: true },
+      });
+      const prevSharedConfig = existingShared ? stripPrivatePhoto(parseConfigJson(existingShared.configJson)) : null;
+
+      // Shared config NEVER stores any personal photoId
+      const sharedConfig = isPrivatePhoto
+        ? { ...(prevSharedConfig || stripPrivatePhoto(cleanConfig)), theme: cleanConfig.theme, mode: cleanConfig.mode, font: cleanConfig.font, size: cleanConfig.size, radius: cleanConfig.radius, light: cleanConfig.light, dark: cleanConfig.dark }
+        : stripPrivatePhoto(cleanConfig);
+
+      const savedShared = await prisma.chatAppearancePreference.upsert({
+        where: {
+          userId_workspace_scopeKey: {
+            userId: SHARED_THEME_USER_ID,
+            workspace: me.workspace,
+            scopeKey,
+          },
+        },
+        create: {
+          userId: SHARED_THEME_USER_ID,
+          workspace: me.workspace,
+          scopeKey,
+          configJson: JSON.stringify(sharedConfig),
+          version: 1,
+        },
+        update: {
+          configJson: JSON.stringify(sharedConfig),
+          version: { increment: 1 },
+        },
+        select: {
+          scopeKey: true,
+          version: true,
+        },
+      });
+
+      // Notify ALL active members in real time so User B updates live without refreshing!
+      const memberIds = await getActiveMemberUserIds(conversationId);
+      await Promise.all(
+        memberIds.map((uid) =>
+          emitAppearanceUpdated(
+            uid,
+            savedShared.scopeKey,
+            savedShared.version,
+            uid === me.id && isPrivatePhoto ? cleanConfig : sharedConfig
+          )
+        )
+      );
+
+      // Post Messenger-style system notice pill inside the conversation for visible shared changes
+      const sharedChanged =
+        !prevSharedConfig || JSON.stringify(prevSharedConfig) !== JSON.stringify(sharedConfig);
+      if (sharedChanged) {
+        const noticeText = describeThemeChanges(me.name, prevSharedConfig, sharedConfig);
+        await postThemeSystemMessage(conversationId, me.id, me.name, noticeText);
+      }
+
+      return NextResponse.json({
+        ok: true,
+        scope,
+        conversationId,
+        config: isPrivatePhoto ? cleanConfig : sharedConfig,
+        version: savedShared.version,
+      });
+    }
+
+    // "All chats" default stays strictly personal to the current user
+    const configJson = JSON.stringify(cleanConfig);
     const saved = await prisma.chatAppearancePreference.upsert({
       where: {
         userId_workspace_scopeKey: {
@@ -329,7 +614,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       scope,
-      conversationId: scope === "conversation" ? conversationId : null,
+      conversationId: null,
       config: cleanConfig,
       version: saved.version,
     });
@@ -364,13 +649,20 @@ export async function DELETE(req: NextRequest) {
   try {
     await prisma.chatAppearancePreference.deleteMany({
       where: {
-        userId: me.id,
+        userId: { in: [me.id, SHARED_THEME_USER_ID] },
         workspace: me.workspace,
         scopeKey,
       },
     });
 
-    await emitAppearanceUpdated(me.id, scopeKey, 0, null);
+    const memberIds = await getActiveMemberUserIds(conversationId);
+    await Promise.all(memberIds.map((uid) => emitAppearanceUpdated(uid, scopeKey, 0, null)));
+    await postThemeSystemMessage(
+      conversationId,
+      me.id,
+      me.name,
+      `${me.name} reset the chat theme to default`
+    );
 
     return NextResponse.json({
       ok: true,

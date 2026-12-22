@@ -424,7 +424,9 @@ export default function ChatAppearancePanel({
           <div className="min-w-0">
             <h3 className="text-sm font-bold leading-tight truncate">Chat appearance</h3>
             <p className="text-[11px] text-slate-500 dark:text-[#A3ACB8] truncate">
-              Only you can see this background.
+              {scope === "conversation"
+                ? "Shared with everyone in this chat."
+                : "Only you can see your default theme."}
             </p>
           </div>
         </div>
