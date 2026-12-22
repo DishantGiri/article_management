@@ -8,8 +8,56 @@ import type React from "react";
 
 export type ChatThemeName = "Iris" | "Lagoon" | "Pine" | "Rose" | "Amber" | "Slate";
 export type ChatThemeMode = "Light" | "Dark" | "System";
-export type ChatWallpaperName = "Peaks" | "Waves" | "Bloom" | "Orbit" | "Plain";
+export type ChatStaticWallpaperName = "Peaks" | "Waves" | "Bloom" | "Orbit" | "Plain";
+export type ChatAnimatedWallpaperId =
+  | "phewa"
+  | "aurora"
+  | "sakura"
+  | "mustang"
+  | "koi"
+  | "monsoon"
+  | "paper"
+  | "fireflies"
+  | "jellies"
+  | "dunes"
+  | "lanterns"
+  | "citrus";
+export type ChatWallpaperName = ChatStaticWallpaperName | ChatAnimatedWallpaperId | "photo";
 export type ChatFontName = "DM Sans" | "Nunito" | "Lora" | "DM Mono" | "System";
+
+export interface AnimatedWallpaperEntry {
+  id: ChatAnimatedWallpaperId;
+  title: string;
+  theme: "light" | "dark";
+  description: string;
+  stillUrl: string;
+  animatedUrl: string;
+}
+
+const ANIMATED_PACK_BASE = "/Animated-Chat-Wallpapers/Chat-Wallpapers";
+
+export const ANIMATED_WALLPAPERS: AnimatedWallpaperEntry[] = [
+  { id: "phewa", title: "Phewa at Dawn", theme: "light", description: "Painted boats drift across the sunrise on Phewa Lake.", stillUrl: `${ANIMATED_PACK_BASE}/still/phewa.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/phewa.svg` },
+  { id: "aurora", title: "Aurora Pines", theme: "dark", description: "Two curtains of polar light glide above a pine forest.", stillUrl: `${ANIMATED_PACK_BASE}/still/aurora.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/aurora.svg` },
+  { id: "sakura", title: "Sakura Letters", theme: "light", description: "Pale petals float between arching cherry branches.", stillUrl: `${ANIMATED_PACK_BASE}/still/sakura.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/sakura.svg` },
+  { id: "mustang", title: "Mustang Balloons", theme: "light", description: "Striped balloons rise and settle above the copper valley.", stillUrl: `${ANIMATED_PACK_BASE}/still/mustang.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/mustang.svg` },
+  { id: "koi", title: "Lotus Pond", theme: "light", description: "Three koi glide among floating lily pads and lotus flowers.", stillUrl: `${ANIMATED_PACK_BASE}/still/koi.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/koi.svg` },
+  { id: "monsoon", title: "Kathmandu Rain", theme: "dark", description: "Fine rain passes over pagoda roofs and glowing windows.", stillUrl: `${ANIMATED_PACK_BASE}/still/monsoon.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/monsoon.svg` },
+  { id: "paper", title: "Paper Post", theme: "light", description: "Folded paper planes bob along a looping flight path.", stillUrl: `${ANIMATED_PACK_BASE}/still/paper.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/paper.svg` },
+  { id: "fireflies", title: "Firefly Trail", theme: "dark", description: "Golden fireflies hover above a winding forest path.", stillUrl: `${ANIMATED_PACK_BASE}/still/fireflies.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/fireflies.svg` },
+  { id: "jellies", title: "Jellyfish Drift", theme: "dark", description: "Translucent jellyfish float through shafts of blue light.", stillUrl: `${ANIMATED_PACK_BASE}/still/jellies.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/jellies.svg` },
+  { id: "dunes", title: "Saffron Wind", theme: "light", description: "Birds glide over amber dunes with ribbons of windblown sand.", stillUrl: `${ANIMATED_PACK_BASE}/still/dunes.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/dunes.svg` },
+  { id: "lanterns", title: "Lantern Valley", theme: "dark", description: "Warm paper lanterns rise slowly over a violet valley.", stillUrl: `${ANIMATED_PACK_BASE}/still/lanterns.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/lanterns.svg` },
+  { id: "citrus", title: "Citrus Garden", theme: "light", description: "Leaves sway and tiny white flowers drift past orange slices.", stillUrl: `${ANIMATED_PACK_BASE}/still/citrus.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/citrus.svg` },
+];
+
+export const ANIMATED_WALLPAPER_MAP = new Map<ChatAnimatedWallpaperId, AnimatedWallpaperEntry>(
+  ANIMATED_WALLPAPERS.map((entry) => [entry.id, entry])
+);
+
+export function isAnimatedWallpaperId(wall: string): wall is ChatAnimatedWallpaperId {
+  return ANIMATED_WALLPAPER_MAP.has(wall as ChatAnimatedWallpaperId);
+}
 
 export interface ChatCustomColors {
   bg?: string;
@@ -23,6 +71,11 @@ export interface ChatAppearanceConfig {
   mode: ChatThemeMode;
   wall: ChatWallpaperName;
   intensity: number; // 0..100
+  dim: number; // 0..80 (darkening overlay %)
+  brightness: number; // 50..130 (%)
+  photoId?: string | null; // Private user-owned asset ID when wall === "photo"
+  focalX?: number; // 0..1 normalized horizontal focal point
+  focalY?: number; // 0..1 normalized vertical focal point
   font: ChatFontName;
   size: number; // 13..24
   radius: number; // 4..26
@@ -40,7 +93,12 @@ export const CHAT_THEME_PALETTES: Record<ChatThemeName, [string, string, string,
 };
 
 export const CHAT_THEME_NAMES: ChatThemeName[] = ["Iris", "Lagoon", "Pine", "Rose", "Amber", "Slate"];
-export const CHAT_WALLPAPERS: ChatWallpaperName[] = ["Peaks", "Waves", "Bloom", "Orbit", "Plain"];
+export const CHAT_STATIC_WALLPAPERS: ChatStaticWallpaperName[] = ["Peaks", "Waves", "Bloom", "Orbit", "Plain"];
+export const CHAT_WALLPAPERS: ChatWallpaperName[] = [
+  ...CHAT_STATIC_WALLPAPERS,
+  ...ANIMATED_WALLPAPERS.map((w) => w.id),
+  "photo",
+];
 export const CHAT_MODES: ChatThemeMode[] = ["Light", "Dark", "System"];
 export const CHAT_FONTS: ChatFontName[] = ["DM Sans", "Nunito", "Lora", "DM Mono", "System"];
 
@@ -57,6 +115,11 @@ export const CHAT_APPEARANCE_DEFAULTS: ChatAppearanceConfig = {
   mode: "System",
   wall: "Peaks",
   intensity: 88,
+  dim: 0,
+  brightness: 100,
+  photoId: null,
+  focalX: 0.5,
+  focalY: 0.5,
   font: "DM Sans",
   size: 15,
   radius: 20,
@@ -65,7 +128,14 @@ export const CHAT_APPEARANCE_DEFAULTS: ChatAppearanceConfig = {
 };
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
+const PHOTO_ID_RE = /^[a-z0-9_-]{4,64}$/i;
 export const isValidHex = (v: unknown): v is string => typeof v === "string" && HEX_RE.test(v);
+
+function clampFloat(v: unknown, min: number, max: number, fallback: number): number {
+  const num = Number(v);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
 
 function clampInt(v: unknown, min: number, max: number, fallback: number): number {
   const num = Number(v);
@@ -104,11 +174,19 @@ export function cleanChatAppearance(input: unknown): ChatAppearanceConfig {
       ? (a.font as ChatFontName)
       : CHAT_APPEARANCE_DEFAULTS.font;
 
+  const photoId =
+    typeof a.photoId === "string" && PHOTO_ID_RE.test(a.photoId.trim()) ? a.photoId.trim() : null;
+
   return {
     theme,
     mode,
-    wall,
+    wall: wall === "photo" && !photoId ? "Plain" : wall,
     intensity: clampInt(a.intensity, 0, 100, CHAT_APPEARANCE_DEFAULTS.intensity),
+    dim: clampInt(a.dim, 0, 80, CHAT_APPEARANCE_DEFAULTS.dim),
+    brightness: clampInt(a.brightness, 50, 130, CHAT_APPEARANCE_DEFAULTS.brightness),
+    photoId,
+    focalX: Number(clampFloat(a.focalX, 0, 1, 0.5).toFixed(3)),
+    focalY: Number(clampFloat(a.focalY, 0, 1, 0.5).toFixed(3)),
     font,
     size: clampInt(a.size, 13, 24, CHAT_APPEARANCE_DEFAULTS.size),
     radius: clampInt(a.radius, 4, 26, CHAT_APPEARANCE_DEFAULTS.radius),
@@ -340,7 +418,11 @@ export function generateChatWallpaperSvg(config: unknown, systemDark = false): s
 
 export function getChatWallpaperDataUrl(config: unknown, systemDark = false): string {
   const clean = cleanChatAppearance(config);
-  if (clean.wall === "Plain") return "none";
+  if (clean.wall === "Plain" || clean.wall === "photo") return "none";
+  if (isAnimatedWallpaperId(clean.wall)) {
+    const entry = ANIMATED_WALLPAPER_MAP.get(clean.wall);
+    return entry ? `url("${entry.stillUrl}")` : "none";
+  }
   return `url("data:image/svg+xml,${encodeURIComponent(generateChatWallpaperSvg(clean, systemDark))}")`;
 }
 
@@ -349,12 +431,13 @@ export function getChatThemeStyleVars(
   systemDark = false
 ): { style: React.CSSProperties; resolved: ResolvedChatTheme } {
   const resolved = resolveChatTheme(config, systemDark);
-  const wallUrl = getChatWallpaperDataUrl(resolved.config, systemDark);
+  // Wallpaper rendering is now handled by the memoized <ChatWallpaperLayer /> component
+  // so typing/messaging/scrolling never regenerate SVG data URLs or restart animations.
   return {
     resolved,
     style: {
       ...resolved.vars,
-      "--chat-wall": wallUrl,
+      "--chat-wall": "none",
     } as React.CSSProperties,
   };
 }

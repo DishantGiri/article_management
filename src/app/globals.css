@@ -827,20 +827,20 @@ body {
   transition: opacity 180ms ease;
 }
 .chat-message {
-  padding: 10px 14px 9px;
-  font: 400 var(--chat-size, 15px) / 1.42 var(--chat-font, "DM Sans", "Inter", system-ui, sans-serif);
+  padding: 7px 13px;
+  font: 400 var(--chat-size, 15px) / 1.38 var(--chat-font, "DM Sans", "Inter", system-ui, sans-serif);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   background: var(--chat-in);
   color: var(--chat-on-in);
-  border-radius: var(--chat-radius, 20px);
-  border-bottom-left-radius: min(6px, var(--chat-radius, 20px));
-  box-shadow: 0 2px 5px rgba(33, 23, 61, 0.08), 0 1px 1px rgba(33, 23, 61, 0.05), inset 0 0 0 1px rgba(17, 13, 42, 0.06);
+  border-radius: min(var(--chat-radius, 18px), 20px);
+  border-bottom-left-radius: min(6px, var(--chat-radius, 18px));
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   transition: background-color 160ms ease, color 160ms ease, border-radius 160ms ease;
 }
 .chat-message.outgoing {
-  border-radius: var(--chat-radius, 20px);
-  border-bottom-right-radius: min(6px, var(--chat-radius, 20px));
+  border-radius: min(var(--chat-radius, 18px), 20px);
+  border-bottom-right-radius: min(6px, var(--chat-radius, 18px));
   color: var(--chat-on-out);
   background: var(--chat-out);
 }
@@ -859,7 +859,61 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .chat-timeline,
   .chat-timeline::before,
-  .chat-message {
+  .chat-message,
+  .chat-typing-dot {
     transition: none;
+    animation: none;
+  }
+}
+
+/* Messenger-style animated typing indicator dots */
+@keyframes chatTypingBounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.chat-typing-dot {
+  display: inline-block;
+  border-radius: 9999px;
+  background-color: currentColor;
+  animation: chatTypingBounce 1.25s infinite ease-in-out;
+}
+.chat-typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.chat-typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+/* Smooth reaction pop & picker panel reveal animations */
+@keyframes chatReactionPop {
+  0% { transform: scale(0.7); opacity: 0.4; }
+  65% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.chat-reaction-pop {
+  animation: chatReactionPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes chatPickerReveal {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.chat-picker-reveal {
+  animation: chatPickerReveal 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-reaction-pop,
+  .chat-picker-reveal {
+    animation: none;
   }
 }

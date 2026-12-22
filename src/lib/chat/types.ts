@@ -27,6 +27,16 @@ export interface DecryptedMessagePayload {
   replyPreview?: string;
   replySenderName?: string;
   gifId?: string;
+  // End-to-end encrypted KLIPY media metadata (server never inspects whether GIF, sticker, or meme)
+  mediaUrl?: string;
+  mediaPreviewUrl?: string;
+  mediaStillUrl?: string;
+  mediaTitle?: string;
+  mediaWidth?: number;
+  mediaHeight?: number;
+  mediaKind?: "gif" | "sticker" | "meme";
+  mediaProvider?: "KLIPY";
+  mediaSlug?: string;
   mentions?: string[];
   links?: string[];
 }
@@ -168,14 +178,28 @@ export const CHAT_SLASH_COMMANDS: ChatSlashCommand[] = [
     id: "gif",
     command: "/gif",
     label: "Insert GIF",
-    description: "Browse the local encrypted GIF collection",
+    description: "Search and send animated GIFs via KLIPY",
+    category: "media",
+  },
+  {
+    id: "sticker",
+    command: "/sticker",
+    label: "Insert sticker",
+    description: "Browse and send stickers via KLIPY",
+    category: "media",
+  },
+  {
+    id: "meme",
+    command: "/meme",
+    label: "Insert meme",
+    description: "Browse and send memes via KLIPY",
     category: "media",
   },
   {
     id: "emoji",
     command: "/emoji",
     label: "Insert emoji",
-    description: "Open the emoji picker",
+    description: "Open the native emoji picker",
     category: "media",
   },
   {

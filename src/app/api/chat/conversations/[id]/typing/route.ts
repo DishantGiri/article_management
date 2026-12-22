@@ -35,7 +35,7 @@ export async function POST(
       userId: me.id,
       userName: me.name,
       isTyping,
-      expiresAt: Date.now() + 4000,
+      expiresAt: Date.now() + 4500,
     },
   });
 

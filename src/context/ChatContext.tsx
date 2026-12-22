@@ -36,6 +36,11 @@ import {
   cleanChatAppearance,
   type ChatAppearanceConfig,
 } from "@/lib/chat/theme";
+import {
+  clearPrivateWallpaperPhotoCache,
+  evictPrivateWallpaperPhoto,
+} from "@/components/chat/ChatWallpaperLayer";
+import type { UploadedWallpaperPhoto } from "@/components/chat/WallpaperPhotoCropper";
 
 export interface PreviewChatAppearance {
   scope: "default" | "conversation";
@@ -48,6 +53,14 @@ export interface ShareArticleDraft {
   title: string;
   siteName?: string;
   status?: string;
+}
+
+export interface ChatDirectoryUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string | null;
+  image?: string | null;
 }
 
 export interface ChatContextValue {
@@ -70,6 +83,11 @@ export interface ChatContextValue {
   pendingArticleShare: ShareArticleDraft | null;
   typingByConv: Record<string, { userId: string; userName: string; expiresAt: number }[]>;
   connectionState: "connected" | "reconnecting" | "offline";
+  onlineUserIds: string[];
+  isUserOnline: (userId?: string | null) => boolean;
+  chatUsers: ChatDirectoryUser[];
+  loadingChatUsers: boolean;
+  refreshChatUsers: () => Promise<void>;
   openPanel: (convId?: string | null) => void;
   closePanel: () => void;
   minimizePanel: () => void;
@@ -118,6 +136,17 @@ export interface ChatContextValue {
   appearanceOverrides: Record<string, ChatAppearanceConfig>;
   previewAppearance: PreviewChatAppearance | null;
   systemDark: boolean;
+  // Separate master motion preference (per-chat overrides can NEVER bypass this)
+  animateWallpapers: boolean | null;
+  prefersReducedMotion: boolean;
+  dataSaverEnabled: boolean;
+  effectiveAllowMotion: boolean;
+  saveAnimateWallpapers: (enabled: boolean) => Promise<boolean>;
+  // Private custom background photos
+  chatPhotos: UploadedWallpaperPhoto[];
+  loadingChatPhotos: boolean;
+  refreshChatPhotos: () => Promise<void>;
+  deleteChatPhoto: (photoId: string) => Promise<boolean>;
   getResolvedAppearance: (convId?: string | null) => ChatAppearanceConfig;
   hasAppearanceOverride: (convId: string) => boolean;
   setPreviewAppearance: (preview: PreviewChatAppearance | null) => void;
@@ -171,12 +200,68 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [appearanceOverrides, setAppearanceOverrides] = useState<Record<string, ChatAppearanceConfig>>({});
   const [previewAppearance, setPreviewAppearance] = useState<PreviewChatAppearance | null>(null);
   const [systemDark, setSystemDark] = useState(false);
+  const [animateWallpapers, setAnimateWallpapers] = useState<boolean | null>(null);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [dataSaverEnabled, setDataSaverEnabled] = useState(false);
+  const [chatPhotos, setChatPhotos] = useState<UploadedWallpaperPhoto[]>([]);
+  const [loadingChatPhotos, setLoadingChatPhotos] = useState(false);
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [chatUsers, setChatUsers] = useState<ChatDirectoryUser[]>([]);
+  const [loadingChatUsers, setLoadingChatUsers] = useState(false);
 
   const roomKeyMemRef = useRef<Map<string, string>>(new Map());
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const prevUserIdRef = useRef<string | null>(null);
   const typingLastSentRef = useRef<Map<string, number>>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
+  const messageAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Preload & unlock the real-time chat message pop sound on first user gesture
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const audio = new Audio("/chisper-message-pop-638350.mp3");
+    audio.preload = "auto";
+    messageAudioRef.current = audio;
+
+    const unlock = () => {
+      audio
+        .play()
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          window.removeEventListener("click", unlock);
+          window.removeEventListener("keydown", unlock);
+          window.removeEventListener("pointerdown", unlock);
+        })
+        .catch(() => {
+          // Will retry on next user gesture
+        });
+    };
+
+    window.addEventListener("click", unlock);
+    window.addEventListener("keydown", unlock);
+    window.addEventListener("pointerdown", unlock);
+    return () => {
+      window.removeEventListener("click", unlock);
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("pointerdown", unlock);
+      messageAudioRef.current = null;
+    };
+  }, []);
+
+  const playMessagePopSound = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const soundEnabled = localStorage.getItem("notif_sound_enabled") !== "false";
+    if (!soundEnabled) return;
+    const rawVol = localStorage.getItem("notif_sound_volume");
+    const vol = rawVol !== null ? parseFloat(rawVol) : 0.8;
+    const safeVol = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.8;
+
+    const audio = messageAudioRef.current || new Audio("/chisper-message-pop-638350.mp3");
+    audio.volume = safeVol;
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+  }, []);
 
   // Clear local crypto store and appearance preferences on sign-out / account switch
   useEffect(() => {
@@ -190,10 +275,80 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       setDefaultAppearance({ ...CHAT_APPEARANCE_DEFAULTS });
       setAppearanceOverrides({});
       setPreviewAppearance(null);
+      setAnimateWallpapers(null);
+      setChatPhotos([]);
+      setOnlineUserIds([]);
+      setChatUsers([]);
+      clearPrivateWallpaperPhotoCache();
       clearChatCryptoStore();
     }
     prevUserIdRef.current = userId;
   }, [userId]);
+
+  // Listen to live OS prefers-reduced-motion changes & Network Information Save-Data flag
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (mq) {
+      setPrefersReducedMotion(mq.matches);
+      const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; addEventListener?: (t: string, cb: () => void) => void; removeEventListener?: (t: string, cb: () => void) => void } }).connection;
+    if (!conn) return;
+    setDataSaverEnabled(Boolean(conn.saveData));
+    const onChange = () => setDataSaverEnabled(Boolean(conn.saveData));
+    conn.addEventListener?.("change", onChange);
+    return () => conn.removeEventListener?.("change", onChange);
+  }, []);
+
+  const refreshChatPhotos = useCallback(async () => {
+    if (!userId) return;
+    setLoadingChatPhotos(true);
+    try {
+      const res = await fetch("/api/chat/wallpapers/photos");
+      if (!res.ok) return;
+      const data = await res.json();
+      setChatPhotos(Array.isArray(data?.photos) ? data.photos : []);
+    } catch {
+      // Silent fallback
+    } finally {
+      setLoadingChatPhotos(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (status === "authenticated" && userId) {
+      refreshChatPhotos();
+    }
+  }, [status, userId, refreshChatPhotos]);
+
+  const refreshChatUsers = useCallback(async () => {
+    if (!userId) return;
+    setLoadingChatUsers(true);
+    try {
+      const res = await fetch("/api/chat/users");
+      if (!res.ok) return;
+      const data = await res.json();
+      const list: ChatDirectoryUser[] = Array.isArray(data?.users) ? data.users : [];
+      setChatUsers(list.filter((u) => u.id !== userId));
+    } catch {
+      // Silent fallback
+    } finally {
+      setLoadingChatUsers(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (status === "authenticated" && userId) {
+      refreshChatUsers();
+    }
+  }, [status, userId, refreshChatUsers]);
 
   // Listen to OS/browser color-scheme preference for "System" chat mode
   useEffect(() => {
@@ -213,6 +368,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const data = await res.json();
       if (data?.defaultConfig) {
         setDefaultAppearance(cleanChatAppearance(data.defaultConfig));
+      }
+      if (typeof data?.animateWallpapers === "boolean" || data?.animateWallpapers === null) {
+        setAnimateWallpapers(data.animateWallpapers);
       }
       if (data?.overrides && typeof data.overrides === "object") {
         const next: Record<string, ChatAppearanceConfig> = {};
@@ -507,16 +665,20 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 body: JSON.stringify({ messageIds: [rawMsg.id], kind: "DELIVERED" }),
               }).catch(() => {});
 
-              // Suppress alerts for messages already visible in focused active thread
+              const convMeta = conversations.find((c) => c.id === convId);
+              const isMuted = convMeta?.me?.isMuted;
+
+              // Play real-time message pop sound for non-muted incoming messages
+              if (!isMuted) {
+                playMessagePopSound();
+              }
+
+              // Suppress toast alerts for messages already visible in focused active thread
               const isVisibleHere =
                 (isOpen && !isMinimized && activeConversationId === convId) &&
                 document.visibilityState === "visible";
-              if (!isVisibleHere) {
-                const convMeta = conversations.find((c) => c.id === convId);
-                const isMuted = convMeta?.me?.isMuted;
-                if (!isMuted) {
-                  toast("New message", { icon: "💬" });
-                }
+              if (!isVisibleHere && !isMuted) {
+                toast("New message", { icon: "💬" });
               }
             }
             refreshConversations();
@@ -597,6 +759,22 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
                 return { ...m, receipts: updated };
               }),
             }));
+          } else if (type === "CHAT_PRESENCE_SNAPSHOT") {
+            const ids = Array.isArray(payload?.data?.onlineUserIds)
+              ? payload.data.onlineUserIds.map((x: unknown) => String(x)).filter(Boolean)
+              : [];
+            setOnlineUserIds(Array.from(new Set(ids)));
+          } else if (type === "CHAT_PRESENCE_UPDATE") {
+            const targetId = String(payload?.data?.userId || "");
+            const online = Boolean(payload?.data?.online);
+            if (targetId) {
+              setOnlineUserIds((prev) => {
+                const set = new Set(prev);
+                if (online) set.add(targetId);
+                else set.delete(targetId);
+                return Array.from(set);
+              });
+            }
           } else if (type === "CHAT_TYPING" && convId) {
             const { userId: tUid, userName: tName, isTyping, expiresAt } = payload.data || {};
             if (tUid === userId) return;
@@ -608,8 +786,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           } else if (type === "CHAT_CONVERSATION_UPDATED" || type === "CHAT_MEMBER_UPDATED") {
             refreshConversations();
           } else if (type === "CHAT_APPEARANCE_UPDATED") {
-            const { scopeKey, config } = payload?.data || {};
-            if (scopeKey === "DEFAULT" && config) {
+            const { scopeKey, config, animateWallpapers: nextMotion } = payload?.data || {};
+            if (scopeKey === "GLOBAL_MOTION" && typeof nextMotion === "boolean") {
+              setAnimateWallpapers(nextMotion);
+            } else if (scopeKey === "DEFAULT" && config) {
               setDefaultAppearance(cleanChatAppearance(config));
             } else if (typeof scopeKey === "string" && scopeKey.startsWith("CONV:")) {
               const targetConvId = scopeKey.slice(5);
@@ -644,7 +824,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       ws?.close();
     };
-  }, [status, userId, activeConversationId, isOpen, isMinimized, conversations, decryptOne, getRoomKey, refreshConversations]);
+  }, [status, userId, activeConversationId, isOpen, isMinimized, conversations, decryptOne, getRoomKey, refreshConversations, playMessagePopSound]);
 
   // Clean up expired typing indicators
   useEffect(() => {
@@ -1130,14 +1310,23 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const sendTyping = useCallback((convId: string, isTyping: boolean) => {
     const now = Date.now();
     const last = typingLastSentRef.current.get(convId) || 0;
-    if (isTyping && now - last < 2000) return;
-    typingLastSentRef.current.set(convId, now);
+    if (isTyping && now - last < 1800) return;
+    if (isTyping) {
+      typingLastSentRef.current.set(convId, now);
+    } else {
+      typingLastSentRef.current.delete(convId);
+    }
     fetch(`/api/chat/conversations/${convId}/typing`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ isTyping }),
     }).catch(() => {});
   }, []);
+
+  const isUserOnline = useCallback(
+    (targetUserId?: string | null) => Boolean(targetUserId && onlineUserIds.includes(targetUserId)),
+    [onlineUserIds]
+  );
 
   const openPanel = useCallback((convId?: string | null) => {
     if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
@@ -1279,6 +1468,69 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const effectiveAllowMotion = useMemo(() => {
+    if (prefersReducedMotion || dataSaverEnabled) return false;
+    if (animateWallpapers === null) return true; // Default on when OS permits
+    return animateWallpapers;
+  }, [animateWallpapers, prefersReducedMotion, dataSaverEnabled]);
+
+  const saveAnimateWallpapers = useCallback(async (enabled: boolean): Promise<boolean> => {
+    const prev = animateWallpapers;
+    setAnimateWallpapers(enabled);
+    try {
+      const res = await fetch("/api/chat/appearance", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: "motion", animateWallpapers: enabled }),
+      });
+      if (!res.ok) {
+        setAnimateWallpapers(prev);
+        toast.error("Failed to save animation setting");
+        return false;
+      }
+      return true;
+    } catch {
+      setAnimateWallpapers(prev);
+      toast.error("Network error while saving animation setting");
+      return false;
+    }
+  }, [animateWallpapers]);
+
+  const deleteChatPhoto = useCallback(
+    async (photoId: string): Promise<boolean> => {
+      try {
+        const res = await fetch(`/api/chat/wallpapers/photos/${encodeURIComponent(photoId)}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          toast.error(d.error || "Failed to remove photo");
+          return false;
+        }
+        evictPrivateWallpaperPhoto(photoId);
+        setChatPhotos((prev) => prev.filter((p) => p.id !== photoId));
+        setDefaultAppearance((prev) =>
+          prev.photoId === photoId ? { ...prev, wall: "Plain", photoId: null } : prev
+        );
+        setAppearanceOverrides((prev) => {
+          const next = { ...prev };
+          for (const [k, v] of Object.entries(next)) {
+            if (v.photoId === photoId) {
+              next[k] = { ...v, wall: "Plain", photoId: null };
+            }
+          }
+          return next;
+        });
+        toast.success("Private photo removed");
+        return true;
+      } catch {
+        toast.error("Network error while removing photo");
+        return false;
+      }
+    },
+    []
+  );
+
   const value: ChatContextValue = {
     isOpen,
     isMinimized,
@@ -1299,6 +1551,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     pendingArticleShare,
     typingByConv,
     connectionState,
+    onlineUserIds,
+    isUserOnline,
+    chatUsers,
+    loadingChatUsers,
+    refreshChatUsers,
     openPanel,
     closePanel,
     minimizePanel,
@@ -1329,6 +1586,15 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     appearanceOverrides,
     previewAppearance,
     systemDark,
+    animateWallpapers,
+    prefersReducedMotion,
+    dataSaverEnabled,
+    effectiveAllowMotion,
+    saveAnimateWallpapers,
+    chatPhotos,
+    loadingChatPhotos,
+    refreshChatPhotos,
+    deleteChatPhoto,
     getResolvedAppearance,
     hasAppearanceOverride,
     setPreviewAppearance,

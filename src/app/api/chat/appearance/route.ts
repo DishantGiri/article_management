@@ -5,6 +5,7 @@ import { CHAT_APPEARANCE_DEFAULTS, cleanChatAppearance, type ChatAppearanceConfi
 import { sendRealtimeNotification } from "@/lib/notifier";
 
 const DEFAULT_SCOPE_KEY = "DEFAULT";
+const GLOBAL_MOTION_SCOPE_KEY = "GLOBAL_MOTION";
 const CONV_PREFIX = "CONV:";
 
 function parseConfigJson(raw: string): ChatAppearanceConfig {
@@ -15,7 +16,13 @@ function parseConfigJson(raw: string): ChatAppearanceConfig {
   }
 }
 
-async function emitAppearanceUpdated(userId: string, scopeKey: string, version: number, config: ChatAppearanceConfig | null) {
+async function emitAppearanceUpdated(
+  userId: string,
+  scopeKey: string,
+  version: number,
+  config: ChatAppearanceConfig | null,
+  animateWallpapers?: boolean
+) {
   await sendRealtimeNotification(userId, {
     id: `chat-appearance-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     type: "CHAT_APPEARANCE_UPDATED",
@@ -27,14 +34,15 @@ async function emitAppearanceUpdated(userId: string, scopeKey: string, version: 
       scopeKey,
       version,
       config,
+      ...(animateWallpapers !== undefined ? { animateWallpapers } : {}),
     },
   });
 }
 
 /**
  * GET /api/chat/appearance
- * Returns the authenticated user's saved default chat appearance and per-conversation overrides
- * for their active workspace.
+ * Returns the authenticated user's saved default chat appearance, per-conversation overrides,
+ * and separate master `animateWallpapers` switch (`boolean | null` when unset).
  */
 export async function GET() {
   const me = await getAuthenticatedChatUser();
@@ -58,9 +66,22 @@ export async function GET() {
 
     let defaultConfig: ChatAppearanceConfig = { ...CHAT_APPEARANCE_DEFAULTS };
     let defaultVersion = 0;
+    let animateWallpapers: boolean | null = null;
     const overrides: Record<string, { config: ChatAppearanceConfig; version: number }> = {};
 
     for (const row of rows) {
+      if (row.scopeKey === GLOBAL_MOTION_SCOPE_KEY) {
+        try {
+          const parsed = JSON.parse(row.configJson);
+          if (typeof parsed?.animateWallpapers === "boolean") {
+            animateWallpapers = parsed.animateWallpapers;
+          }
+        } catch {
+          animateWallpapers = null;
+        }
+        continue;
+      }
+
       const parsed = parseConfigJson(row.configJson);
       if (row.scopeKey === DEFAULT_SCOPE_KEY) {
         defaultConfig = parsed;
@@ -77,6 +98,7 @@ export async function GET() {
       defaultConfig,
       defaultVersion,
       overrides,
+      animateWallpapers,
     });
   } catch (error) {
     console.error("[GET /api/chat/appearance]", error);
@@ -86,9 +108,11 @@ export async function GET() {
 
 /**
  * PUT /api/chat/appearance
- * Body: { scope: "default" | "conversation", conversationId?: string, config: Partial<ChatAppearanceConfig> }
- * Strictly validates every ID, hex color, and numeric range server-side.
- * Never notifies other conversation members — only syncs to the owner's own tabs/devices.
+ * Body:
+ *   - { scope: "motion", animateWallpapers: boolean }
+ *   - { scope: "default" | "conversation", conversationId?: string, config: Partial<ChatAppearanceConfig> }
+ * Master motion preference is stored separately so per-chat overrides cannot bypass it.
+ * Verifies ownership of any referenced private photoId.
  */
 export async function PUT(req: NextRequest) {
   const me = await getAuthenticatedChatUser();
@@ -104,6 +128,47 @@ export async function PUT(req: NextRequest) {
   }
 
   const parsed = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+
+  // Separate master motion preference endpoint
+  if (parsed.scope === "motion") {
+    const enabled = Boolean(parsed.animateWallpapers);
+    try {
+      const saved = await prisma.chatAppearancePreference.upsert({
+        where: {
+          userId_workspace_scopeKey: {
+            userId: me.id,
+            workspace: me.workspace,
+            scopeKey: GLOBAL_MOTION_SCOPE_KEY,
+          },
+        },
+        create: {
+          userId: me.id,
+          workspace: me.workspace,
+          scopeKey: GLOBAL_MOTION_SCOPE_KEY,
+          configJson: JSON.stringify({ animateWallpapers: enabled }),
+          version: 1,
+        },
+        update: {
+          configJson: JSON.stringify({ animateWallpapers: enabled }),
+          version: { increment: 1 },
+        },
+        select: { scopeKey: true, version: true },
+      });
+
+      await emitAppearanceUpdated(me.id, saved.scopeKey, saved.version, null, enabled);
+
+      return NextResponse.json({
+        ok: true,
+        scope: "motion",
+        animateWallpapers: enabled,
+        version: saved.version,
+      });
+    } catch (error) {
+      console.error("[PUT /api/chat/appearance motion]", error);
+      return NextResponse.json({ error: "Failed to save animation setting" }, { status: 500 });
+    }
+  }
+
   const scope = parsed.scope === "conversation" ? "conversation" : "default";
   const conversationId = typeof parsed.conversationId === "string" ? parsed.conversationId.trim() : "";
 
@@ -118,6 +183,22 @@ export async function PUT(req: NextRequest) {
   }
 
   const cleanConfig = cleanChatAppearance(parsed.config);
+
+  // Enforce strict owner verification when selecting a private photo wallpaper
+  if (cleanConfig.wall === "photo" && cleanConfig.photoId) {
+    const owned = await prisma.chatWallpaperPhoto.findFirst({
+      where: {
+        id: cleanConfig.photoId,
+        userId: me.id,
+        workspace: me.workspace,
+      },
+      select: { id: true },
+    });
+    if (!owned) {
+      return NextResponse.json({ error: "Selected photo not found or not owned by you" }, { status: 403 });
+    }
+  }
+
   const scopeKey = scope === "conversation" ? `${CONV_PREFIX}${conversationId}` : DEFAULT_SCOPE_KEY;
   const configJson = JSON.stringify(cleanConfig);
 

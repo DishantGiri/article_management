@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   ArrowLeft,
@@ -9,6 +10,8 @@ import {
   Archive,
   Check,
   CheckCheck,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Edit3,
   Info,
@@ -16,12 +19,14 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  MoreHorizontal,
   MoreVertical,
   Pin,
   Plus,
   Reply,
   Search,
   Settings,
+  SmilePlus,
   Trash2,
   Users,
   Volume2,
@@ -44,7 +49,10 @@ import ChatComposer from "./ChatComposer";
 import ChatEncryptedMedia from "./ChatEncryptedMedia";
 import ChatArticleCard from "./ChatArticleCard";
 import ChatAppearancePanel from "./ChatAppearancePanel";
+import ChatWallpaperLayer from "./ChatWallpaperLayer";
+import { PresenceAvatar, TypingBubble, TypingDots } from "./TypingIndicator";
 import { getChatThemeStyleVars } from "@/lib/chat/theme";
+import { isStandaloneEmoji } from "@/lib/chat/klipy-types";
 import { toast } from "react-hot-toast";
 
 interface ChatUserOption {
@@ -97,12 +105,18 @@ export function ChatThreadView({
   showBack = true,
   onToggleDetails,
   onOpenAppearance,
+  onOpenPinned,
+  jumpRequest,
+  isWallpaperVisible = true,
 }: {
   conversation: ChatConversationSummary;
   onBack?: () => void;
   showBack?: boolean;
   onToggleDetails?: () => void;
   onOpenAppearance?: () => void;
+  onOpenPinned?: () => void;
+  jumpRequest?: { id: string; seq: number } | null;
+  isWallpaperVisible?: boolean;
 }) {
   const { data: session } = useSession();
   const meId = String(session?.user?.id || "");
@@ -126,6 +140,9 @@ export function ChatThreadView({
     deleteChatForMe,
     getResolvedAppearance,
     systemDark,
+    effectiveAllowMotion,
+    prefersReducedMotion,
+    isUserOnline,
   } = useChat();
 
   const resolvedAppearanceConfig = getResolvedAppearance(conversation.id);
@@ -140,14 +157,64 @@ export function ChatThreadView({
   const [roomKey, setRoomKey] = useState<string | null>(null);
   const [threadSearchOpen, setThreadSearchOpen] = useState(false);
   const [threadSearch, setThreadSearch] = useState("");
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [editingMsg, setEditingMsg] = useState<{ id: string; text: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [openMenuMsgId, setOpenMenuMsgId] = useState<string | null>(null);
+  const [openReactMsgId, setOpenReactMsgId] = useState<string | null>(null);
+  const [popoverPlacement, setPopoverPlacement] = useState<"top" | "bottom">("top");
+
+  const computePlacement = (btn: HTMLElement, neededSpaceAbove: number): "top" | "bottom" => {
+    const container = scrollRef.current;
+    if (!container) return "top";
+    const btnRect = btn.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const spaceAbove = btnRect.top - containerRect.top;
+    const spaceBelow = containerRect.bottom - btnRect.bottom;
+    if (spaceAbove < neededSpaceAbove && spaceBelow >= spaceAbove) return "bottom";
+    return "top";
+  };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const isAtBottomRef = useRef(true);
+
+  // Cmd/Ctrl+K shortcut opens and focuses the in-thread message search pill
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setThreadSearchOpen(true);
+        requestAnimationFrame(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (threadSearchOpen) {
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
+  }, [threadSearchOpen]);
+
+  useEffect(() => {
+    if (!openMenuMsgId && !openReactMsgId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenuMsgId(null);
+        setOpenReactMsgId(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openMenuMsgId, openReactMsgId]);
 
   useEffect(() => {
     let active = true;
@@ -159,16 +226,16 @@ export function ChatThreadView({
     };
   }, [conversation.id, getRoomKey, messages.length]);
 
-  // Scroll to bottom when opening or receiving new message while near bottom
+  // Scroll to bottom when opening, receiving new message, or typing bubble appears while near bottom
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     if (isAtBottomRef.current) {
       el.scrollTop = el.scrollHeight;
-    } else {
+    } else if (messages.length > 0) {
       setShowScrollBottom(true);
     }
-  }, [messages.length, conversation.id]);
+  }, [messages.length, typingUsers.length, conversation.id]);
 
   // Mark incoming messages Seen only when visible and tab is active
   useEffect(() => {
@@ -195,18 +262,51 @@ export function ChatThreadView({
     }
     target.scrollIntoView({ behavior: "smooth", block: "center" });
     setHighlightId(msgId);
-    setTimeout(() => setHighlightId(null), 1600);
+    setTimeout(() => setHighlightId(null), 1800);
   };
 
-  const filteredMessages = useMemo(() => {
+  // Handle external jump requests (e.g., clicking a pinned message in the side panel)
+  useEffect(() => {
+    if (!jumpRequest?.id) return;
+    requestAnimationFrame(() => jumpToMessage(jumpRequest.id));
+  }, [jumpRequest?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const searchMatches = useMemo(() => {
     const q = threadSearch.trim().toLowerCase();
-    if (!q) return messages;
+    if (!q) return [];
     return messages.filter((m) => {
       if (m.unsentAt) return false;
       const body = `${m.decrypted?.text || ""} ${m.decrypted?.caption || ""} ${m.decrypted?.fileName || ""}`.toLowerCase();
       return body.includes(q);
     });
   }, [messages, threadSearch]);
+
+  const searchMatchIdSet = useMemo(() => new Set(searchMatches.map((m) => m.id)), [searchMatches]);
+
+  useEffect(() => {
+    if (searchMatches.length > 0) {
+      const last = searchMatches.length - 1;
+      setActiveMatchIdx(last);
+      requestAnimationFrame(() => jumpToMessage(searchMatches[last].id));
+    } else {
+      setActiveMatchIdx(0);
+    }
+  }, [threadSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const stepSearchMatch = (delta: -1 | 1) => {
+    if (searchMatches.length === 0) return;
+    const nextIdx = (activeMatchIdx + delta + searchMatches.length) % searchMatches.length;
+    setActiveMatchIdx(nextIdx);
+    jumpToMessage(searchMatches[nextIdx].id);
+  };
+
+  const pinnedMessages = useMemo(
+    () => messages.filter((m) => !m.unsentAt && m.isPinned),
+    [messages]
+  );
+
+  // Keep full timeline visible so search highlights & jumps in context
+  const filteredMessages = messages;
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -240,6 +340,15 @@ export function ChatThreadView({
   };
 
   const convTitle = getConversationTitle(conversation, meId);
+  const peerMember =
+    conversation.type === "DIRECT"
+      ? conversation.members.find((m) => m.userId !== meId)
+      : null;
+  const peerOnline = peerMember ? isUserOnline(peerMember.userId) : false;
+  const groupOnlineCount =
+    conversation.type === "GROUP"
+      ? conversation.members.filter((m) => m.userId !== meId && isUserOnline(m.userId)).length
+      : 0;
 
   return (
     <div
@@ -247,14 +356,22 @@ export function ChatThreadView({
       data-chat-mode={chatThemeResolved.dark ? "dark" : "light"}
       style={chatThemeStyle}
     >
-      {/* Header */}
-      <div className="px-3 py-2.5 border-b border-slate-200 dark:border-[#2A313B] bg-white dark:bg-[#101318] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Header (matches active chat theme) */}
+      <div
+        className="px-3 py-2 flex items-center justify-between gap-2 shrink-0 border-b transition-colors"
+        style={{
+          backgroundColor: "var(--chat-panel)",
+          borderColor: "var(--chat-line)",
+          color: "var(--chat-text)",
+        }}
+      >
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {showBack && (
             <button
               type="button"
               onClick={onBack}
-              className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8] cursor-pointer shrink-0"
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0 transition"
+              style={{ color: "var(--chat-muted)" }}
               aria-label="Back to conversations"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -263,38 +380,68 @@ export function ChatThreadView({
           <button
             type="button"
             onClick={onToggleDetails}
-            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-[#1C222B] border border-slate-200 dark:border-[#2A313B] flex items-center justify-center text-xs font-bold text-slate-700 dark:text-[#F3F5F7] shrink-0">
-              {conversation.type === "GROUP" ? (
-                <Users className="w-4 h-4 text-[#6D8196] dark:text-[#8EAAC4]" />
-              ) : (
-                getInitials(convTitle)
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-slate-900 dark:text-[#F3F5F7] truncate">
+            <PresenceAvatar
+              name={convTitle}
+              isGroup={conversation.type === "GROUP"}
+              online={peerOnline}
+              image={peerMember?.user?.image}
+              size="sm"
+            />
+            <div className="min-w-0 flex-1">
+              <p
+                className="text-[13.5px] font-bold truncate leading-tight"
+                style={{ color: "var(--chat-text)" }}
+              >
                 {convTitle}
               </p>
-              <p className="text-[10px] text-slate-500 dark:text-[#77818E] flex items-center gap-1 truncate">
-                <Lock className="w-2.5 h-2.5 text-[#35C98A]" />
-                <span>
-                  {typingUsers.length > 0
-                    ? `${typingUsers[0].userName} is typing...`
-                    : conversation.type === "GROUP"
-                    ? `${conversation.members.length} members · Encrypted`
-                    : "End-to-end encrypted"}
-                </span>
+              <p
+                className="text-[10.5px] flex items-center gap-1 truncate mt-0.5"
+                style={{ color: "var(--chat-muted)" }}
+              >
+                {typingUsers.length > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: "var(--chat-accent)" }}>
+                    <TypingDots size="xs" />
+                    <span className="truncate">
+                      {typingUsers.length === 1
+                        ? `${typingUsers[0].userName} is typing`
+                        : `${typingUsers.length} people typing`}
+                    </span>
+                  </span>
+                ) : conversation.type === "GROUP" ? (
+                  <>
+                    <Lock className="w-2.5 h-2.5 text-[#35C98A] shrink-0" />
+                    <span className="truncate">
+                      {conversation.members.length} members
+                      {groupOnlineCount > 0 ? ` · ${groupOnlineCount} online` : " · Encrypted"}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        peerOnline ? "bg-[#35C98A]" : "bg-slate-400"
+                      }`}
+                    />
+                    <span className={peerOnline ? "text-[#35C98A] font-medium" : ""}>
+                      {peerOnline ? "Active now" : "Offline"}
+                    </span>
+                    <span className="opacity-65">· Encrypted</span>
+                  </>
+                )}
               </p>
             </div>
           </button>
         </div>
 
-        <div className="flex items-center gap-1 relative shrink-0">
+        <div className="flex items-center gap-0.5 relative shrink-0">
           <button
             type="button"
             onClick={() => setThreadSearchOpen((v) => !v)}
-            className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 dark:text-[#A3ACB8] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+            style={{ color: threadSearchOpen ? "var(--chat-accent)" : "var(--chat-muted)" }}
+            title="Search in conversation (⌘K / Ctrl+K)"
             aria-label="Search in conversation"
           >
             <Search className="w-4 h-4" />
@@ -303,7 +450,8 @@ export function ChatThreadView({
             <button
               type="button"
               onClick={onOpenAppearance}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 dark:text-[#A3ACB8] cursor-pointer transition"
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              style={{ color: "var(--chat-muted)" }}
               title="Chat appearance"
               aria-label="Chat appearance"
             >
@@ -314,7 +462,9 @@ export function ChatThreadView({
             <button
               type="button"
               onClick={onToggleDetails}
-              className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 dark:text-[#A3ACB8] cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              style={{ color: "var(--chat-muted)" }}
+              title="Conversation details"
               aria-label="Conversation details"
             >
               <Info className="w-4 h-4" />
@@ -323,7 +473,9 @@ export function ChatThreadView({
           <button
             type="button"
             onClick={() => setShowHeaderMenu((v) => !v)}
-            className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 dark:text-[#A3ACB8] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+            style={{ color: "var(--chat-muted)" }}
+            title="Conversation options"
             aria-label="Conversation options"
           >
             <MoreVertical className="w-4 h-4" />
@@ -395,30 +547,131 @@ export function ChatThreadView({
         </div>
       </div>
 
-      {/* Inline Thread Search Bar */}
+      {/* Inline Thread Search Bar (sleek rounded pill, zero harsh browser outline, ⌘K support) */}
       {threadSearchOpen && (
-        <div className="px-3 py-2 border-b border-slate-200 dark:border-[#2A313B] bg-slate-50 dark:bg-[#15191F] flex items-center gap-2 shrink-0">
-          <Search className="w-3.5 h-3.5 text-slate-400" />
-          <input
-            type="text"
-            value={threadSearch}
-            onChange={(e) => setThreadSearch(e.target.value)}
-            placeholder="Search loaded messages..."
-            className="flex-1 text-xs bg-transparent focus:outline-none text-slate-800 dark:text-[#F3F5F7]"
-          />
-          <span className="text-[10px] text-slate-400">
-            {threadSearch ? `${filteredMessages.length} matches` : ""}
-          </span>
+        <div
+          className="px-3 py-2 border-b shrink-0"
+          style={{
+            backgroundColor: "var(--chat-panel)",
+            borderColor: "var(--chat-line)",
+          }}
+        >
+          <div
+            className="flex items-center gap-2 px-3 py-1.5 rounded-full border transition focus-within:ring-2 focus-within:ring-[var(--chat-accent,#8B7CFF)]/40"
+            style={{
+              backgroundColor: "var(--chat-soft)",
+              borderColor: "var(--chat-line)",
+            }}
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--chat-muted)" }} />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={threadSearch}
+              onChange={(e) => setThreadSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setThreadSearch("");
+                  setThreadSearchOpen(false);
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  stepSearchMatch(e.shiftKey ? 1 : -1);
+                }
+              }}
+              placeholder="Search in conversation..."
+              className="flex-1 min-w-0 text-xs bg-transparent border-0 outline-none focus:outline-none focus:ring-0"
+              style={{ color: "var(--chat-text)" }}
+            />
+            {threadSearch.trim() ? (
+              <div className="flex items-center gap-1 shrink-0">
+                <span
+                  className="text-[10px] font-mono tabular-nums px-1"
+                  style={{ color: "var(--chat-muted)" }}
+                >
+                  {searchMatches.length === 0 ? "0 / 0" : `${activeMatchIdx + 1} / ${searchMatches.length}`}
+                </span>
+                <button
+                  type="button"
+                  disabled={searchMatches.length === 0}
+                  onClick={() => stepSearchMatch(-1)}
+                  className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+                  style={{ color: "var(--chat-muted)" }}
+                  title="Previous match (Enter)"
+                  aria-label="Previous match"
+                >
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={searchMatches.length === 0}
+                  onClick={() => stepSearchMatch(1)}
+                  className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+                  style={{ color: "var(--chat-muted)" }}
+                  title="Next match (Shift+Enter)"
+                  aria-label="Next match"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <kbd
+                className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[9.5px] font-mono border opacity-70 shrink-0"
+                style={{ borderColor: "var(--chat-line)", color: "var(--chat-muted)" }}
+              >
+                ⌘K
+              </kbd>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setThreadSearch("");
+                setThreadSearchOpen(false);
+              }}
+              className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0"
+              style={{ color: "var(--chat-muted)" }}
+              title="Close search (Esc)"
+              aria-label="Close search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Pinned Message Quick Banner */}
+      {pinnedMessages.length > 0 && (
+        <div
+          className="px-3.5 py-1.5 border-b flex items-center justify-between gap-2 shrink-0 text-[11px]"
+          style={{
+            backgroundColor: "var(--chat-panel)",
+            borderColor: "var(--chat-line)",
+            color: "var(--chat-text)",
+          }}
+        >
           <button
             type="button"
-            onClick={() => {
-              setThreadSearch("");
-              setThreadSearchOpen(false);
-            }}
-            className="p-0.5 text-slate-400 cursor-pointer"
+            onClick={() => jumpToMessage(pinnedMessages[pinnedMessages.length - 1].id)}
+            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer hover:opacity-80 transition"
           >
-            <X className="w-3.5 h-3.5" />
+            <Pin className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--chat-accent)" }} />
+            <span className="font-semibold shrink-0">Pinned:</span>
+            <span className="truncate opacity-80">
+              {pinnedMessages[pinnedMessages.length - 1].decrypted?.text ||
+                pinnedMessages[pinnedMessages.length - 1].decrypted?.caption ||
+                pinnedMessages[pinnedMessages.length - 1].type}
+            </span>
           </button>
+          {onOpenPinned && (
+            <button
+              type="button"
+              onClick={onOpenPinned}
+              className="text-[10.5px] font-semibold whitespace-nowrap hover:underline cursor-pointer shrink-0"
+              style={{ color: "var(--chat-accent)" }}
+            >
+              {pinnedMessages.length > 1 ? `View all (${pinnedMessages.length})` : "View"}
+            </button>
+          )}
         </div>
       )}
 
@@ -465,18 +718,37 @@ export function ChatThreadView({
         </div>
       )}
 
-      {/* Message Timeline */}
-      <div
-        ref={scrollRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-          const atBottom = distFromBottom < 80;
-          isAtBottomRef.current = atBottom;
-          if (atBottom) setShowScrollBottom(false);
-        }}
-        className="chat-timeline flex-1 overflow-y-auto px-3 py-3 space-y-2 relative"
-      >
+      {/* Isolated Wallpaper + Scrollable Message Timeline */}
+      <div className="relative flex-1 min-h-0 overflow-hidden">
+        <ChatWallpaperLayer
+          wall={resolvedAppearanceConfig.wall}
+          theme={resolvedAppearanceConfig.theme}
+          bg={chatThemeResolved.bg}
+          dark={chatThemeResolved.dark}
+          intensity={resolvedAppearanceConfig.intensity}
+          dim={resolvedAppearanceConfig.dim}
+          brightness={resolvedAppearanceConfig.brightness}
+          photoId={resolvedAppearanceConfig.photoId}
+          focalX={resolvedAppearanceConfig.focalX}
+          focalY={resolvedAppearanceConfig.focalY}
+          allowMotion={effectiveAllowMotion}
+          isVisible={isWallpaperVisible}
+        />
+        <div
+          ref={scrollRef}
+          onClick={() => {
+            if (openMenuMsgId) setOpenMenuMsgId(null);
+            if (openReactMsgId) setOpenReactMsgId(null);
+          }}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+            const atBottom = distFromBottom < 80;
+            isAtBottomRef.current = atBottom;
+            if (atBottom) setShowScrollBottom(false);
+          }}
+          className="relative z-10 h-full overflow-y-auto overflow-x-hidden px-3.5 sm:px-5 py-4 space-y-2"
+        >
         {hasMoreByConv[conversation.id] && (
           <div className="text-center pb-2">
             <button
@@ -529,7 +801,13 @@ export function ChatThreadView({
               <React.Fragment key={msg.id}>
                 {showDate && (
                   <div className="flex items-center justify-center my-3">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-[#15191F] text-slate-500 dark:text-[#77818E] border border-transparent dark:border-[#2A313B]">
+                    <span
+                      className={`px-3 py-0.5 rounded-full text-[10.5px] font-semibold backdrop-blur-xs shadow-sm border ${
+                        chatThemeResolved.dark
+                          ? "bg-black/40 text-white/95 border-white/15"
+                          : "bg-white/80 text-slate-700 border-black/10"
+                      }`}
+                    >
                       {formatDateHeading(msg.createdAt)}
                     </span>
                   </div>
@@ -537,31 +815,76 @@ export function ChatThreadView({
 
                 <div
                   id={`chat-msg-${msg.id}`}
-                  className={`flex flex-col group ${isMine ? "items-end" : "items-start"} ${
+                  className={`relative flex flex-col group ${isMine ? "items-end" : "items-start"} ${
+                    openMenuMsgId === msg.id || openReactMsgId === msg.id ? "z-40" : "z-0"
+                  } ${
                     isSameSender ? "mt-0.5" : "mt-2.5"
                   } ${isHighlighted ? "bg-[#8B7CFF]/15 -mx-2 px-2 py-1 rounded-xl transition-colors" : ""}`}
                 >
                   {conversation.type === "GROUP" && !isMine && !isSameSender && (
-                    <span className="text-[10px] font-semibold text-slate-500 dark:text-[#A3ACB8] mb-0.5 ml-1">
+                    <span
+                      className={`text-[10px] font-semibold mb-0.5 ml-1.5 ${
+                        chatThemeResolved.dark
+                          ? "text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]"
+                          : "text-slate-700 drop-shadow-[0_1px_1px_rgba(255,255,255,0.8)]"
+                      }`}
+                    >
                       {msg.senderName || "Member"}
                     </span>
                   )}
 
-                  <div className={`flex items-center gap-1.5 max-w-[86%] sm:max-w-[78%] ${isMine ? "flex-row-reverse" : "flex-row"}`}>
-                    <div
-                      onClick={() => {
-                        if (selectedIds.length > 0) toggleSelect(msg.id);
-                      }}
-                      className={`chat-message transition ${
-                        isSelected ? "ring-2 ring-[#8B7CFF]" : ""
-                      } ${
-                        msg.unsentAt
-                          ? "unsent"
-                          : isMine
-                          ? "outgoing"
-                          : ""
-                      }`}
-                    >
+                  <div className="relative max-w-[82%] sm:max-w-[72%]">
+                    {(() => {
+                      const isBigEmoji =
+                        !msg.unsentAt &&
+                        msg.type === "TEXT" &&
+                        !msg.replyToId &&
+                        !msg.articleId &&
+                        (!msg.media || msg.media.length === 0) &&
+                        !msg.decrypted?.mediaUrl &&
+                        isStandaloneEmoji(msg.decrypted?.text);
+                      const isFramelessKlipy =
+                        !msg.unsentAt &&
+                        Boolean(msg.decrypted?.mediaUrl) &&
+                        !msg.decrypted?.text &&
+                        !msg.decrypted?.caption &&
+                        !msg.replyToId;
+                      return (
+                        <div
+                          onClick={() => {
+                            if (selectedIds.length > 0) toggleSelect(msg.id);
+                          }}
+                          className={`chat-message transition ${
+                            isBigEmoji
+                              ? "!bg-transparent !shadow-none !p-1 !text-[2.6rem] !leading-tight"
+                              : isFramelessKlipy
+                              ? msg.decrypted?.mediaKind === "sticker"
+                                ? "!bg-transparent !shadow-none !p-0.5"
+                                : "!p-1.5"
+                              : !msg.unsentAt &&
+                                msg.type === "IMAGE" &&
+                                !msg.decrypted?.text &&
+                                !msg.decrypted?.caption &&
+                                !msg.replyToId &&
+                                !msg.articleId
+                              ? "!p-1.5"
+                              : ""
+                          } ${
+                            isSelected
+                              ? "ring-2 ring-[#8B7CFF]"
+                              : searchMatchIdSet.has(msg.id)
+                              ? searchMatches[activeMatchIdx]?.id === msg.id
+                                ? "ring-2 ring-amber-400"
+                                : "ring-1 ring-amber-300/70"
+                              : ""
+                          } ${
+                            msg.unsentAt
+                              ? "unsent"
+                              : isMine
+                              ? "outgoing"
+                              : ""
+                          }`}
+                        >
                       {msg.unsentAt ? (
                         <span className="text-xs">Message unsent</span>
                       ) : msg.decryptError ? (
@@ -631,6 +954,32 @@ export function ChatThreadView({
                             />
                           )}
 
+                          {msg.decrypted?.mediaUrl && (
+                            <div className="relative inline-block overflow-hidden rounded-2xl">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={
+                                  prefersReducedMotion && msg.decrypted.mediaStillUrl
+                                    ? msg.decrypted.mediaStillUrl
+                                    : msg.decrypted.mediaUrl
+                                }
+                                alt={msg.decrypted.mediaTitle || "GIF"}
+                                loading="lazy"
+                                decoding="async"
+                                className={
+                                  msg.decrypted.mediaKind === "sticker"
+                                    ? "w-[156px] h-[156px] object-contain block"
+                                    : "max-w-[260px] max-h-[260px] w-auto h-auto object-cover rounded-xl block"
+                                }
+                              />
+                              {msg.decrypted.mediaProvider === "KLIPY" && msg.decrypted.mediaKind !== "sticker" && (
+                                <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-black/60 text-white/90 text-[9px] font-bold tracking-tight pointer-events-none">
+                                  KLIPY
+                                </span>
+                              )}
+                            </div>
+                          )}
+
                           {msg.decrypted?.text && <p>{renderMessageText(msg.decrypted.text)}</p>}
                           {msg.decrypted?.caption && <p className="text-xs">{renderMessageText(msg.decrypted.caption)}</p>}
 
@@ -655,85 +1004,189 @@ export function ChatThreadView({
                           )}
                         </div>
                       )}
-                    </div>
+                        </div>
+                      );
+                    })()}
 
-                    {/* Hover Actions */}
+                    {/* Compact Messenger-style 3-action hover pill (React · Reply · More) */}
                     {!msg.unsentAt && (
-                      <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] rounded-full p-0.5 shadow-sm shrink-0">
+                      <div
+                        className={`hidden sm:flex absolute top-1/2 -translate-y-1/2 z-20 items-center gap-0.5 rounded-full px-1 py-0.5 border shadow-lg backdrop-blur-md transition-all duration-150 ${
+                          openMenuMsgId === msg.id || openReactMsgId === msg.id
+                            ? "opacity-100 scale-100 pointer-events-auto"
+                            : openMenuMsgId || openReactMsgId
+                            ? "opacity-0 scale-95 pointer-events-none"
+                            : "opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:scale-100 focus-within:pointer-events-auto"
+                        } ${isMine ? "right-full mr-2" : "left-full ml-2"}`}
+                        style={{
+                          backgroundColor: "var(--chat-panel)",
+                          borderColor: "var(--chat-line)",
+                          color: "var(--chat-muted)",
+                        }}
+                      >
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuMsgId(null);
+                              if (openReactMsgId === msg.id) {
+                                setOpenReactMsgId(null);
+                              } else {
+                                setPopoverPlacement(computePlacement(e.currentTarget, 64));
+                                setOpenReactMsgId(msg.id);
+                              }
+                            }}
+                            className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 transition cursor-pointer"
+                            style={{ color: openReactMsgId === msg.id ? "var(--chat-accent)" : "var(--chat-muted)" }}
+                            aria-label="React"
+                          >
+                            <SmilePlus className="w-3.5 h-3.5" />
+                          </button>
+
+                          {openReactMsgId === msg.id && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className={`absolute flex items-center gap-0.5 px-1.5 py-1 rounded-full border shadow-xl z-50 ${
+                                popoverPlacement === "bottom" ? "top-full mt-1.5" : "bottom-full mb-1.5"
+                              } ${isMine ? "right-0" : "left-0"}`}
+                              style={{
+                                backgroundColor: "var(--chat-panel)",
+                                borderColor: "var(--chat-line)",
+                              }}
+                            >
+                              {CHAT_QUICK_REACTIONS.map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  onClick={() => {
+                                    toggleReaction(conversation.id, msg.id, emoji);
+                                    setOpenReactMsgId(null);
+                                  }}
+                                  className="w-7 h-7 flex items-center justify-center rounded-full text-sm hover:scale-125 hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => setReplyTo(conversation.id, msg)}
-                          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 cursor-pointer"
-                          title="Reply"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuMsgId(null);
+                            setOpenReactMsgId(null);
+                            setReplyTo(conversation.id, msg);
+                          }}
+                          className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 transition cursor-pointer"
+                          style={{ color: "var(--chat-muted)" }}
                           aria-label="Reply"
                         >
-                          <Reply className="w-3 h-3" />
+                          <Reply className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleReaction(conversation.id, msg.id, CHAT_QUICK_REACTIONS[0])}
-                          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-xs leading-none cursor-pointer"
-                          title="React"
-                          aria-label="React"
-                        >
-                          👍
-                        </button>
-                        {msg.decrypted?.text && (
+
+                        <div className="relative">
                           <button
                             type="button"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(msg.decrypted?.text || "");
-                              toast.success("Copied");
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenReactMsgId(null);
+                              if (openMenuMsgId === msg.id) {
+                                setOpenMenuMsgId(null);
+                              } else {
+                                setPopoverPlacement(computePlacement(e.currentTarget, 220));
+                                setOpenMenuMsgId(msg.id);
+                              }
                             }}
-                            className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 cursor-pointer"
-                            title="Copy"
-                            aria-label="Copy"
+                            className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 transition cursor-pointer"
+                            style={{ color: openMenuMsgId === msg.id ? "var(--chat-text)" : "var(--chat-muted)" }}
+                            aria-label="More actions"
                           >
-                            <Copy className="w-3 h-3" />
+                            <MoreHorizontal className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        {isMine && msg.type === "TEXT" && (
-                          <button
-                            type="button"
-                            onClick={() => setEditingMsg({ id: msg.id, text: msg.decrypted?.text || "" })}
-                            className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 cursor-pointer"
-                            title="Edit"
-                            aria-label="Edit"
-                          >
-                            <Edit3 className="w-3 h-3" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => togglePinMessage(conversation.id, msg.id)}
-                          className={`p-1 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] cursor-pointer ${
-                            msg.isPinned ? "text-[#8B7CFF]" : "text-slate-500"
-                          }`}
-                          title={msg.isPinned ? "Unpin" : "Pin"}
-                          aria-label="Pin"
-                        >
-                          <Pin className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleSelect(msg.id)}
-                          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] text-slate-500 cursor-pointer"
-                          title="Select"
-                          aria-label="Select"
-                        >
-                          <Check className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            deleteMessage(conversation.id, msg.id, isMine ? "everyone" : "me")
-                          }
-                          className="p-1 rounded-full hover:bg-rose-500/10 text-rose-500 cursor-pointer"
-                          title={isMine ? "Unsend for everyone" : "Delete for me"}
-                          aria-label={isMine ? "Unsend for everyone" : "Delete for me"}
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+
+                          {openMenuMsgId === msg.id && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className={`absolute w-40 rounded-2xl border shadow-2xl p-1.5 z-50 text-xs space-y-0.5 ${
+                                popoverPlacement === "bottom" ? "top-full mt-1.5" : "bottom-full mb-1.5"
+                              } ${isMine ? "right-0" : "left-0"}`}
+                              style={{
+                                backgroundColor: "var(--chat-panel)",
+                                borderColor: "var(--chat-line)",
+                                color: "var(--chat-text)",
+                              }}
+                            >
+                              {msg.decrypted?.text && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(msg.decrypted?.text || "");
+                                    toast.success("Copied");
+                                    setOpenMenuMsgId(null);
+                                  }}
+                                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer text-left"
+                                >
+                                  <Copy className="w-3.5 h-3.5 opacity-75" />
+                                  <span>Copy</span>
+                                </button>
+                              )}
+                              {isMine && msg.type === "TEXT" && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMsg({ id: msg.id, text: msg.decrypted?.text || "" });
+                                    setOpenMenuMsgId(null);
+                                  }}
+                                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer text-left"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5 opacity-75" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const willPin = !msg.isPinned;
+                                  setOpenMenuMsgId(null);
+                                  await togglePinMessage(conversation.id, msg.id, willPin);
+                                  if (willPin) {
+                                    onOpenPinned?.();
+                                  }
+                                }}
+                                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer text-left"
+                              >
+                                <Pin className={`w-3.5 h-3.5 ${msg.isPinned ? "text-[#8B7CFF]" : "opacity-75"}`} />
+                                <span>{msg.isPinned ? "Unpin" : "Pin"}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  toggleSelect(msg.id);
+                                  setOpenMenuMsgId(null);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer text-left"
+                              >
+                                <Check className="w-3.5 h-3.5 opacity-75" />
+                                <span>Select</span>
+                              </button>
+                              <div className="my-1 border-t" style={{ borderColor: "var(--chat-line)" }} />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteMessage(conversation.id, msg.id, isMine ? "everyone" : "me");
+                                  setOpenMenuMsgId(null);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-rose-500 hover:bg-rose-500/10 transition cursor-pointer text-left font-medium"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>{isMine ? "Unsend" : "Delete"}</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -746,7 +1199,7 @@ export function ChatThreadView({
                           key={emoji}
                           type="button"
                           onClick={() => toggleReaction(conversation.id, msg.id, emoji)}
-                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer ${
+                          className={`chat-reaction-pop inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer hover:scale-105 transition ${
                             info.mine
                               ? "bg-[#8B7CFF]/15 border-[#8B7CFF]/40 text-slate-900 dark:text-[#F3F5F7]"
                               : "bg-white dark:bg-[#15191F] border-slate-200 dark:border-[#2A313B] text-slate-600 dark:text-[#A3ACB8]"
@@ -760,7 +1213,13 @@ export function ChatThreadView({
                   )}
 
                   {/* Timestamp & Delivery/Seen receipt */}
-                  <div className="flex items-center gap-1 mt-0.5 px-1 text-[10px] text-slate-400 dark:text-[#77818E]">
+                  <div
+                    className={`flex items-center gap-1 mt-0.5 px-1.5 text-[10px] font-medium ${
+                      chatThemeResolved.dark
+                        ? "text-white/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]"
+                        : "text-slate-700/90 drop-shadow-[0_1px_1px_rgba(255,255,255,0.85)]"
+                    }`}
+                  >
                     {msg.isPinned && <Pin className="w-2.5 h-2.5 text-[#8B7CFF]" />}
                     <span>{formatShortTime(msg.createdAt)}</span>
                     {msg.editedAt && <span>· edited</span>}
@@ -786,6 +1245,12 @@ export function ChatThreadView({
           })
         )}
 
+        {/* Messenger-style real-time typing bubble */}
+        <TypingBubble
+          typingUsers={typingUsers}
+          isGroup={conversation.type === "GROUP"}
+        />
+
         {showScrollBottom && (
           <button
             type="button"
@@ -799,6 +1264,7 @@ export function ChatThreadView({
             <ArrowDown className="w-3 h-3" /> New messages
           </button>
         )}
+        </div>
       </div>
 
       {/* Composer */}
@@ -814,15 +1280,25 @@ export function ChatThreadView({
 export function ChatDetailsDrawer({
   conversation,
   onClose,
+  initialTab = "media",
+  tabRequestSeq,
+  onJumpToMessage,
 }: {
   conversation: ChatConversationSummary;
   onClose: () => void;
+  initialTab?: "media" | "links" | "files" | "voice" | "pinned" | "members";
+  tabRequestSeq?: number;
+  onJumpToMessage?: (msgId: string) => void;
 }) {
   const { data: session } = useSession();
   const meId = String(session?.user?.id || "");
-  const { messagesByConv, getRoomKey } = useChat();
-  const [tab, setTab] = useState<"media" | "links" | "files" | "voice" | "pinned" | "members">("media");
+  const { messagesByConv, getRoomKey, isUserOnline } = useChat();
+  const [tab, setTab] = useState<"media" | "links" | "files" | "voice" | "pinned" | "members">(initialTab);
   const [roomKey, setRoomKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab, tabRequestSeq]);
 
   const messages = messagesByConv[conversation.id] || [];
 
@@ -933,15 +1409,30 @@ export function ChatDetailsDrawer({
 
         {tab === "pinned" &&
           (pinnedMsgs.length === 0 ? (
-            <p className="text-center text-slate-400 py-8">No pinned messages yet.</p>
+            <div className="text-center text-slate-400 py-8 space-y-1.5">
+              <Pin className="w-5 h-5 mx-auto opacity-50" />
+              <p>No pinned messages yet.</p>
+            </div>
           ) : (
             pinnedMsgs.map((m) => (
-              <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B]">
-                <p className="font-bold text-[10px] text-slate-500 dark:text-[#A3ACB8] mb-0.5">
-                  {m.senderName || "Member"} · {formatShortTime(m.createdAt)}
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onJumpToMessage?.(m.id)}
+                className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] hover:border-[#8B7CFF]/60 hover:bg-slate-100/80 dark:hover:bg-[#1C222B] transition cursor-pointer group"
+              >
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <p className="font-bold text-[10px] text-slate-500 dark:text-[#A3ACB8] truncate">
+                    {m.senderName || "Member"} · {formatShortTime(m.createdAt)}
+                  </p>
+                  <span className="text-[10px] font-semibold text-[#8B7CFF] opacity-0 group-hover:opacity-100 transition shrink-0">
+                    Jump →
+                  </span>
+                </div>
+                <p className="text-slate-800 dark:text-[#F3F5F7] line-clamp-3">
+                  {m.decrypted?.text || m.decrypted?.caption || m.type}
                 </p>
-                <p className="text-slate-800 dark:text-[#F3F5F7]">{m.decrypted?.text || m.type}</p>
-              </div>
+              </button>
             ))
           ))}
 
@@ -950,14 +1441,23 @@ export function ChatDetailsDrawer({
             {conversation.members.map((m) => (
               <div key={m.id} className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200/70 dark:border-[#2A313B]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-[#1C222B] flex items-center justify-center text-[10px] font-bold shrink-0">
-                    {getInitials(m.user.name)}
-                  </div>
+                  <PresenceAvatar
+                    name={m.user.name}
+                    online={isUserOnline(m.userId)}
+                    image={m.user.image}
+                    size="sm"
+                  />
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-800 dark:text-[#F3F5F7] truncate">
                       {m.user.name} {m.userId === meId ? "(You)" : ""}
                     </p>
-                    <p className="text-[10px] text-slate-400 truncate">{m.user.email}</p>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      {isUserOnline(m.userId) ? (
+                        <span className="text-[#35C98A] font-medium">Active now</span>
+                      ) : (
+                        m.user.email
+                      )}
+                    </p>
                   </div>
                 </div>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8]">
@@ -973,6 +1473,7 @@ export function ChatDetailsDrawer({
 }
 
 export default function ChatPanel() {
+  const pathname = usePathname();
   const { data: session } = useSession();
   const meId = String(session?.user?.id || "");
   const {
@@ -991,9 +1492,14 @@ export default function ChatPanel() {
     cryptoError,
     connectionState,
     drafts,
+    typingByConv,
+    chatUsers,
+    loadingChatUsers,
+    refreshChatUsers,
+    isUserOnline,
   } = useChat();
 
-  const [filter, setFilter] = useState<"ALL" | "UNREAD" | "GROUPS" | "ARCHIVED">("ALL");
+  const [filter, setFilter] = useState<"ALL" | "UNREAD" | "GROUPS" | "PEOPLE" | "ARCHIVED">("ALL");
   const [search, setSearch] = useState("");
   const [showNewModal, setShowNewModal] = useState<"direct" | "group" | null>(null);
   const [userOptions, setUserOptions] = useState<ChatUserOption[]>([]);
@@ -1002,6 +1508,9 @@ export default function ChatPanel() {
   const [groupDesc, setGroupDesc] = useState("");
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [showDetails, setShowDetails] = useState(false);
+  const [detailsTab, setDetailsTab] = useState<"media" | "links" | "files" | "voice" | "pinned" | "members">("media");
+  const [detailsTabSeq, setDetailsTabSeq] = useState(0);
+  const [jumpRequest, setJumpRequest] = useState<{ id: string; seq: number } | null>(null);
   const [showAppearance, setShowAppearance] = useState(false);
 
   // Escape dismisses topmost chat overlay
@@ -1030,6 +1539,37 @@ export default function ChatPanel() {
       .catch(() => {});
   }, [showNewModal, userSearch, meId]);
 
+  // Refresh teammate list whenever the compact panel opens
+  useEffect(() => {
+    if (isOpen && !isMinimized) {
+      refreshChatUsers();
+    }
+  }, [isOpen, isMinimized, refreshChatUsers]);
+
+  const sortedUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return chatUsers
+      .filter((u) => {
+        if (!q) return true;
+        return (
+          u.name.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          (u.role || "").toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const ao = isUserOnline(a.id) ? 1 : 0;
+        const bo = isUserOnline(b.id) ? 1 : 0;
+        if (ao !== bo) return bo - ao;
+        return a.name.localeCompare(b.name);
+      });
+  }, [chatUsers, search, isUserOnline]);
+
+  const onlineTeammatesCount = useMemo(
+    () => chatUsers.filter((u) => isUserOnline(u.id)).length,
+    [chatUsers, isUserOnline]
+  );
+
   const filteredConversations = useMemo(() => {
     const q = search.trim().toLowerCase();
     return conversations.filter((c) => {
@@ -1048,7 +1588,7 @@ export default function ChatPanel() {
 
   const activeConv = conversations.find((c) => c.id === activeConversationId) || null;
 
-  if (!session?.user?.id) return null;
+  if (!session?.user?.id || pathname === "/messages") return null;
 
   // Minimized floating unread pill
   if (isOpen && isMinimized) {
@@ -1154,12 +1694,22 @@ export default function ChatPanel() {
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-[#1C222B] flex items-center justify-center text-[11px] font-bold shrink-0">
-                        {getInitials(u.name)}
-                      </div>
+                      <PresenceAvatar
+                        name={u.name}
+                        online={isUserOnline(u.id)}
+                        image={u.image}
+                        size="sm"
+                      />
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-900 dark:text-[#F3F5F7] truncate">{u.name}</p>
-                        <p className="text-[10px] text-slate-400 truncate">{u.email}</p>
+                        <p className="text-[10px] text-slate-400 truncate">
+                          {isUserOnline(u.id) ? (
+                            <span className="text-[#35C98A] font-medium">Online</span>
+                          ) : (
+                            "Offline"
+                          )}{" "}
+                          · {u.email}
+                        </p>
                       </div>
                     </div>
                     {isSelected && <Check className="w-4 h-4 text-[#8B7CFF]" />}
@@ -1199,12 +1749,32 @@ export default function ChatPanel() {
         />
       ) : activeConv ? (
         showDetails ? (
-          <ChatDetailsDrawer conversation={activeConv} onClose={() => setShowDetails(false)} />
+          <ChatDetailsDrawer
+            conversation={activeConv}
+            initialTab={detailsTab}
+            tabRequestSeq={detailsTabSeq}
+            onClose={() => setShowDetails(false)}
+            onJumpToMessage={(msgId) => {
+              setShowDetails(false);
+              setJumpRequest({ id: msgId, seq: Date.now() });
+            }}
+          />
         ) : (
           <ChatThreadView
             conversation={activeConv}
             onBack={() => setActiveConversation(null)}
-            onToggleDetails={() => setShowDetails(true)}
+            onToggleDetails={() => {
+              setDetailsTab("media");
+              setDetailsTabSeq((n) => n + 1);
+              setShowDetails(true);
+            }}
+            onOpenPinned={() => {
+              setDetailsTab("pinned");
+              setDetailsTabSeq((n) => n + 1);
+              setShowDetails(true);
+            }}
+            jumpRequest={jumpRequest}
+            isWallpaperVisible={isOpen && !isMinimized && !showAppearance}
             onOpenAppearance={() => {
               setShowDetails(false);
               setShowAppearance(true);
@@ -1277,19 +1847,32 @@ export default function ChatPanel() {
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1">
-                {(["ALL", "UNREAD", "GROUPS", "ARCHIVED"] as const).map((f) => (
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {(["ALL", "PEOPLE", "UNREAD", "GROUPS", "ARCHIVED"] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setFilter(f)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 ${
                       filter === f
                         ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7]"
                         : "text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]/60"
                     }`}
                   >
-                    {f === "ALL" ? "All" : f === "UNREAD" ? "Unread" : f === "GROUPS" ? "Groups" : "Archived"}
+                    <span>
+                      {f === "ALL"
+                        ? "All"
+                        : f === "PEOPLE"
+                        ? "People"
+                        : f === "UNREAD"
+                        ? "Unread"
+                        : f === "GROUPS"
+                        ? "Groups"
+                        : "Archived"}
+                    </span>
+                    {f === "PEOPLE" && onlineTeammatesCount > 0 && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#35C98A]" />
+                    )}
                   </button>
                 ))}
               </div>
@@ -1315,78 +1898,176 @@ export default function ChatPanel() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-[#2A313B]">
-            {loadingConversations && conversations.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400">Loading conversations...</div>
-            ) : filteredConversations.length === 0 ? (
-              <div className="p-10 text-center space-y-2">
-                <MessageSquare className="w-7 h-7 text-slate-300 dark:text-[#2A313B] mx-auto" />
-                <p className="text-xs font-semibold text-slate-600 dark:text-[#A3ACB8]">No conversations yet</p>
-                <p className="text-[11px] text-slate-400">Start an encrypted chat with a teammate.</p>
+          <div className="flex-1 overflow-y-auto">
+            {filter === "PEOPLE" ? (
+              <div className="divide-y divide-slate-100 dark:divide-[#2A313B]">
+                <div className="px-3.5 py-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#77818E]">
+                  <span>Teammates ({sortedUsers.length})</span>
+                  <span className="text-[#35C98A] normal-case font-semibold">
+                    {onlineTeammatesCount} online
+                  </span>
+                </div>
+                {loadingChatUsers && sortedUsers.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-400">Loading teammates...</div>
+                ) : sortedUsers.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-400">No teammates match your search.</div>
+                ) : (
+                  sortedUsers.map((u) => {
+                    const online = isUserOnline(u.id);
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => createDirectChat(u.id)}
+                        className="w-full px-3.5 py-2.5 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-[#1C222B]/60 transition cursor-pointer"
+                      >
+                        <PresenceAvatar name={u.name} online={online} image={u.image} size="md" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-slate-900 dark:text-[#F3F5F7] truncate">
+                            {u.name}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-[#77818E] truncate">
+                            <span className={online ? "text-[#35C98A] font-medium" : ""}>
+                              {online ? "Active now" : "Offline"}
+                            </span>
+                            {u.role ? ` · ${u.role.replace(/_/g, " ")}` : ""}
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-semibold px-2 py-1 rounded-full bg-slate-100 dark:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8] shrink-0">
+                          Message
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
               </div>
             ) : (
-              filteredConversations.map((c) => {
-                const title = getConversationTitle(c, meId);
-                const draftText = drafts[c.id];
-                const preview = draftText
-                  ? `Draft: ${draftText}`
-                  : c.latestMessage?.unsentAt
-                  ? "Message unsent"
-                  : c.latestMessage?.decrypted?.text ||
-                    c.latestMessage?.decrypted?.caption ||
-                    (c.latestMessage?.type === "VOICE"
-                      ? "Voice message"
-                      : c.latestMessage?.type === "IMAGE"
-                      ? "Image"
-                      : c.latestMessage?.type === "VIDEO"
-                      ? "Video"
-                      : c.latestMessage?.type === "ARTICLE_REF"
-                      ? "Shared an article"
-                      : c.latestMessage?.type === "REVIEW_REQUEST"
-                      ? "Review request"
-                      : c.latestMessage
-                      ? "Encrypted message"
-                      : "No messages yet");
+              <>
+                {/* Conversation List */}
+                <div className="divide-y divide-slate-100 dark:divide-[#2A313B]">
+                  {loadingConversations && conversations.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-400">Loading conversations...</div>
+                  ) : filteredConversations.length === 0 && filter !== "ALL" ? (
+                    <div className="p-10 text-center space-y-2">
+                      <MessageSquare className="w-7 h-7 text-slate-300 dark:text-[#2A313B] mx-auto" />
+                      <p className="text-xs font-semibold text-slate-600 dark:text-[#A3ACB8]">No conversations found</p>
+                    </div>
+                  ) : (
+                    filteredConversations.map((c) => {
+                      const title = getConversationTitle(c, meId);
+                      const peer = c.type === "DIRECT" ? c.members.find((m) => m.userId !== meId) : null;
+                      const peerIsOnline = peer ? isUserOnline(peer.userId) : false;
+                      const rowTyping = typingByConv[c.id] || [];
+                      const draftText = drafts[c.id];
+                      const preview = draftText
+                        ? `Draft: ${draftText}`
+                        : c.latestMessage?.unsentAt
+                        ? "Message unsent"
+                        : c.latestMessage?.decrypted?.text ||
+                          c.latestMessage?.decrypted?.caption ||
+                          (c.latestMessage?.type === "VOICE"
+                            ? "Voice message"
+                            : c.latestMessage?.type === "IMAGE"
+                            ? "Image"
+                            : c.latestMessage?.type === "VIDEO"
+                            ? "Video"
+                            : c.latestMessage?.type === "ARTICLE_REF"
+                            ? "Shared an article"
+                            : c.latestMessage?.type === "REVIEW_REQUEST"
+                            ? "Review request"
+                            : c.latestMessage
+                            ? "Encrypted message"
+                            : "No messages yet");
 
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setActiveConversation(c.id)}
-                    className="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-[#1C222B]/60 transition cursor-pointer"
-                  >
-                    <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#1C222B] border border-slate-200 dark:border-[#2A313B] flex items-center justify-center text-xs font-bold text-slate-700 dark:text-[#F3F5F7] shrink-0">
-                      {c.type === "GROUP" ? (
-                        <Users className="w-4 h-4 text-[#6D8196] dark:text-[#8EAAC4]" />
-                      ) : (
-                        getInitials(title)
-                      )}
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setActiveConversation(c.id)}
+                          className="w-full px-3.5 py-3 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-[#1C222B]/60 transition cursor-pointer"
+                        >
+                          <PresenceAvatar
+                            name={title}
+                            isGroup={c.type === "GROUP"}
+                            online={peerIsOnline}
+                            image={peer?.user?.image}
+                            size="md"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-900 dark:text-[#F3F5F7] truncate flex items-center gap-1">
+                                {c.me.isPinned && <Pin className="w-3 h-3 text-[#8B7CFF] shrink-0" />}
+                                <span className="truncate">{title}</span>
+                                {c.me.isMuted && <VolumeX className="w-3 h-3 text-slate-400 shrink-0" />}
+                              </span>
+                              <span className="text-[10px] text-slate-400 shrink-0">
+                                {formatShortTime(c.lastMessageAt)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 mt-0.5">
+                              {rowTyping.length > 0 ? (
+                                <p className="text-[11px] text-[#8B7CFF] font-semibold truncate inline-flex items-center gap-1.5">
+                                  <TypingDots size="xs" />
+                                  <span className="truncate">
+                                    {c.type === "GROUP" ? `${rowTyping[0].userName} typing` : "Typing..."}
+                                  </span>
+                                </p>
+                              ) : (
+                                <p className={`text-[11px] truncate ${draftText ? "text-[#8B7CFF] italic" : "text-slate-500 dark:text-[#77818E]"}`}>
+                                  {preview}
+                                </p>
+                              )}
+                              {c.unreadCount > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-[#8B7CFF] text-white text-[10px] font-bold shrink-0">
+                                  {c.unreadCount}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Inline Teammates List under All view to start a conversation immediately */}
+                {filter === "ALL" && sortedUsers.length > 0 && (
+                  <div className="border-t border-slate-100 dark:border-[#2A313B] mt-1">
+                    <div className="px-3.5 py-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-[#77818E]">
+                      <span>Start a conversation</span>
+                      <span className="text-[#35C98A] normal-case font-semibold">
+                        {onlineTeammatesCount} online
+                      </span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900 dark:text-[#F3F5F7] truncate flex items-center gap-1">
-                          {c.me.isPinned && <Pin className="w-3 h-3 text-[#8B7CFF] shrink-0" />}
-                          <span className="truncate">{title}</span>
-                          {c.me.isMuted && <VolumeX className="w-3 h-3 text-slate-400 shrink-0" />}
-                        </span>
-                        <span className="text-[10px] text-slate-400 shrink-0">
-                          {formatShortTime(c.lastMessageAt)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 mt-0.5">
-                        <p className={`text-[11px] truncate ${draftText ? "text-[#8B7CFF] italic" : "text-slate-500 dark:text-[#77818E]"}`}>
-                          {preview}
-                        </p>
-                        {c.unreadCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#8B7CFF] text-white text-[10px] font-bold shrink-0">
-                            {c.unreadCount}
-                          </span>
-                        )}
-                      </div>
+                    <div className="divide-y divide-slate-100/70 dark:divide-[#2A313B]/60">
+                      {sortedUsers.map((u) => {
+                        const online = isUserOnline(u.id);
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => createDirectChat(u.id)}
+                            className="w-full px-3.5 py-2.5 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-[#1C222B]/60 transition cursor-pointer"
+                          >
+                            <PresenceAvatar name={u.name} online={online} image={u.image} size="sm" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-slate-900 dark:text-[#F3F5F7] truncate">
+                                {u.name}
+                              </p>
+                              <p className="text-[10px] text-slate-500 dark:text-[#77818E] truncate">
+                                <span className={online ? "text-[#35C98A] font-medium" : ""}>
+                                  {online ? "Active now" : "Offline"}
+                                </span>
+                                {u.role ? ` · ${u.role.replace(/_/g, " ")}` : ""}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
-                  </button>
-                );
-              })
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

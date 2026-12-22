@@ -808,7 +808,7 @@ model ChatAppearancePreference {
   id         String   @id @default(cuid())
   userId     String
   workspace  String   @default("DEFAULT")
-  scopeKey   String   // "DEFAULT" for workspace default, or "CONV:<conversationId>" for conversation override
+  scopeKey   String   // "DEFAULT" for workspace default, "GLOBAL_MOTION" for master animation pref, or "CONV:<conversationId>"
   configJson String   @db.Text // Validated JSON matching ChatAppearanceConfig (no HTML/CSS/SVG/URLs)
   version    Int      @default(1)
   updatedAt  DateTime @updatedAt
@@ -816,4 +816,19 @@ model ChatAppearancePreference {
 
   @@unique([userId, workspace, scopeKey])
   @@index([userId, workspace])
+}
+
+model ChatWallpaperPhoto {
+  id              String   @id @default(cuid())
+  userId          String
+  workspace       String   @default("DEFAULT")
+  storageKey      String   @unique // Opaque UUID filename outside public/
+  thumbStorageKey String?  @unique // Optional thumbnail UUID filename outside public/
+  mimeType        String   // Verified image/jpeg, image/png, or image/webp
+  width           Int
+  height          Int
+  sizeBytes       Int
+  createdAt       DateTime @default(now())
+
+  @@index([userId, workspace, createdAt])
 }

@@ -1,18 +1,22 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Mic, Square, Pause, Play, Trash2, Send, Upload } from "lucide-react";
+import { Square, Pause, Play, Trash2, Send, Upload } from "lucide-react";
 
 interface VoiceRecorderProps {
   onSend: (audioBlob: Blob, mimeType: string, durationMs: number) => void;
   onCancel: () => void;
 }
 
+const REC_BAR_COUNT = 28;
+
 export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<"recording" | "paused" | "preview" | "blocked">("recording");
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [levels, setLevels] = useState<number[]>(Array(20).fill(12));
+  const [levels, setLevels] = useState<number[]>(Array(REC_BAR_COUNT).fill(20));
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewProgress, setPreviewProgress] = useState(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [mimeType, setMimeType] = useState("audio/webm");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -23,6 +27,7 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const rafRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const cleanupMedia = () => {
     if (timerRef.current) {
@@ -47,7 +52,11 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
     let active = true;
 
     const startRecording = async () => {
-      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia ||
+        typeof MediaRecorder === "undefined"
+      ) {
         setPhase("blocked");
         setErrorMsg("Recording isn't supported in this browser. You can upload an audio file instead.");
         return;
@@ -85,7 +94,7 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
 
         recorder.start(100);
 
-        // Live waveform visualizer
+        // Live symmetric waveform visualizer
         try {
           const ctx = new AudioContext();
           audioCtxRef.current = ctx;
@@ -97,9 +106,9 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
           const tick = () => {
             if (!active) return;
             analyser.getByteFrequencyData(buf);
-            const bars = Array.from({ length: 20 }, (_, i) => {
+            const bars = Array.from({ length: REC_BAR_COUNT }, (_, i) => {
               const v = buf[i % buf.length] || 0;
-              return Math.max(10, Math.round((v / 255) * 100));
+              return Math.max(18, Math.round((v / 255) * 100));
             });
             setLevels(bars);
             rafRef.current = requestAnimationFrame(tick);
@@ -149,7 +158,7 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
           {errorMsg}
         </span>
         <div className="flex items-center gap-1.5">
-          <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#6D8196] dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] font-semibold cursor-pointer">
+          <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#007AFF] text-white font-semibold cursor-pointer">
             <Upload className="w-3.5 h-3.5" />
             <span>Upload audio</span>
             <input
@@ -165,7 +174,7 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
           <button
             type="button"
             onClick={onCancel}
-            className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-[#2A313B] text-slate-500 cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-slate-200 dark:hover:bg-[#2A313B] text-slate-500 cursor-pointer"
             aria-label="Cancel voice message"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -176,7 +185,14 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
   }
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-100 dark:bg-[#1C222B] border border-slate-200 dark:border-[#2A313B]">
+    <div
+      className="flex items-center gap-2.5 px-3 py-2 rounded-full border"
+      style={{
+        backgroundColor: "var(--chat-soft, #f1f5f9)",
+        borderColor: "var(--chat-line, #e2e8f0)",
+        color: "var(--chat-text, #1e1d29)",
+      }}
+    >
       <button
         type="button"
         onClick={() => {
@@ -187,7 +203,7 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
           cleanupMedia();
           onCancel();
         }}
-        className="p-1.5 rounded-full text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
+        className="w-8 h-8 rounded-full flex items-center justify-center text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0 transition"
         title="Discard voice note"
         aria-label="Discard voice note"
       >
@@ -195,20 +211,73 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
       </button>
 
       {phase === "preview" && previewUrl ? (
-        <audio src={previewUrl} controls className="flex-1 h-8 max-w-[200px]" />
+        <div className="flex-1 flex items-center gap-2.5 min-w-0">
+          <audio
+            ref={previewAudioRef}
+            src={previewUrl}
+            onPlay={() => setPreviewPlaying(true)}
+            onPause={() => setPreviewPlaying(false)}
+            onEnded={() => {
+              setPreviewPlaying(false);
+              setPreviewProgress(0);
+            }}
+            onTimeUpdate={(e) => {
+              const el = e.currentTarget;
+              if (el.duration > 0) setPreviewProgress(el.currentTime / el.duration);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const el = previewAudioRef.current;
+              if (!el) return;
+              if (previewPlaying) el.pause();
+              else el.play().catch(() => {});
+            }}
+            className="w-8 h-8 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white flex items-center justify-center shrink-0 cursor-pointer transition"
+            aria-label={previewPlaying ? "Pause preview" : "Play preview"}
+          >
+            {previewPlaying ? (
+              <Pause className="w-3.5 h-3.5 fill-current" />
+            ) : (
+              <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+            )}
+          </button>
+          <div className="flex items-center gap-[2.5px] flex-1 h-7 overflow-hidden">
+            {levels.map((lvl, idx) => {
+              const played = previewProgress > 0 && (idx + 0.5) / levels.length <= previewProgress;
+              return (
+                <span
+                  key={idx}
+                  className={`flex-1 min-w-[2px] max-w-[3.5px] rounded-full bg-current transition-opacity duration-75 ${
+                    played ? "opacity-95" : "opacity-30"
+                  }`}
+                  style={{ height: `${Math.max(18, lvl)}%` }}
+                />
+              );
+            })}
+          </div>
+          <span className="text-[11px] font-mono font-semibold tabular-nums shrink-0 opacity-80">
+            {formatTime(elapsedMs)}
+          </span>
+        </div>
       ) : (
-        <div className="flex-1 flex items-center gap-2 min-w-0">
-          <Mic className={`w-4 h-4 shrink-0 ${phase === "recording" ? "text-rose-500 animate-pulse" : "text-slate-400"}`} />
-          <div className="flex items-center gap-0.5 flex-1 h-6 overflow-hidden">
+        <div className="flex-1 flex items-center gap-2.5 min-w-0">
+          <span
+            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+              phase === "recording" ? "bg-rose-500 animate-pulse" : "bg-amber-400"
+            }`}
+          />
+          <div className="flex items-center gap-[2.5px] flex-1 h-7 overflow-hidden">
             {levels.map((lvl, idx) => (
               <span
                 key={idx}
-                className="flex-1 max-w-[4px] rounded-full bg-[#6D8196] dark:bg-[#8EAAC4] transition-all duration-100"
-                style={{ height: `${Math.max(15, lvl)}%` }}
+                className="flex-1 min-w-[2px] max-w-[3.5px] rounded-full bg-current opacity-75 transition-all duration-100"
+                style={{ height: `${Math.max(18, lvl)}%` }}
               />
             ))}
           </div>
-          <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-[#F3F5F7] shrink-0">
+          <span className="text-[11px] font-mono font-semibold tabular-nums shrink-0 opacity-85">
             {formatTime(elapsedMs)}
           </span>
         </div>
@@ -228,10 +297,10 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
               setPhase("recording");
             }
           }}
-          className="p-1.5 rounded-full bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] text-slate-700 dark:text-[#F3F5F7] cursor-pointer shrink-0"
+          className="w-8 h-8 rounded-full bg-black/10 dark:bg-white/10 flex items-center justify-center cursor-pointer shrink-0 transition"
           aria-label={phase === "paused" ? "Resume recording" : "Pause recording"}
         >
-          {phase === "paused" ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+          {phase === "paused" ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Pause className="w-3.5 h-3.5 fill-current" />}
         </button>
       )}
 
@@ -243,11 +312,11 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
               recorderRef.current.stop();
             }
           }}
-          className="p-1.5 rounded-full bg-rose-500 text-white cursor-pointer shrink-0"
+          className="w-8 h-8 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer shrink-0 transition"
           aria-label="Stop and preview"
           title="Stop & preview"
         >
-          <Square className="w-3.5 h-3.5 fill-current" />
+          <Square className="w-3 h-3 fill-current" />
         </button>
       ) : (
         <button
@@ -255,10 +324,11 @@ export default function VoiceRecorder({ onSend, onCancel }: VoiceRecorderProps) 
           onClick={() => {
             if (recordedBlob) onSend(recordedBlob, mimeType, elapsedMs);
           }}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#6D8196] dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] text-xs font-bold cursor-pointer shrink-0"
+          className="w-8 h-8 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white flex items-center justify-center cursor-pointer shrink-0 transition shadow-xs"
+          aria-label="Send voice note"
+          title="Send voice note"
         >
           <Send className="w-3.5 h-3.5" />
-          <span>Send</span>
         </button>
       )}
     </div>

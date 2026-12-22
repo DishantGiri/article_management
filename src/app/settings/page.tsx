@@ -36,6 +36,7 @@ import {
   ChevronLeft,
   ChevronRight,
   BookOpen,
+  MessageSquare,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import CustomSelect from "@/components/CustomSelect";
@@ -45,6 +46,7 @@ import GoogleDriveBackupSettings from "@/components/GoogleDriveBackupSettings";
 import CommissionPasswordSettings from "@/components/CommissionPasswordSettings";
 import MergedSheetImportSettings from "@/components/MergedSheetImportSettings";
 import UserManualTab from "@/components/UserManualTab";
+import ChatAppearancePanel from "@/components/chat/ChatAppearancePanel";
 import { validateUserName, filterNameInput, handleNameKeyDown } from "@/lib/user-validation";
 
 const ROLE_COLORS: Record<string, string> = {
@@ -75,7 +77,7 @@ const PRESET_AVATARS = [
 export default function SettingsPage() {
   const { data: session, update } = useSession();
   const { theme, setTheme, resolvedTheme } = useTheme();
-  const [activeTab, setActiveTab] = useState<"profile" | "appearance" | "notifications" | "workspace" | "security" | "manual" | "backup" | "commission-password" | "import-sheet">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "appearance" | "chat-appearance" | "notifications" | "workspace" | "security" | "manual" | "backup" | "commission-password" | "import-sheet">("profile");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -88,6 +90,8 @@ export default function SettingsPage() {
         setActiveTab("import-sheet");
       } else if (p.get("tab") === "manual" || p.get("tab") === "user-manual") {
         setActiveTab("manual");
+      } else if (p.get("tab") === "chat-appearance") {
+        setActiveTab("chat-appearance");
       }
 
       const handleSwitchTab = (e: Event) => {
@@ -548,6 +552,7 @@ export default function SettingsPage() {
   const settingsTabs = [
     { id: "profile", label: "Profile & Identity", icon: User },
     { id: "appearance", label: "Appearance", icon: Palette, badge: resolvedTheme === "dark" ? "Dark" : "Light" },
+    { id: "chat-appearance", label: "Chat Appearance", icon: MessageSquare, badge: "Wallpapers" },
     { id: "notifications", label: "Notifications", icon: Bell, badge: soundEnabled ? "Active" : "Muted" },
     { id: "workspace", label: "Workspace & Display", icon: Sliders },
     { id: "security", label: "Security", icon: Shield },
@@ -1072,6 +1077,13 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ─── TAB: CHAT APPEARANCE & WALLPAPERS ────────────────────────────── */}
+      {activeTab === "chat-appearance" && (
+        <div className="max-w-3xl animate-fadeIn">
+          <ChatAppearancePanel conversationId={null} embedded={true} />
         </div>
       )}
 

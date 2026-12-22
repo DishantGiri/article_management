@@ -53,6 +53,19 @@ app.prepare().then(() => {
   const wss = new WebSocketServer({ noServer: true });
   const clients = new Map<string, Set<WebSocket>>();
 
+  const broadcastPresence = (userId: string, online: boolean) => {
+    const msg = JSON.stringify({
+      type: "CHAT_PRESENCE_UPDATE",
+      silent: true,
+      data: { userId, online, at: Date.now() },
+    });
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(msg);
+      }
+    });
+  };
+
   const server = createServer((req, res) => {
     const parsedUrl = parseUrl(req.url || "");
     const { pathname } = parsedUrl;
@@ -195,11 +208,28 @@ app.prepare().then(() => {
             return;
           }
 
-          if (!clients.has(registeredUserId)) {
+          const existingSockets = clients.get(registeredUserId);
+          const wasOffline = !existingSockets || existingSockets.size === 0;
+          if (!existingSockets) {
             clients.set(registeredUserId, new Set());
           }
           clients.get(registeredUserId)!.add(ws);
           console.log(`User ${registeredUserId} registered for WebSocket. Total connections: ${clients.get(registeredUserId)!.size}`);
+
+          // Immediately send current online users snapshot to this newly connected socket
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "CHAT_PRESENCE_SNAPSHOT",
+                silent: true,
+                data: { onlineUserIds: Array.from(clients.keys()), at: Date.now() },
+              })
+            );
+          }
+          // Notify everyone else only when the user transitions offline -> online
+          if (wasOffline) {
+            broadcastPresence(registeredUserId, true);
+          }
         }
       } catch (err) {
         console.error("WebSocket message parsing error:", err);
@@ -213,6 +243,7 @@ app.prepare().then(() => {
           sockets.delete(ws);
           if (sockets.size === 0) {
             clients.delete(registeredUserId);
+            broadcastPresence(registeredUserId, false);
           }
         }
         console.log(`User ${registeredUserId} disconnected.`);

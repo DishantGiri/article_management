@@ -1,0 +1,110 @@
+[
+  {
+    "id": "phewa",
+    "title": "Phewa at Dawn",
+    "theme": "light",
+    "description": "Painted boats drift across the sunrise on Phewa Lake.",
+    "still": "still/phewa.svg",
+    "animated": "animated/phewa.svg",
+    "layers": 4
+  },
+  {
+    "id": "aurora",
+    "title": "Aurora Pines",
+    "theme": "dark",
+    "description": "Two curtains of polar light glide above a pine forest.",
+    "still": "still/aurora.svg",
+    "animated": "animated/aurora.svg",
+    "layers": 3
+  },
+  {
+    "id": "sakura",
+    "title": "Sakura Letters",
+    "theme": "light",
+    "description": "Pale petals float between arching cherry branches.",
+    "still": "still/sakura.svg",
+    "animated": "animated/sakura.svg",
+    "layers": 3
+  },
+  {
+    "id": "mustang",
+    "title": "Mustang Balloons",
+    "theme": "light",
+    "description": "Striped balloons rise and settle above the copper valley.",
+    "still": "still/mustang.svg",
+    "animated": "animated/mustang.svg",
+    "layers": 3
+  },
+  {
+    "id": "koi",
+    "title": "Lotus Pond",
+    "theme": "light",
+    "description": "Three koi glide among floating lily pads and lotus flowers.",
+    "still": "still/koi.svg",
+    "animated": "animated/koi.svg",
+    "layers": 3
+  },
+  {
+    "id": "monsoon",
+    "title": "Kathmandu Rain",
+    "theme": "dark",
+    "description": "Fine rain passes over pagoda roofs and glowing windows.",
+    "still": "still/monsoon.svg",
+    "animated": "animated/monsoon.svg",
+    "layers": 2
+  },
+  {
+    "id": "paper",
+    "title": "Paper Post",
+    "theme": "light",
+    "description": "Folded paper planes bob along a looping flight path.",
+    "still": "still/paper.svg",
+    "animated": "animated/paper.svg",
+    "layers": 3
+  },
+  {
+    "id": "fireflies",
+    "title": "Firefly Trail",
+    "theme": "dark",
+    "description": "Golden fireflies hover above a winding forest path.",
+    "still": "still/fireflies.svg",
+    "animated": "animated/fireflies.svg",
+    "layers": 3
+  },
+  {
+    "id": "jellies",
+    "title": "Jellyfish Drift",
+    "theme": "dark",
+    "description": "Translucent jellyfish float through shafts of blue light.",
+    "still": "still/jellies.svg",
+    "animated": "animated/jellies.svg",
+    "layers": 4
+  },
+  {
+    "id": "dunes",
+    "title": "Saffron Wind",
+    "theme": "light",
+    "description": "Birds glide over amber dunes with ribbons of windblown sand.",
+    "still": "still/dunes.svg",
+    "animated": "animated/dunes.svg",
+    "layers": 3
+  },
+  {
+    "id": "lanterns",
+    "title": "Lantern Valley",
+    "theme": "dark",
+    "description": "Warm paper lanterns rise slowly over a violet valley.",
+    "still": "still/lanterns.svg",
+    "animated": "animated/lanterns.svg",
+    "layers": 5
+  },
+  {
+    "id": "citrus",
+    "title": "Citrus Garden",
+    "theme": "light",
+    "description": "Leaves sway and tiny white flowers drift past orange slices.",
+    "still": "still/citrus.svg",
+    "animated": "animated/citrus.svg",
+    "layers": 3
+  }
+]

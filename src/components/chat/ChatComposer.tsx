@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useSession } from "next-auth/react";
 import {
   Paperclip,
   Smile,
@@ -16,22 +18,36 @@ import {
   VolumeX,
   HelpCircle,
   Loader2,
+  Film,
+  Sticker,
 } from "lucide-react";
 import { useChat } from "@/context/ChatContext";
 import {
-  CHAT_LOCAL_GIFS,
   CHAT_SLASH_COMMANDS,
   extractSafeUrls,
   isAllowedChatMime,
   CHAT_MAX_FILE_BYTES,
 } from "@/lib/chat/types";
+import type { KlipyMediaItem, PickerTab } from "@/lib/chat/klipy-types";
 import VoiceRecorder from "./VoiceRecorder";
 import { toast } from "react-hot-toast";
 
-const QUICK_EMOJIS = [
-  "👍", "❤️", "😂", "🎉", "👀", "✅", "🔥", "🙏", "💯", "🚀", "👏", "😮",
-  "😊", "🤔", "😢", "✨", "⚡", "📝", "📎", "💡", "🛠️", "📌", "⏰", "🎯",
-];
+// Dynamically load the unified emoji/GIF/sticker/meme picker ONLY when opened
+const UnifiedMediaPicker = dynamic(() => import("./UnifiedMediaPicker"), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="fixed inset-x-0 bottom-0 h-[50dvh] rounded-t-3xl z-[95] sm:absolute sm:inset-auto sm:bottom-full sm:left-2.5 sm:mb-2 sm:w-[376px] sm:h-[320px] sm:rounded-3xl border shadow-2xl flex items-center justify-center"
+      style={{
+        backgroundColor: "var(--chat-panel)",
+        borderColor: "var(--chat-line)",
+        color: "var(--chat-muted)",
+      }}
+    >
+      <Loader2 className="w-5 h-5 animate-spin" />
+    </div>
+  ),
+});
 
 interface ChatComposerProps {
   conversationId: string;
@@ -44,6 +60,8 @@ export default function ChatComposer({
   onOpenSearch,
   onOpenMedia,
 }: ChatComposerProps) {
+  const { data: session } = useSession();
+  const meId = session?.user?.id ? String(session.user.id) : null;
   const {
     drafts,
     setDraft,
@@ -55,14 +73,20 @@ export default function ChatComposer({
     sendTyping,
     updateConversationPrefs,
     conversations,
+    getResolvedAppearance,
+    systemDark,
+    prefersReducedMotion,
   } = useChat();
+
+  const resolvedAppearance = getResolvedAppearance(conversationId);
+  const isDarkChatTheme =
+    resolvedAppearance.mode === "Dark" || (resolvedAppearance.mode === "System" && systemDark);
 
   const text = drafts[conversationId] || "";
   const replyTo = replyToByConv[conversationId] || null;
   const activeConv = conversations.find((c) => c.id === conversationId);
 
-  const [showEmoji, setShowEmoji] = useState(false);
-  const [showGif, setShowGif] = useState(false);
+  const [pickerTab, setPickerTab] = useState<PickerTab | null>(null);
   const [showVoice, setShowVoice] = useState(false);
   const [showArticlePicker, setShowArticlePicker] = useState<"article" | "review" | null>(null);
   const [articleQuery, setArticleQuery] = useState("");
@@ -73,17 +97,77 @@ export default function ChatComposer({
   const [slashIndex, setSlashIndex] = useState(0);
   const [sending, setSending] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [stagedImage, setStagedImage] = useState<{
+    file: Blob;
+    fileName: string;
+    mimeType: string;
+    size: number;
+    previewUrl: string;
+  } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isComposingRef = useRef(false);
+  const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Revoke staged image preview URL when cleared or unmounted
+  useEffect(() => {
+    return () => {
+      if (stagedImage?.previewUrl) {
+        URL.revokeObjectURL(stagedImage.previewUrl);
+      }
+    };
+  }, [stagedImage]);
+
+  const stageImageFile = (file: Blob, rawName: string, mimeType: string) => {
+    if (!isAllowedChatMime(mimeType)) {
+      toast.error("Unsupported image type.");
+      return;
+    }
+    if (file.size > CHAT_MAX_FILE_BYTES) {
+      toast.error("Image exceeds 25 MB limit.");
+      return;
+    }
+    const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
+    const fileName = rawName && rawName !== "image.png" ? rawName : `pasted-image-${Date.now()}.${ext}`;
+    const previewUrl = URL.createObjectURL(file);
+    setStagedImage({
+      file,
+      fileName,
+      mimeType,
+      size: file.size,
+      previewUrl,
+    });
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  // Stop typing when switching conversations or unmounting
+  useEffect(() => {
+    return () => {
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      sendTyping(conversationId, false);
+    };
+  }, [conversationId, sendTyping]);
+
+  const scheduleStopTyping = () => {
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+    }
+    typingStopTimerRef.current = setTimeout(() => {
+      sendTyping(conversationId, false);
+      typingStopTimerRef.current = null;
+    }, 2800);
+  };
 
   // Auto-grow textarea height smoothly
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(140, Math.max(40, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(140, Math.max(38, el.scrollHeight))}px`;
   }, [text]);
 
   // Slash command filtering
@@ -122,14 +206,60 @@ export default function ChatComposer({
 
   const handleSendText = async () => {
     const trimmed = text.trim();
-    if ((!trimmed && !pendingArticleShare) || sending) return;
+    if ((!trimmed && !pendingArticleShare && !stagedImage) || sending) return;
     // Never send raw slash command by accident
-    if (isSlashOpen && matchingCommands.length > 0 && !pendingArticleShare) {
+    if (isSlashOpen && matchingCommands.length > 0 && !pendingArticleShare && !stagedImage) {
       executeCommand(matchingCommands[slashIndex]?.id || matchingCommands[0].id);
       return;
     }
 
+    // If an image is staged (pasted, dropped, or selected), send it with optional caption
+    if (stagedImage) {
+      const img = stagedImage;
+      setSending(true);
+      if (typingStopTimerRef.current) {
+        clearTimeout(typingStopTimerRef.current);
+        typingStopTimerRef.current = null;
+      }
+      sendTyping(conversationId, false);
+      const ok = await sendMessage(
+        conversationId,
+        {
+          fileName: img.fileName,
+          mimeType: img.mimeType,
+          sizeBytes: img.size,
+          caption: trimmed || undefined,
+          ...(replyTo
+            ? {
+                replyPreview:
+                  replyTo.decrypted?.text?.slice(0, 80) ||
+                  replyTo.decrypted?.caption?.slice(0, 80) ||
+                  replyTo.type,
+                replySenderName: replyTo.senderName || "User",
+              }
+            : {}),
+        },
+        {
+          type: "IMAGE",
+          replyToId: replyTo?.id || null,
+          attachment: { file: img.file, mimeType: img.mimeType, fileName: img.fileName },
+        }
+      );
+      setSending(false);
+      if (ok) {
+        setStagedImage(null);
+        setDraft(conversationId, "");
+        setReplyTo(conversationId, null);
+        textareaRef.current?.focus();
+      }
+      return;
+    }
+
     setSending(true);
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
     sendTyping(conversationId, false);
     const links = trimmed ? extractSafeUrls(trimmed) : [];
     const ok = await sendMessage(
@@ -209,6 +339,61 @@ export default function ChatComposer({
     }
   };
 
+  const insertEmojiAtCursor = (emoji: string) => {
+    const el = textareaRef.current;
+    if (!el) {
+      setDraft(conversationId, `${text}${emoji}`);
+      return;
+    }
+    const start = el.selectionStart ?? text.length;
+    const end = el.selectionEnd ?? text.length;
+    const next = text.slice(0, start) + emoji + text.slice(end);
+    setDraft(conversationId, next);
+    requestAnimationFrame(() => {
+      try {
+        el.focus();
+        const pos = start + emoji.length;
+        el.setSelectionRange(pos, pos);
+      } catch {
+        // Ignore
+      }
+    });
+  };
+
+  const handleSendKlipyMedia = async (item: KlipyMediaItem) => {
+    const ok = await sendMessage(
+      conversationId,
+      {
+        gifId: item.id,
+        mediaUrl: item.fullUrl,
+        mediaPreviewUrl: item.previewUrl,
+        mediaStillUrl: item.stillUrl,
+        mediaTitle: item.title,
+        mediaWidth: item.width,
+        mediaHeight: item.height,
+        mediaKind: item.kind,
+        mediaProvider: "KLIPY",
+        mediaSlug: item.slug,
+        ...(replyTo
+          ? {
+              replyPreview:
+                replyTo.decrypted?.text?.slice(0, 80) ||
+                replyTo.decrypted?.caption?.slice(0, 80) ||
+                replyTo.type,
+              replySenderName: replyTo.senderName || "User",
+            }
+          : {}),
+      },
+      {
+        type: "GIF",
+        replyToId: replyTo?.id || null,
+      }
+    );
+    if (ok) {
+      setReplyTo(conversationId, null);
+    }
+  };
+
   const executeCommand = (cmdId: string) => {
     setDraft(conversationId, "");
     if (cmdId === "article") {
@@ -216,11 +401,13 @@ export default function ChatComposer({
     } else if (cmdId === "review") {
       setShowArticlePicker("review");
     } else if (cmdId === "gif") {
-      setShowGif(true);
-      setShowEmoji(false);
+      setPickerTab("gifs");
+    } else if (cmdId === "sticker") {
+      setPickerTab("stickers");
+    } else if (cmdId === "meme") {
+      setPickerTab("memes");
     } else if (cmdId === "emoji") {
-      setShowEmoji(true);
-      setShowGif(false);
+      setPickerTab("emojis");
     } else if (cmdId === "voice") {
       setShowVoice(true);
     } else if (cmdId === "attach") {
@@ -236,7 +423,7 @@ export default function ChatComposer({
       updateConversationPrefs(conversationId, { isMuted: !activeConv.me.isMuted });
       toast.success(activeConv.me.isMuted ? "Unmuted conversation" : "Muted conversation");
     } else if (cmdId === "help") {
-      toast("Type / for commands: /article, /review, /gif, /emoji, /voice, /attach, /search, /media, /pin, /mute");
+      toast("Type / for commands: /article, /review, /gif, /sticker, /meme, /emoji, /voice, /attach, /search, /media, /pin, /mute");
     }
   };
 
@@ -245,6 +432,8 @@ export default function ChatComposer({
       case "article": return FileText;
       case "review": return ClipboardCheck;
       case "gif": return Sparkles;
+      case "sticker": return Sticker;
+      case "meme": return ImageIcon;
       case "emoji": return Smile;
       case "voice": return Mic;
       case "attach": return ImageIcon;
@@ -258,9 +447,14 @@ export default function ChatComposer({
 
   return (
     <div
-      className={`border-t border-slate-200 dark:border-[#2A313B] bg-white dark:bg-[#101318] p-2.5 sm:p-3 space-y-2 relative ${
+      className={`border-t p-2.5 sm:px-4 sm:py-3 space-y-2 relative transition-colors ${
         isDragging ? "ring-2 ring-inset ring-[#8B7CFF]" : ""
       }`}
+      style={{
+        backgroundColor: "var(--chat-panel, #ffffff)",
+        borderColor: "var(--chat-line, #e2e8f0)",
+        color: "var(--chat-text, #1e1d29)",
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -270,9 +464,52 @@ export default function ChatComposer({
         e.preventDefault();
         setIsDragging(false);
         const file = e.dataTransfer.files?.[0];
-        if (file) handleUploadFile(file, file.name, file.type || "application/octet-stream");
+        if (!file) return;
+        const mime = file.type || "application/octet-stream";
+        if (mime.startsWith("image/")) {
+          stageImageFile(file, file.name, mime);
+        } else {
+          handleUploadFile(file, file.name, mime);
+        }
       }}
     >
+      {/* Staged Pasted / Selected Image Preview */}
+      {stagedImage && (
+        <div
+          className="flex items-center gap-3 p-2 rounded-2xl border"
+          style={{
+            backgroundColor: "var(--chat-soft, #f1f5f9)",
+            borderColor: "var(--chat-line, #e2e8f0)",
+          }}
+        >
+          <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-black/10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={stagedImage.previewUrl}
+              alt={stagedImage.fileName}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold truncate" style={{ color: "var(--chat-text, #1e1d29)" }}>
+              {stagedImage.fileName}
+            </p>
+            <p className="text-[10.5px] opacity-70" style={{ color: "var(--chat-muted, #64748b)" }}>
+              {(stagedImage.size / 1024).toFixed(1)} KB · Add a caption or press Enter to send
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStagedImage(null)}
+            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0 transition"
+            style={{ color: "var(--chat-muted, #64748b)" }}
+            title="Remove image"
+            aria-label="Remove staged image"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       {/* Reply preview chip */}
       {replyTo && (
         <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#1C222B] text-xs border-l-2 border-[#8B7CFF]">
@@ -349,58 +586,17 @@ export default function ChatComposer({
         </div>
       )}
 
-      {/* Emoji Picker */}
-      {showEmoji && (
-        <div className="absolute bottom-full left-2.5 mb-1.5 p-2.5 rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] shadow-2xl grid grid-cols-8 gap-1 z-40">
-          {QUICK_EMOJIS.map((em) => (
-            <button
-              key={em}
-              type="button"
-              onClick={() => {
-                setDraft(conversationId, `${text}${em}`);
-                setShowEmoji(false);
-                textareaRef.current?.focus();
-              }}
-              className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1C222B] text-base flex items-center justify-center cursor-pointer"
-            >
-              {em}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Local Encrypted GIF Picker */}
-      {showGif && (
-        <div className="absolute bottom-full left-2.5 right-2.5 mb-1.5 p-2.5 rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] shadow-2xl z-40 space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-[#A3ACB8] px-1">
-            <span>Local Quick GIFs (Private)</span>
-            <button type="button" onClick={() => setShowGif(false)} className="cursor-pointer">
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {CHAT_LOCAL_GIFS.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={async () => {
-                  setShowGif(false);
-                  await sendMessage(
-                    conversationId,
-                    { gifId: g.id, text: `${g.emoji} ${g.text}` },
-                    { type: "GIF" }
-                  );
-                }}
-                className={`p-2.5 rounded-xl bg-gradient-to-br ${g.bg} border border-slate-200/60 dark:border-[#2A313B] text-center cursor-pointer hover:scale-[1.02] transition`}
-              >
-                <div className="text-xl">{g.emoji}</div>
-                <div className="text-[10px] font-bold text-slate-800 dark:text-[#F3F5F7] mt-0.5">
-                  {g.label}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
+      {/* Unified Emoji / GIF / Sticker / Meme Picker (dynamically loaded on open) */}
+      {pickerTab && (
+        <UnifiedMediaPicker
+          userId={meId}
+          initialTab={pickerTab}
+          isDarkTheme={isDarkChatTheme}
+          prefersReducedMotion={prefersReducedMotion}
+          onSelectEmoji={insertEmojiAtCursor}
+          onSendKlipyMedia={handleSendKlipyMedia}
+          onClose={() => setPickerTab(null)}
+        />
       )}
 
       {/* Accessible Article Picker for /article & /review */}
@@ -491,16 +687,24 @@ export default function ChatComposer({
             accept="image/*,video/*,audio/*,.pdf,.txt,.csv,.doc,.docx"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) handleUploadFile(f, f.name, f.type || "application/octet-stream");
+              if (f) {
+                const mime = f.type || "application/octet-stream";
+                if (mime.startsWith("image/")) {
+                  stageImageFile(f, f.name, mime);
+                } else {
+                  handleUploadFile(f, f.name, mime);
+                }
+              }
               e.target.value = "";
             }}
           />
 
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center shrink-0 gap-0.5">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="p-2 rounded-full text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B] cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              style={{ color: "var(--chat-muted, #64748b)" }}
               title="Attach file"
               aria-label="Attach file"
             >
@@ -508,15 +712,23 @@ export default function ChatComposer({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setShowEmoji((v) => !v);
-                setShowGif(false);
-              }}
-              className="p-2 rounded-full text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B] cursor-pointer"
-              title="Emoji"
+              onClick={() => setPickerTab((cur) => (cur === "emojis" ? null : "emojis"))}
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              style={{ color: pickerTab === "emojis" ? "var(--chat-accent)" : "var(--chat-muted, #64748b)" }}
+              title="Emoji picker"
               aria-label="Emoji picker"
             >
               <Smile className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPickerTab((cur) => (cur === "gifs" ? null : "gifs"))}
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+              style={{ color: pickerTab === "gifs" || pickerTab === "stickers" || pickerTab === "memes" ? "var(--chat-accent)" : "var(--chat-muted, #64748b)" }}
+              title="GIFs, stickers & memes (KLIPY)"
+              aria-label="GIFs, stickers and memes picker"
+            >
+              <Film className="w-4 h-4" />
             </button>
           </div>
 
@@ -531,16 +743,48 @@ export default function ChatComposer({
               isComposingRef.current = false;
             }}
             onPaste={(e) => {
+              // Support pasted screenshots & copied images via clipboardData.items AND clipboardData.files
+              const items = Array.from(e.clipboardData.items || []);
+              const imageItem = items.find((item) => item.kind === "file" && item.type.startsWith("image/"));
+              if (imageItem) {
+                const imgFile = imageItem.getAsFile();
+                if (imgFile) {
+                  e.preventDefault();
+                  stageImageFile(imgFile, imgFile.name || "", imgFile.type || "image/png");
+                  return;
+                }
+              }
               const file = e.clipboardData.files?.[0];
               if (file) {
                 e.preventDefault();
-                handleUploadFile(file, file.name, file.type || "application/octet-stream");
+                const mime = file.type || "application/octet-stream";
+                if (mime.startsWith("image/")) {
+                  stageImageFile(file, file.name, mime);
+                } else {
+                  handleUploadFile(file, file.name, mime);
+                }
               }
             }}
             onChange={(e) => {
               const val = e.target.value;
               setDraft(conversationId, val);
-              sendTyping(conversationId, Boolean(val.trim()));
+              if (val.trim()) {
+                sendTyping(conversationId, true);
+                scheduleStopTyping();
+              } else {
+                if (typingStopTimerRef.current) {
+                  clearTimeout(typingStopTimerRef.current);
+                  typingStopTimerRef.current = null;
+                }
+                sendTyping(conversationId, false);
+              }
+            }}
+            onBlur={() => {
+              if (typingStopTimerRef.current) {
+                clearTimeout(typingStopTimerRef.current);
+                typingStopTimerRef.current = null;
+              }
+              sendTyping(conversationId, false);
             }}
             onKeyDown={(e) => {
               if (isComposingRef.current) return;
@@ -566,16 +810,25 @@ export default function ChatComposer({
                 handleSendText();
               }
             }}
-            placeholder="Message or type / for commands..."
-            className="flex-1 min-h-[40px] max-h-[140px] resize-none rounded-2xl px-3.5 py-2.5 text-[14px] leading-snug bg-slate-100 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] text-slate-900 dark:text-[#F3F5F7] placeholder-slate-400 dark:placeholder-[#77818E] focus:outline-none focus:border-[#8B7CFF]"
+            placeholder="Write a message..."
+            style={{
+              backgroundColor: "var(--chat-soft, #f1f5f9)",
+              borderColor: "var(--chat-line, #e2e8f0)",
+              color: "var(--chat-text, #1e1d29)",
+            }}
+            className="flex-1 min-h-[38px] max-h-[140px] resize-none rounded-[22px] px-4 py-2 text-[14px] leading-snug border placeholder:opacity-60 focus:outline-none focus:ring-2 focus:ring-[var(--chat-accent,#8B7CFF)]/40"
           />
 
-          {text.trim() || pendingArticleShare ? (
+          {text.trim() || pendingArticleShare || stagedImage ? (
             <button
               type="button"
               disabled={sending}
               onClick={handleSendText}
-              className="w-10 h-10 rounded-full bg-[#6D8196] hover:bg-[#5A6D81] dark:bg-[#8EAAC4] dark:hover:bg-[#A7BED3] text-white dark:text-[#0B0D10] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: "var(--chat-accent, #8B7CFF)",
+                color: "var(--chat-on-accent, #ffffff)",
+              }}
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 hover:opacity-90 transition shadow-xs"
               aria-label="Send message"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
@@ -584,7 +837,11 @@ export default function ChatComposer({
             <button
               type="button"
               onClick={() => setShowVoice(true)}
-              className="w-10 h-10 rounded-full bg-slate-100 dark:bg-[#1C222B] hover:bg-slate-200 dark:hover:bg-[#2A313B] text-slate-700 dark:text-[#F3F5F7] flex items-center justify-center shrink-0 cursor-pointer"
+              style={{
+                backgroundColor: "var(--chat-soft, #f1f5f9)",
+                color: "var(--chat-text, #334155)",
+              }}
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer hover:opacity-85 transition"
               title="Record voice note"
               aria-label="Record voice note"
             >
