@@ -40,6 +40,7 @@ import {
   clearPrivateWallpaperPhotoCache,
   evictPrivateWallpaperPhoto,
 } from "@/components/chat/ChatWallpaperLayer";
+import { useFloatingChatStore } from "@/lib/chat/floating-store";
 import type { UploadedWallpaperPhoto } from "@/components/chat/WallpaperPhotoCropper";
 
 export interface PreviewChatAppearance {
@@ -701,9 +702,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
               const convMeta = conversations.find((c) => c.id === convId);
               const isMuted = convMeta?.me?.isMuted;
+              const isMentioned = Boolean(
+                dec.decrypted?.mentions?.some((m) => m === userId || m === "everyone")
+              );
 
-              // Play real-time message pop sound for non-muted incoming messages
-              if (!isMuted) {
+              // Play real-time message pop sound for non-muted incoming messages (or when mentioned)
+              if (!isMuted || isMentioned) {
                 playMessagePopSound();
               }
 
@@ -711,8 +715,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
               const isVisibleHere =
                 (isOpen && !isMinimized && activeConversationId === convId) &&
                 document.visibilityState === "visible";
-              if (!isVisibleHere && !isMuted) {
-                toast("New message", { icon: "💬" });
+              if (!isVisibleHere && (!isMuted || isMentioned)) {
+                toast(isMentioned ? `${rawMsg.senderName || "Someone"} mentioned you` : "New message", {
+                  icon: isMentioned ? "@" : "💬",
+                });
               }
             }
             refreshConversations();
@@ -820,8 +826,10 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           } else if (type === "CHAT_CONVERSATION_UPDATED" || type === "CHAT_MEMBER_UPDATED") {
             refreshConversations();
           } else if (type === "CHAT_APPEARANCE_UPDATED") {
-            const { scopeKey, config, animateWallpapers: nextMotion } = payload?.data || {};
-            if (scopeKey === "GLOBAL_MOTION" && typeof nextMotion === "boolean") {
+            const { scopeKey, config, animateWallpapers: nextMotion, floatingPrefs: nextFloating } = payload?.data || {};
+            if (scopeKey === "FLOATING_PREFS" && nextFloating) {
+              useFloatingChatStore.getState().hydratePrefs(nextFloating);
+            } else if (scopeKey === "GLOBAL_MOTION" && typeof nextMotion === "boolean") {
               setAnimateWallpapers(nextMotion);
             } else if (scopeKey === "DEFAULT" && config) {
               setDefaultAppearance(cleanChatAppearance(config));

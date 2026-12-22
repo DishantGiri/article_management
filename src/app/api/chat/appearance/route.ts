@@ -6,7 +6,50 @@ import { sendRealtimeNotification } from "@/lib/notifier";
 
 const DEFAULT_SCOPE_KEY = "DEFAULT";
 const GLOBAL_MOTION_SCOPE_KEY = "GLOBAL_MOTION";
+const FLOATING_PREFS_SCOPE_KEY = "FLOATING_PREFS";
 const CONV_PREFIX = "CONV:";
+
+const DEFAULT_FLOATING_PREFS = {
+  enabled: true,
+  chatHeadsEnabled: true,
+  soundsEnabled: true,
+  previewsEnabled: false,
+  incomingAnimations: true,
+  edgeSnapping: true,
+  autoMinimizeInactive: false,
+  doNotDisturb: false,
+  bubbleSize: "md" as "sm" | "md" | "lg",
+  positionPreset: "bottom-right" as "bottom-right" | "bottom-left" | "custom",
+};
+
+function sanitizeFloatingPrefs(input: unknown) {
+  const src = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  const size: "sm" | "md" | "lg" = src.bubbleSize === "sm" || src.bubbleSize === "lg" ? src.bubbleSize : "md";
+  const preset: "bottom-right" | "bottom-left" | "custom" =
+    src.positionPreset === "bottom-left" || src.positionPreset === "custom"
+      ? src.positionPreset
+      : "bottom-right";
+  return {
+    enabled: typeof src.enabled === "boolean" ? src.enabled : DEFAULT_FLOATING_PREFS.enabled,
+    chatHeadsEnabled:
+      typeof src.chatHeadsEnabled === "boolean" ? src.chatHeadsEnabled : DEFAULT_FLOATING_PREFS.chatHeadsEnabled,
+    soundsEnabled: typeof src.soundsEnabled === "boolean" ? src.soundsEnabled : DEFAULT_FLOATING_PREFS.soundsEnabled,
+    previewsEnabled:
+      typeof src.previewsEnabled === "boolean" ? src.previewsEnabled : DEFAULT_FLOATING_PREFS.previewsEnabled,
+    incomingAnimations:
+      typeof src.incomingAnimations === "boolean"
+        ? src.incomingAnimations
+        : DEFAULT_FLOATING_PREFS.incomingAnimations,
+    edgeSnapping: typeof src.edgeSnapping === "boolean" ? src.edgeSnapping : DEFAULT_FLOATING_PREFS.edgeSnapping,
+    autoMinimizeInactive:
+      typeof src.autoMinimizeInactive === "boolean"
+        ? src.autoMinimizeInactive
+        : DEFAULT_FLOATING_PREFS.autoMinimizeInactive,
+    doNotDisturb: typeof src.doNotDisturb === "boolean" ? src.doNotDisturb : DEFAULT_FLOATING_PREFS.doNotDisturb,
+    bubbleSize: size,
+    positionPreset: preset,
+  };
+}
 
 function parseConfigJson(raw: string): ChatAppearanceConfig {
   try {
@@ -67,9 +110,18 @@ export async function GET() {
     let defaultConfig: ChatAppearanceConfig = { ...CHAT_APPEARANCE_DEFAULTS };
     let defaultVersion = 0;
     let animateWallpapers: boolean | null = null;
+    let floatingPrefs = { ...DEFAULT_FLOATING_PREFS };
     const overrides: Record<string, { config: ChatAppearanceConfig; version: number }> = {};
 
     for (const row of rows) {
+      if (row.scopeKey === FLOATING_PREFS_SCOPE_KEY) {
+        try {
+          floatingPrefs = sanitizeFloatingPrefs(JSON.parse(row.configJson));
+        } catch {
+          floatingPrefs = { ...DEFAULT_FLOATING_PREFS };
+        }
+        continue;
+      }
       if (row.scopeKey === GLOBAL_MOTION_SCOPE_KEY) {
         try {
           const parsed = JSON.parse(row.configJson);
@@ -99,6 +151,7 @@ export async function GET() {
       defaultVersion,
       overrides,
       animateWallpapers,
+      floatingPrefs,
     });
   } catch (error) {
     console.error("[GET /api/chat/appearance]", error);
@@ -128,6 +181,49 @@ export async function PUT(req: NextRequest) {
   }
 
   const parsed = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+
+  // Separate floating chat preferences (personal per user, synced across own tabs)
+  if (parsed.scope === "floating") {
+    const cleanPrefs = sanitizeFloatingPrefs(parsed.floatingPrefs);
+    try {
+      const saved = await prisma.chatAppearancePreference.upsert({
+        where: {
+          userId_workspace_scopeKey: {
+            userId: me.id,
+            workspace: me.workspace,
+            scopeKey: FLOATING_PREFS_SCOPE_KEY,
+          },
+        },
+        create: {
+          userId: me.id,
+          workspace: me.workspace,
+          scopeKey: FLOATING_PREFS_SCOPE_KEY,
+          configJson: JSON.stringify(cleanPrefs),
+          version: 1,
+        },
+        update: {
+          configJson: JSON.stringify(cleanPrefs),
+          version: { increment: 1 },
+        },
+        select: { scopeKey: true, version: true },
+      });
+
+      await sendRealtimeNotification(me.id, {
+        id: `chat-floating-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        type: "CHAT_APPEARANCE_UPDATED",
+        senderId: me.id,
+        message: "",
+        createdAt: new Date(),
+        silent: true,
+        data: { scopeKey: saved.scopeKey, version: saved.version, floatingPrefs: cleanPrefs },
+      });
+
+      return NextResponse.json({ ok: true, scope: "floating", floatingPrefs: cleanPrefs });
+    } catch (error) {
+      console.error("[PUT /api/chat/appearance floating]", error);
+      return NextResponse.json({ error: "Failed to save floating chat settings" }, { status: 500 });
+    }
+  }
 
   // Separate master motion preference endpoint
   if (parsed.scope === "motion") {

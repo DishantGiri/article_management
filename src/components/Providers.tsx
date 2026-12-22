@@ -10,6 +10,7 @@ import { ChatProvider } from "@/context/ChatContext";
 import NoticePopupModal from "@/components/NoticePopupModal";
 import GlobalImportPopup from "@/components/GlobalImportPopup";
 import ChatPanel from "@/components/chat/ChatPanel";
+import FloatingChatProvider from "@/components/chat/floating/FloatingChatProvider";
 import { installClientFetchCache } from "@/lib/clientFetchCache";
 
 // Install immediately on client module evaluation so child pages' initial fetches use the cache
@@ -75,6 +76,7 @@ export default function Providers({
           <ChatProvider>
             {children}
             <ChatPanel />
+            <FloatingChatProvider />
             <NoticePopupModal />
             <GlobalImportPopup />
           </ChatProvider>

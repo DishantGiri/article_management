@@ -30,6 +30,7 @@ import {
 } from "@/lib/chat/types";
 import type { KlipyMediaItem, PickerTab } from "@/lib/chat/klipy-types";
 import VoiceRecorder from "./VoiceRecorder";
+import { PresenceAvatar } from "./TypingIndicator";
 import { toast } from "react-hot-toast";
 
 // Dynamically load the unified emoji/GIF/sticker/meme picker ONLY when opened
@@ -49,16 +50,24 @@ const UnifiedMediaPicker = dynamic(() => import("./UnifiedMediaPicker"), {
   ),
 });
 
+export interface ChatComposerDropPayload {
+  file?: File;
+  text?: string;
+  seq: number;
+}
+
 interface ChatComposerProps {
   conversationId: string;
   onOpenSearch?: () => void;
   onOpenMedia?: () => void;
+  droppedPayload?: ChatComposerDropPayload | null;
 }
 
 export default function ChatComposer({
   conversationId,
   onOpenSearch,
   onOpenMedia,
+  droppedPayload,
 }: ChatComposerProps) {
   const { data: session } = useSession();
   const meId = session?.user?.id ? String(session.user.id) : null;
@@ -76,6 +85,7 @@ export default function ChatComposer({
     getResolvedAppearance,
     systemDark,
     prefersReducedMotion,
+    isUserOnline,
   } = useChat();
 
   const resolvedAppearance = getResolvedAppearance(conversationId);
@@ -95,6 +105,8 @@ export default function ChatComposer({
   >([]);
   const [loadingArticles, setLoadingArticles] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
+  const [mentionMatch, setMentionMatch] = useState<{ query: string; start: number } | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
   const [sending, setSending] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [stagedImage, setStagedImage] = useState<{
@@ -102,13 +114,99 @@ export default function ChatComposer({
     fileName: string;
     mimeType: string;
     size: number;
-    previewUrl: string;
+    previewUrl: string | null;
   } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isComposingRef = useRef(false);
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pickedMentionsRef = useRef<Map<string, string>>(new Map());
+
+  // Build mentionable candidate list from active conversation members
+  const mentionCandidates = React.useMemo(() => {
+    const base: Array<{ id: string; name: string; role?: string | null; image?: string | null; isEveryone?: boolean }> = [];
+    if (activeConv?.type === "GROUP") {
+      base.push({ id: "everyone", name: "everyone", role: "Notify all members", isEveryone: true });
+    }
+    for (const m of activeConv?.members || []) {
+      if (m.userId === meId) continue;
+      base.push({
+        id: m.userId,
+        name: m.user.name,
+        role: m.user.role,
+        image: m.user.image,
+      });
+    }
+    return base;
+  }, [activeConv, meId]);
+
+  const matchingMentions = React.useMemo(() => {
+    if (!mentionMatch) return [];
+    const q = mentionMatch.query.toLowerCase();
+    return mentionCandidates.filter((c) => {
+      if (!q) return true;
+      return c.name.toLowerCase().includes(q);
+    }).slice(0, 8);
+  }, [mentionMatch, mentionCandidates]);
+
+  useEffect(() => {
+    setMentionIndex(0);
+  }, [mentionMatch?.query]);
+
+  const updateMentionMatch = (val: string, cursorPos: number | null) => {
+    if (cursorPos === null) {
+      setMentionMatch(null);
+      return;
+    }
+    const before = val.slice(0, cursorPos);
+    const m = before.match(/(?:^|\s)@([^\s@]*)$/);
+    if (m) {
+      const start = before.lastIndexOf("@");
+      setMentionMatch({ query: m[1] || "", start });
+    } else {
+      setMentionMatch(null);
+    }
+  };
+
+  const insertMention = (candidate: { id: string; name: string }) => {
+    if (!mentionMatch) return;
+    const el = textareaRef.current;
+    const cursor = el?.selectionStart ?? text.length;
+    const insertText = `@${candidate.name} `;
+    const next = text.slice(0, mentionMatch.start) + insertText + text.slice(cursor);
+    pickedMentionsRef.current.set(candidate.name.toLowerCase(), candidate.id);
+    setDraft(conversationId, next);
+    setMentionMatch(null);
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      const pos = mentionMatch.start + insertText.length;
+      try {
+        el.setSelectionRange(pos, pos);
+      } catch {
+        // Ignore
+      }
+    });
+  };
+
+  const extractMentionIds = (body: string): string[] => {
+    const ids = new Set<string>();
+    const lower = body.toLowerCase();
+    if (activeConv?.type === "GROUP" && /(?:^|\s)@everyone\b/i.test(body)) {
+      ids.add("everyone");
+    }
+    for (const c of mentionCandidates) {
+      if (c.isEveryone) continue;
+      if (lower.includes(`@${c.name.toLowerCase()}`)) {
+        ids.add(c.id);
+      }
+    }
+    pickedMentionsRef.current.forEach((id, name) => {
+      if (lower.includes(`@${name}`)) ids.add(id);
+    });
+    return Array.from(ids);
+  };
 
   // Revoke staged image preview URL when cleared or unmounted
   useEffect(() => {
@@ -119,27 +217,61 @@ export default function ChatComposer({
     };
   }, [stagedImage]);
 
-  const stageImageFile = (file: Blob, rawName: string, mimeType: string) => {
-    if (!isAllowedChatMime(mimeType)) {
-      toast.error("Unsupported image type.");
+  const stageAttachmentFile = (file: Blob, rawName: string, mimeType: string) => {
+    const safeMime = mimeType || "application/octet-stream";
+    if (!isAllowedChatMime(safeMime)) {
+      toast.error("Unsupported file type.");
       return;
     }
     if (file.size > CHAT_MAX_FILE_BYTES) {
-      toast.error("Image exceeds 25 MB limit.");
+      toast.error("File exceeds 25 MB limit.");
       return;
     }
-    const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
-    const fileName = rawName && rawName !== "image.png" ? rawName : `pasted-image-${Date.now()}.${ext}`;
-    const previewUrl = URL.createObjectURL(file);
+    const isImg = safeMime.startsWith("image/");
+    const ext = safeMime.includes("png") ? "png" : safeMime.includes("webp") ? "webp" : "jpg";
+    const fileName =
+      rawName && rawName !== "image.png"
+        ? rawName
+        : isImg
+        ? `pasted-image-${Date.now()}.${ext}`
+        : `attachment-${Date.now()}`;
+    const previewUrl = isImg ? URL.createObjectURL(file) : null;
     setStagedImage({
       file,
       fileName,
-      mimeType,
+      mimeType: safeMime,
       size: file.size,
       previewUrl,
     });
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
+
+  // Alias kept clean for paste/select calls
+  const stageImageFile = stageAttachmentFile;
+
+  // Receive files or text dropped anywhere over the parent chat thread
+  useEffect(() => {
+    if (!droppedPayload?.seq) return;
+    if (droppedPayload.file) {
+      const f = droppedPayload.file;
+      stageAttachmentFile(f, f.name, f.type || "application/octet-stream");
+    } else if (droppedPayload.text) {
+      const incoming = droppedPayload.text.trim();
+      if (incoming) {
+        const next = text ? `${text}${text.endsWith(" ") ? "" : " "}${incoming}` : incoming;
+        setDraft(conversationId, next);
+        requestAnimationFrame(() => {
+          textareaRef.current?.focus();
+          const len = next.length;
+          try {
+            textareaRef.current?.setSelectionRange(len, len);
+          } catch {
+            // Ignore
+          }
+        });
+      }
+    }
+  }, [droppedPayload?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Stop typing when switching conversations or unmounting
   useEffect(() => {
@@ -222,6 +354,14 @@ export default function ChatComposer({
         typingStopTimerRef.current = null;
       }
       sendTyping(conversationId, false);
+      const msgType = img.mimeType.startsWith("image/")
+        ? "IMAGE"
+        : img.mimeType.startsWith("video/")
+        ? "VIDEO"
+        : img.mimeType.startsWith("audio/")
+        ? "VOICE"
+        : "FILE";
+      const captionMentions = trimmed ? extractMentionIds(trimmed) : [];
       const ok = await sendMessage(
         conversationId,
         {
@@ -229,6 +369,7 @@ export default function ChatComposer({
           mimeType: img.mimeType,
           sizeBytes: img.size,
           caption: trimmed || undefined,
+          ...(captionMentions.length > 0 ? { mentions: captionMentions } : {}),
           ...(replyTo
             ? {
                 replyPreview:
@@ -240,7 +381,7 @@ export default function ChatComposer({
             : {}),
         },
         {
-          type: "IMAGE",
+          type: msgType,
           replyToId: replyTo?.id || null,
           attachment: { file: img.file, mimeType: img.mimeType, fileName: img.fileName },
         }
@@ -262,10 +403,12 @@ export default function ChatComposer({
     }
     sendTyping(conversationId, false);
     const links = trimmed ? extractSafeUrls(trimmed) : [];
+    const mentions = trimmed ? extractMentionIds(trimmed) : [];
     const ok = await sendMessage(
       conversationId,
       {
         text: trimmed || undefined,
+        ...(mentions.length > 0 ? { mentions } : {}),
         ...(pendingArticleShare
           ? {
               articleId: pendingArticleShare.id,
@@ -294,6 +437,8 @@ export default function ChatComposer({
       setDraft(conversationId, "");
       setReplyTo(conversationId, null);
       setPendingArticleShare(null);
+      setMentionMatch(null);
+      pickedMentionsRef.current.clear();
       textareaRef.current?.focus();
     }
   };
@@ -462,18 +607,22 @@ export default function ChatComposer({
       onDragLeave={() => setIsDragging(false)}
       onDrop={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         setIsDragging(false);
         const file = e.dataTransfer.files?.[0];
-        if (!file) return;
-        const mime = file.type || "application/octet-stream";
-        if (mime.startsWith("image/")) {
-          stageImageFile(file, file.name, mime);
-        } else {
-          handleUploadFile(file, file.name, mime);
+        if (file) {
+          stageAttachmentFile(file, file.name, file.type || "application/octet-stream");
+          return;
+        }
+        const droppedText = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text/uri-list");
+        if (droppedText?.trim()) {
+          const next = text ? `${text}${text.endsWith(" ") ? "" : " "}${droppedText.trim()}` : droppedText.trim();
+          setDraft(conversationId, next);
+          requestAnimationFrame(() => textareaRef.current?.focus());
         }
       }}
     >
-      {/* Staged Pasted / Selected Image Preview */}
+      {/* Staged Pasted / Dropped / Selected Attachment Preview */}
       {stagedImage && (
         <div
           className="flex items-center gap-3 p-2 rounded-2xl border"
@@ -482,14 +631,33 @@ export default function ChatComposer({
             borderColor: "var(--chat-line, #e2e8f0)",
           }}
         >
-          <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-black/10">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={stagedImage.previewUrl}
-              alt={stagedImage.fileName}
-              className="w-full h-full object-cover"
-            />
-          </div>
+          {stagedImage.previewUrl ? (
+            <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-black/10">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={stagedImage.previewUrl}
+                alt={stagedImage.fileName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ) : (
+            <div
+              className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border"
+              style={{
+                backgroundColor: "var(--chat-panel, #ffffff)",
+                borderColor: "var(--chat-line, #e2e8f0)",
+                color: "var(--chat-accent, #8B7CFF)",
+              }}
+            >
+              {stagedImage.mimeType.startsWith("video/") ? (
+                <Film className="w-5 h-5" />
+              ) : stagedImage.mimeType.startsWith("audio/") ? (
+                <Mic className="w-5 h-5" />
+              ) : (
+                <FileText className="w-5 h-5" />
+              )}
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold truncate" style={{ color: "var(--chat-text, #1e1d29)" }}>
               {stagedImage.fileName}
@@ -503,8 +671,8 @@ export default function ChatComposer({
             onClick={() => setStagedImage(null)}
             className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0 transition"
             style={{ color: "var(--chat-muted, #64748b)" }}
-            title="Remove image"
-            aria-label="Remove staged image"
+            title="Remove attachment"
+            aria-label="Remove staged attachment"
           >
             <X className="w-4 h-4" />
           </button>
@@ -556,6 +724,67 @@ export default function ChatComposer({
           >
             <X className="w-3.5 h-3.5" />
           </button>
+        </div>
+      )}
+
+      {/* @Mention Autocomplete Popover */}
+      {mentionMatch && matchingMentions.length > 0 && !isSlashOpen && (
+        <div
+          role="listbox"
+          aria-label="Mention a teammate"
+          className="absolute bottom-full left-2.5 right-2.5 sm:right-auto sm:w-72 mb-1.5 max-h-60 overflow-y-auto rounded-2xl border shadow-2xl p-1.5 z-40"
+          style={{
+            backgroundColor: "var(--chat-panel, #ffffff)",
+            borderColor: "var(--chat-line, #e2e8f0)",
+            color: "var(--chat-text, #1e1d29)",
+          }}
+        >
+          <p
+            className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
+            style={{ color: "var(--chat-muted, #64748b)" }}
+          >
+            Mention
+          </p>
+          {matchingMentions.map((c, idx) => (
+            <button
+              key={c.id}
+              type="button"
+              role="option"
+              aria-selected={idx === mentionIndex}
+              onMouseDown={(e) => {
+                // Prevent textarea blur before click executes
+                e.preventDefault();
+                insertMention(c);
+              }}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs transition cursor-pointer ${
+                idx === mentionIndex
+                  ? "bg-[#8B7CFF]/15 font-semibold"
+                  : "hover:bg-black/5 dark:hover:bg-white/10"
+              }`}
+            >
+              {c.isEveryone ? (
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0"
+                  style={{
+                    backgroundColor: "var(--chat-accent, #8B7CFF)",
+                    color: "var(--chat-on-accent, #ffffff)",
+                  }}
+                >
+                  @
+                </div>
+              ) : (
+                <PresenceAvatar name={c.name} online={isUserOnline(c.id)} image={c.image} size="sm" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">@{c.name}</p>
+                {c.role && (
+                  <p className="text-[10px] truncate" style={{ color: "var(--chat-muted, #64748b)" }}>
+                    {c.isEveryone ? c.role : c.role.replace(/_/g, " ")}
+                  </p>
+                )}
+              </div>
+            </button>
+          ))}
         </div>
       )}
 
@@ -768,6 +997,7 @@ export default function ChatComposer({
             onChange={(e) => {
               const val = e.target.value;
               setDraft(conversationId, val);
+              updateMentionMatch(val, e.target.selectionStart);
               if (val.trim()) {
                 sendTyping(conversationId, true);
                 scheduleStopTyping();
@@ -779,7 +1009,16 @@ export default function ChatComposer({
                 sendTyping(conversationId, false);
               }
             }}
+            onClick={(e) => {
+              updateMentionMatch(e.currentTarget.value, e.currentTarget.selectionStart);
+            }}
+            onKeyUp={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                updateMentionMatch(e.currentTarget.value, e.currentTarget.selectionStart);
+              }
+            }}
             onBlur={() => {
+              setMentionMatch(null);
               if (typingStopTimerRef.current) {
                 clearTimeout(typingStopTimerRef.current);
                 typingStopTimerRef.current = null;
@@ -788,6 +1027,28 @@ export default function ChatComposer({
             }}
             onKeyDown={(e) => {
               if (isComposingRef.current) return;
+              if (mentionMatch && matchingMentions.length > 0 && !isSlashOpen) {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setMentionIndex((i) => (i + 1) % matchingMentions.length);
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setMentionIndex((i) => (i - 1 + matchingMentions.length) % matchingMentions.length);
+                  return;
+                }
+                if (e.key === "Enter" || e.key === "Tab") {
+                  e.preventDefault();
+                  insertMention(matchingMentions[mentionIndex] || matchingMentions[0]);
+                  return;
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setMentionMatch(null);
+                  return;
+                }
+              }
               if (isSlashOpen && matchingCommands.length > 0) {
                 if (e.key === "ArrowDown") {
                   e.preventDefault();

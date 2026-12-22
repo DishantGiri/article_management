@@ -45,7 +45,7 @@ import {
   type ChatConversationSummary,
   type ChatMessageRecord,
 } from "@/lib/chat/types";
-import ChatComposer from "./ChatComposer";
+import ChatComposer, { type ChatComposerDropPayload } from "./ChatComposer";
 import ChatEncryptedMedia from "./ChatEncryptedMedia";
 import ChatArticleCard from "./ChatArticleCard";
 import ChatAppearancePanel from "./ChatAppearancePanel";
@@ -108,6 +108,7 @@ export function ChatThreadView({
   onOpenPinned,
   jumpRequest,
   isWallpaperVisible = true,
+  hideHeader = false,
 }: {
   conversation: ChatConversationSummary;
   onBack?: () => void;
@@ -117,6 +118,7 @@ export function ChatThreadView({
   onOpenPinned?: () => void;
   jumpRequest?: { id: string; seq: number } | null;
   isWallpaperVisible?: boolean;
+  hideHeader?: boolean;
 }) {
   const { data: session } = useSession();
   const meId = String(session?.user?.id || "");
@@ -166,6 +168,9 @@ export function ChatThreadView({
   const [openMenuMsgId, setOpenMenuMsgId] = useState<string | null>(null);
   const [openReactMsgId, setOpenReactMsgId] = useState<string | null>(null);
   const [popoverPlacement, setPopoverPlacement] = useState<"top" | "bottom">("top");
+  const [threadDragActive, setThreadDragActive] = useState(false);
+  const [droppedPayload, setDroppedPayload] = useState<ChatComposerDropPayload | null>(null);
+  const dragDepthRef = useRef(0);
 
   const computePlacement = (btn: HTMLElement, neededSpaceAbove: number): "top" | "bottom" => {
     const container = scrollRef.current;
@@ -237,8 +242,9 @@ export function ChatThreadView({
     }
   }, [messages.length, typingUsers.length, conversation.id]);
 
-  // Mark incoming messages Seen only when visible and tab is active
+  // Mark incoming messages Seen only when visible, active, and tab is focused
   useEffect(() => {
+    if (!isWallpaperVisible) return;
     if (typeof document === "undefined" || document.visibilityState !== "visible") return;
     const unseen = messages
       .filter(
@@ -252,7 +258,7 @@ export function ChatThreadView({
     if (unseen.length > 0 && isAtBottomRef.current) {
       markVisibleSeen(conversation.id, unseen);
     }
-  }, [messages, meId, conversation.id, markVisibleSeen]);
+  }, [messages, meId, conversation.id, markVisibleSeen, isWallpaperVisible]);
 
   const jumpToMessage = (msgId: string) => {
     const target = document.getElementById(`chat-msg-${msgId}`);
@@ -319,6 +325,44 @@ export function ChatThreadView({
     return found?.senderId === meId;
   });
 
+  const meName = String(session?.user?.name || "").trim();
+
+  // Build escaped regex matching @everyone and all conversation member names (longest first)
+  const mentionNamesRegex = useMemo(() => {
+    const names = new Set<string>(["everyone"]);
+    for (const m of conversation.members) {
+      if (m.user.name?.trim()) names.add(m.user.name.trim());
+    }
+    const sorted = Array.from(names).sort((a, b) => b.length - a.length);
+    const escaped = sorted.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return escaped.length > 0 ? new RegExp(`(@(?:${escaped.join("|")}))(?=$|[\\s.,!?;:)])`, "gi") : null;
+  }, [conversation.members]);
+
+  const renderMentionsInSegment = (segment: string, keyPrefix: string) => {
+    if (!mentionNamesRegex) return <React.Fragment key={keyPrefix}>{segment}</React.Fragment>;
+    const chunks = segment.split(mentionNamesRegex);
+    return chunks.map((chunk, i) => {
+      if (chunk.startsWith("@") && chunk.length > 1) {
+        const tagName = chunk.slice(1).toLowerCase();
+        const isMeTag =
+          tagName === "everyone" || (meName && tagName === meName.toLowerCase());
+        return (
+          <span
+            key={`${keyPrefix}-m-${i}`}
+            className={`inline-block px-1 py-0.2 rounded-md font-semibold ${
+              isMeTag
+                ? "bg-amber-300/35 ring-1 ring-amber-300/60"
+                : "bg-black/15 dark:bg-white/15"
+            }`}
+          >
+            {chunk}
+          </span>
+        );
+      }
+      return <React.Fragment key={`${keyPrefix}-t-${i}`}>{chunk}</React.Fragment>;
+    });
+  };
+
   const renderMessageText = (text: string) => {
     const parts = text.split(/(https?:\/\/[^\s<>()]+)/gi);
     return parts.map((part, idx) => {
@@ -335,7 +379,7 @@ export function ChatThreadView({
           </a>
         );
       }
-      return <React.Fragment key={idx}>{part}</React.Fragment>;
+      return <React.Fragment key={idx}>{renderMentionsInSegment(part, `p${idx}`)}</React.Fragment>;
     });
   };
 
@@ -352,11 +396,56 @@ export function ChatThreadView({
 
   return (
     <div
-      className="chat-root flex flex-col h-full min-h-0"
+      className="chat-root relative flex flex-col h-full min-h-0"
       data-chat-mode={chatThemeResolved.dark ? "dark" : "light"}
       style={chatThemeStyle}
+      onDragEnter={(e) => {
+        if (!e.dataTransfer?.types?.includes("Files") && !e.dataTransfer?.types?.includes("text/plain")) return;
+        e.preventDefault();
+        dragDepthRef.current += 1;
+        setThreadDragActive(true);
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer?.types?.includes("Files") && !e.dataTransfer?.types?.includes("text/plain")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={() => {
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) setThreadDragActive(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        dragDepthRef.current = 0;
+        setThreadDragActive(false);
+        const file = e.dataTransfer?.files?.[0];
+        if (file) {
+          setDroppedPayload({ file, seq: Date.now() });
+          return;
+        }
+        const droppedText = e.dataTransfer?.getData("text/plain") || e.dataTransfer?.getData("text/uri-list");
+        if (droppedText?.trim()) {
+          setDroppedPayload({ text: droppedText.trim(), seq: Date.now() });
+        }
+      }}
     >
+      {/* Full-thread drop overlay */}
+      {threadDragActive && (
+        <div
+          className="pointer-events-none absolute inset-3 z-50 rounded-3xl border-2 border-dashed flex flex-col items-center justify-center gap-2 backdrop-blur-xs transition"
+          style={{
+            borderColor: "var(--chat-accent, #8B7CFF)",
+            backgroundColor: chatThemeResolved.dark ? "rgba(16, 19, 24, 0.72)" : "rgba(255, 255, 255, 0.78)",
+            color: "var(--chat-text)",
+          }}
+        >
+          <ImageIcon className="w-8 h-8" style={{ color: "var(--chat-accent, #8B7CFF)" }} />
+          <p className="text-sm font-bold">Drop to add to message</p>
+          <p className="text-xs opacity-75">Images, files, or text go straight into the input box</p>
+        </div>
+      )}
       {/* Header (matches active chat theme) */}
+      {!hideHeader && (
       <div
         className="px-3 py-2 flex items-center justify-between gap-2 shrink-0 border-b transition-colors"
         style={{
@@ -546,6 +635,7 @@ export function ChatThreadView({
           )}
         </div>
       </div>
+      )}
 
       {/* Inline Thread Search Bar (sleek rounded pill, zero harsh browser outline, ⌘K support) */}
       {threadSearchOpen && (
@@ -1273,6 +1363,7 @@ export function ChatThreadView({
         conversationId={conversation.id}
         onOpenSearch={() => setThreadSearchOpen(true)}
         onOpenMedia={onToggleDetails}
+        droppedPayload={droppedPayload}
       />
     </div>
   );
