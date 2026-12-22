@@ -46,6 +46,7 @@ import { useTheme } from "@/context/ThemeContext";
 import GoogleDriveBackupSettings from "@/components/GoogleDriveBackupSettings";
 import CommissionPasswordSettings from "@/components/CommissionPasswordSettings";
 import MergedSheetImportSettings from "@/components/MergedSheetImportSettings";
+import MissingLinkerImportSettings from "@/components/MissingLinkerImportSettings";
 import UserManualTab from "@/components/UserManualTab";
 import ChatAppearancePanel from "@/components/chat/ChatAppearancePanel";
 import { validateUserName, filterNameInput, handleNameKeyDown } from "@/lib/user-validation";
@@ -79,6 +80,7 @@ export default function SettingsPage() {
   const { data: session, update } = useSession();
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<"profile" | "appearance" | "chat-appearance" | "notifications" | "workspace" | "security" | "manual" | "backup" | "commission-password" | "import-sheet">("profile");
+  const [importSubTab, setImportSubTab] = useState<"merged" | "missing-linkers">("merged");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -1581,8 +1583,36 @@ export default function SettingsPage() {
 
       {/* ─── TAB 8: IMPORT MERGED SHEET (SUPER ADMIN) ────────────────── */}
       {activeTab === "import-sheet" && session?.user?.role === "SUPER_ADMIN" && (
-        <div className="animate-fadeIn">
-          <MergedSheetImportSettings />
+        <div className="animate-fadeIn space-y-5">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B]">
+            <button
+              type="button"
+              onClick={() => setImportSubTab("merged")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                importSubTab === "merged"
+                  ? "bg-slate-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] shadow-xs"
+                  : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-900 dark:hover:text-[#F3F5F7]"
+              }`}
+            >
+              Merged Sheet Import
+            </button>
+            <button
+              type="button"
+              onClick={() => setImportSubTab("missing-linkers")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                importSubTab === "missing-linkers"
+                  ? "bg-slate-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] shadow-xs"
+                  : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-900 dark:hover:text-[#F3F5F7]"
+              }`}
+            >
+              Import Missing Linkers
+            </button>
+          </div>
+          {importSubTab === "merged" ? (
+            <MergedSheetImportSettings />
+          ) : (
+            <MissingLinkerImportSettings />
+          )}
         </div>
       )}
         </div>
