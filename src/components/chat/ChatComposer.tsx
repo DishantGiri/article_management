@@ -1224,7 +1224,7 @@ export default function ChatComposer({
               style={{
                 color: "var(--chat-text, #1e1d29)",
               }}
-              className="flex-1 min-w-0 min-h-[42px] md:min-h-[38px] max-h-[126px] resize-none bg-transparent pl-4 pr-1 py-2.5 md:py-2 text-[16px] md:text-[14.5px] leading-snug placeholder:opacity-60 focus:outline-none transition-[height] duration-150"
+              className="chat-input-bare flex-1 min-w-0 min-h-[42px] md:min-h-[38px] max-h-[126px] resize-none bg-transparent pl-4 pr-1 py-2.5 md:py-2 text-[16px] md:text-[14.5px] leading-snug placeholder:opacity-60 focus:outline-none transition-[height] duration-150"
             />
             <button
               type="button"

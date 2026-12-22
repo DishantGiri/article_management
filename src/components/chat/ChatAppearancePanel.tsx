@@ -671,17 +671,31 @@ export default function ChatAppearancePanel({
                       <button
                         key={entry.id}
                         type="button"
-                        onClick={() => updateDraft({ wall: entry.id, photoId: null })}
+                        onClick={() =>
+                          updateDraft({
+                            wall: entry.id,
+                            photoId: null,
+                            theme: entry.colorTheme,
+                            mode: entry.theme === "dark" ? "Dark" : "Light",
+                            light: {},
+                            dark: {},
+                          })
+                        }
                         className="flex flex-col gap-1 text-left cursor-pointer group focus:outline-none"
                         aria-pressed={active}
-                        title={entry.description}
+                        title={`${entry.description} (matches ${entry.colorTheme} colors)`}
                       >
                         <div
                           className={`relative w-full aspect-[4/3] rounded-2xl border-2 overflow-hidden transition bg-slate-200 dark:bg-[#1C222B] ${
                             active
-                              ? "border-[#8B7CFF] ring-2 ring-[#8B7CFF]/30"
+                              ? "shadow-sm"
                               : "border-slate-200 dark:border-[#2A313B] group-hover:border-slate-400"
                           }`}
+                          style={
+                            active
+                              ? { borderColor: previewResolved.accent, boxShadow: `0 0 0 2px ${previewResolved.accent}44` }
+                              : undefined
+                          }
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
@@ -698,15 +712,19 @@ export default function ChatAppearancePanel({
                             <Sparkles className="w-2.5 h-2.5" />
                           </span>
                           {active && (
-                            <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#8B7CFF] text-white flex items-center justify-center shadow">
+                            <span
+                              className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center shadow"
+                              style={{ backgroundColor: previewResolved.accent, color: previewResolved.vars["--chat-on-accent"] || "#FFFFFF" }}
+                            >
                               <Check className="w-3 h-3" />
                             </span>
                           )}
                         </div>
                         <span
                           className={`text-[10px] font-semibold truncate px-0.5 ${
-                            active ? "text-[#8B7CFF]" : "text-slate-700 dark:text-[#A3ACB8]"
+                            active ? "" : "text-slate-700 dark:text-[#A3ACB8]"
                           }`}
+                          style={active ? { color: previewResolved.accent } : undefined}
                         >
                           {entry.title}
                         </span>
@@ -881,7 +899,8 @@ export default function ChatAppearancePanel({
                   max={100}
                   value={draft.intensity}
                   onChange={(e) => updateDraft({ intensity: Number(e.target.value) })}
-                  className="w-full accent-[#8B7CFF] cursor-pointer"
+                  style={{ accentColor: previewResolved.accent }}
+                className="w-full cursor-pointer"
                 />
               </div>
             )}
@@ -900,7 +919,8 @@ export default function ChatAppearancePanel({
                 max={80}
                 value={draft.dim}
                 onChange={(e) => updateDraft({ dim: Number(e.target.value) })}
-                className="w-full accent-[#8B7CFF] cursor-pointer"
+                style={{ accentColor: previewResolved.accent }}
+                className="w-full cursor-pointer"
               />
             </div>
 
@@ -919,7 +939,8 @@ export default function ChatAppearancePanel({
                   max={130}
                   value={draft.brightness}
                   onChange={(e) => updateDraft({ brightness: Number(e.target.value) })}
-                  className="w-full accent-[#8B7CFF] cursor-pointer"
+                  style={{ accentColor: previewResolved.accent }}
+                className="w-full cursor-pointer"
                 />
               </div>
             )}
@@ -946,9 +967,17 @@ export default function ChatAppearancePanel({
                   key={m}
                   type="button"
                   onClick={() => updateDraft({ mode: m })}
+                  style={
+                    active
+                      ? {
+                          borderColor: previewResolved.accent,
+                          backgroundColor: `${previewResolved.accent}20`,
+                        }
+                      : undefined
+                  }
                   className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                     active
-                      ? "bg-[#8B7CFF]/12 border-[#8B7CFF] text-slate-900 dark:text-[#F3F5F7]"
+                      ? "text-slate-900 dark:text-[#F3F5F7]"
                       : "bg-slate-50 dark:bg-[#15191F] border-slate-200 dark:border-[#2A313B] text-slate-600 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]"
                   }`}
                 >
@@ -973,10 +1002,18 @@ export default function ChatAppearancePanel({
                 <button
                   key={name}
                   type="button"
-                  onClick={() => updateDraft({ theme: name })}
-                  className={`flex items-center gap-2 p-2 rounded-xl border text-left transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B7CFF] ${
+                  onClick={() => updateDraft({ theme: name, light: {}, dark: {} })}
+                  style={
                     active
-                      ? "border-[#8B7CFF] bg-[#8B7CFF]/10"
+                      ? {
+                          borderColor: previewResolved.dark ? light : main,
+                          backgroundColor: `${previewResolved.dark ? light : main}22`,
+                        }
+                      : undefined
+                  }
+                  className={`flex items-center gap-2 p-2 rounded-xl border text-left transition cursor-pointer focus:outline-none ${
+                    active
+                      ? ""
                       : "border-slate-200 dark:border-[#2A313B] bg-slate-50 dark:bg-[#15191F] hover:bg-slate-100 dark:hover:bg-[#1C222B]"
                   }`}
                   aria-pressed={active}
@@ -1086,7 +1123,8 @@ export default function ChatAppearancePanel({
               max={24}
               value={draft.size}
               onChange={(e) => updateDraft({ size: Number(e.target.value) })}
-              className="w-full accent-[#8B7CFF] cursor-pointer"
+              style={{ accentColor: previewResolved.accent }}
+              className="w-full cursor-pointer"
             />
           </div>
 
@@ -1104,7 +1142,8 @@ export default function ChatAppearancePanel({
               max={26}
               value={draft.radius}
               onChange={(e) => updateDraft({ radius: Number(e.target.value) })}
-              className="w-full accent-[#8B7CFF] cursor-pointer"
+              style={{ accentColor: previewResolved.accent }}
+              className="w-full cursor-pointer"
             />
           </div>
         </section>
@@ -1145,7 +1184,11 @@ export default function ChatAppearancePanel({
               type="button"
               onClick={handleSave}
               disabled={saving || (!isDirty && !removeOverrideOnSave)}
-              className="px-4 py-2 rounded-full bg-[#8B7CFF] hover:bg-[#7A6AF5] text-white text-xs font-bold disabled:opacity-45 cursor-pointer transition shadow-xs"
+              style={{
+                backgroundColor: previewResolved.accent,
+                color: previewResolved.vars["--chat-on-accent"] || "#FFFFFF",
+              }}
+              className="px-4 py-2 rounded-full text-xs font-bold disabled:opacity-45 cursor-pointer transition shadow-xs hover:opacity-90"
             >
               {saving ? "Saving..." : "Save changes"}
             </button>

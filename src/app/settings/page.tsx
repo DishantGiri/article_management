@@ -517,7 +517,8 @@ export default function SettingsPage() {
         localStorage.setItem("notif_desktop_enabled", "true");
         new Notification("Notifications Enabled!", {
           body: "You will now receive desktop alerts for important work events.",
-          icon: "/favicon.ico",
+          icon: "/icon-192.png",
+          badge: "/icon-192.png",
         });
         toast.success("Desktop notifications enabled!");
       } else {

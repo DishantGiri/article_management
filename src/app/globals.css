@@ -287,17 +287,17 @@ body {
   border-color: #2A313B !important;
 }
 
-.dark input:not([type="checkbox"]):not([type="radio"]),
-.dark textarea,
-.dark select {
+.dark input:not([type="checkbox"]):not([type="radio"]):not(.bg-transparent):not(.chat-input-bare):not(.chat-edit-input),
+.dark textarea:not(.bg-transparent):not(.chat-input-bare):not(.chat-edit-input),
+.dark select:not(.bg-transparent):not(.chat-input-bare):not(.chat-edit-input) {
   background-color: #101318 !important;
   border-color: #2A313B !important;
   color: #F3F5F7 !important;
 }
 
-.dark input:not([type="checkbox"]):not([type="radio"]):focus,
-.dark textarea:focus,
-.dark select:focus {
+.dark input:not([type="checkbox"]):not([type="radio"]):not(.bg-transparent):not(.chat-input-bare):not(.chat-edit-input):focus,
+.dark textarea:not(.bg-transparent):not(.chat-input-bare):not(.chat-edit-input):focus,
+.dark select:not(.bg-transparent):not(.chat-input-bare):not(.chat-edit-input):focus {
   border-color: #8B7CFF !important;
   box-shadow: 0 0 0 1px rgba(139, 124, 255, 0.35) !important;
 }
@@ -305,6 +305,17 @@ body {
 .dark input::placeholder,
 .dark textarea::placeholder {
   color: #77818E !important;
+}
+
+/* Keep chat pill composer & search inputs seamlessly borderless inside their rounded pill wrapper */
+.chat-input-bare,
+.dark .chat-input-bare,
+.chat-input-bare:focus,
+.dark .chat-input-bare:focus {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .dark table thead,
@@ -895,6 +906,13 @@ html.dark.chat-viewport-lock body {
   border: 1px dashed var(--chat-line);
   box-shadow: none;
   font-style: italic;
+}
+.chat-message.frameless,
+.chat-message.outgoing.frameless {
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
 }
 @media (max-width: 650px) {
   .chat-timeline::before {

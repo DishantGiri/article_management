@@ -480,7 +480,7 @@ export function ChatThreadView({
 
   return (
     <div
-      className="chat-root mobile-chat-grid relative h-full min-h-0"
+      className="chat-root relative flex flex-col h-full min-h-0 overflow-hidden"
       data-chat-mode={chatThemeResolved.dark ? "dark" : "light"}
       style={chatThemeStyle}
       onDragEnter={(e) => {
@@ -528,6 +528,8 @@ export function ChatThreadView({
           <p className="text-xs opacity-75">Images, files, or text go straight into the input box</p>
         </div>
       )}
+      {/* Top Chrome Slot (Header + Search + Pinned + Selection bars) */}
+      <div className="shrink-0 min-w-0">
       {/* Header (compact sticky MD3/Messenger style on mobile, full actions on desktop) */}
       {!hideHeader && (
       <div
@@ -804,7 +806,7 @@ export function ChatThreadView({
                 }
               }}
               placeholder="Search in conversation..."
-              className="flex-1 min-w-0 text-xs bg-transparent border-0 outline-none focus:outline-none focus:ring-0"
+              className="chat-input-bare flex-1 min-w-0 text-xs bg-transparent border-0 outline-none focus:outline-none focus:ring-0"
               style={{ color: "var(--chat-text)" }}
             />
             {threadSearch.trim() ? (
@@ -881,9 +883,13 @@ export function ChatThreadView({
             <Pin className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--chat-accent)" }} />
             <span className="font-semibold shrink-0">Pinned:</span>
             <span className="truncate opacity-80">
-              {pinnedMessages[pinnedMessages.length - 1].decrypted?.text ||
-                pinnedMessages[pinnedMessages.length - 1].decrypted?.caption ||
-                pinnedMessages[pinnedMessages.length - 1].type}
+              {(() => {
+                const pm = pinnedMessages[pinnedMessages.length - 1];
+                if (pm.decryptError) return "Encrypted message";
+                if (pm.decrypted?.text) return pm.decrypted.text;
+                if (pm.decrypted?.caption) return pm.decrypted.caption;
+                return pm.type.replace(/_/g, " ").toLowerCase();
+              })()}
             </span>
           </button>
           {onOpenPinned && (
@@ -941,6 +947,7 @@ export function ChatThreadView({
           </div>
         </div>
       )}
+      </div>
 
       {/* Isolated Wallpaper + Scrollable Message Timeline */}
       <div className="relative flex-1 min-h-0 overflow-hidden">
@@ -1264,51 +1271,60 @@ export function ChatThreadView({
                     {(() => {
                       const isBigEmoji =
                         !msg.unsentAt &&
+                        !msg.decryptError &&
                         msg.type === "TEXT" &&
                         !msg.replyToId &&
                         !msg.articleId &&
                         (!msg.media || msg.media.length === 0) &&
                         !msg.decrypted?.mediaUrl &&
                         isStandaloneEmoji(msg.decrypted?.text);
+                      const hasCaptionOrText = Boolean(msg.decrypted?.text?.trim() || msg.decrypted?.caption?.trim());
                       const isFramelessKlipy =
                         !msg.unsentAt &&
+                        !msg.decryptError &&
                         Boolean(msg.decrypted?.mediaUrl) &&
-                        !msg.decrypted?.text &&
-                        !msg.decrypted?.caption &&
+                        !hasCaptionOrText &&
                         !msg.replyToId;
+                      const isFramelessMedia =
+                        !msg.unsentAt &&
+                        !msg.decryptError &&
+                        (msg.type === "IMAGE" || msg.type === "VIDEO" || msg.type === "GIF") &&
+                        !hasCaptionOrText &&
+                        !msg.replyToId &&
+                        !msg.articleId;
+                      const isFramelessCard =
+                        !msg.unsentAt &&
+                        !msg.decryptError &&
+                        Boolean(msg.articleId) &&
+                        !hasCaptionOrText &&
+                        !msg.replyToId;
+                      const isFrameless =
+                        isBigEmoji || isFramelessKlipy || isFramelessMedia || isFramelessCard;
                       return (
                         <div
                           onClick={() => {
                             if (selectedIds.length > 0) toggleSelect(msg.id);
                           }}
-                          className={`chat-message ${groupCornerClass} transition ${
-                            isBigEmoji
-                              ? "!bg-transparent !shadow-none !p-1 !text-[2.6rem] !leading-tight"
-                              : isFramelessKlipy
-                              ? msg.decrypted?.mediaKind === "sticker"
-                                ? "!bg-transparent !shadow-none !p-0.5"
-                                : "!p-1.5"
-                              : !msg.unsentAt &&
-                                msg.type === "IMAGE" &&
-                                !msg.decrypted?.text &&
-                                !msg.decrypted?.caption &&
-                                !msg.replyToId &&
-                                !msg.articleId
-                              ? "!p-1.5"
-                              : ""
-                          } ${
+                          style={
+                            isFrameless
+                              ? { background: "transparent", padding: 0, boxShadow: "none", borderRadius: 0 }
+                              : undefined
+                          }
+                          className={`${
+                            isFrameless
+                              ? `bg-transparent p-0 shadow-none ${
+                                  isBigEmoji ? "text-[2.6rem] leading-tight p-0.5" : ""
+                                }`
+                              : `chat-message ${groupCornerClass} ${
+                                  msg.unsentAt ? "unsent" : isMine ? "outgoing" : ""
+                                }`
+                          } transition ${
                             isSelected
-                              ? "ring-2 ring-[#8B7CFF]"
+                              ? "ring-2 ring-[#8B7CFF] rounded-2xl"
                               : searchMatchIdSet.has(msg.id)
                               ? searchMatches[activeMatchIdx]?.id === msg.id
-                                ? "ring-2 ring-amber-400"
-                                : "ring-1 ring-amber-300/70"
-                              : ""
-                          } ${
-                            msg.unsentAt
-                              ? "unsent"
-                              : isMine
-                              ? "outgoing"
+                                ? "ring-2 ring-amber-400 rounded-2xl"
+                                : "ring-1 ring-amber-300/70 rounded-2xl"
                               : ""
                           }`}
                         >
@@ -1324,31 +1340,78 @@ export function ChatThreadView({
                           <span>Encrypted before this device was linked</span>
                         </button>
                       ) : editingMsg?.id === msg.id ? (
-                        <div className="space-y-1.5 min-w-[180px]">
+                        <div className="space-y-2 min-w-[220px] w-[min(340px,68vw)]">
                           <textarea
                             rows={2}
+                            autoFocus
                             value={editingMsg.text}
+                            onFocus={(e) => {
+                              const len = e.currentTarget.value.length;
+                              e.currentTarget.setSelectionRange(len, len);
+                            }}
                             onChange={(e) => setEditingMsg({ ...editingMsg, text: e.target.value })}
-                            className="w-full p-1.5 text-xs rounded-lg bg-white dark:bg-[#101318] border border-slate-200 dark:border-[#2A313B]"
-                          />
-                          <div className="flex justify-end gap-1.5 text-[10px]">
-                            <button
-                              type="button"
-                              onClick={() => setEditingMsg(null)}
-                              className="px-2 py-0.5 rounded bg-slate-200 dark:bg-[#1C222B] cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await editMessage(conversation.id, msg.id, editingMsg.text);
+                            onKeyDown={async (e) => {
+                              if (e.key === "Escape") {
+                                e.preventDefault();
                                 setEditingMsg(null);
-                              }}
-                              className="px-2 py-0.5 rounded bg-[#6D8196] dark:bg-[#8EAAC4] text-white dark:text-[#0B0D10] font-bold cursor-pointer"
-                            >
-                              Save
-                            </button>
+                              } else if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                const trimmed = editingMsg.text.trim();
+                                if (!trimmed) return;
+                                await editMessage(conversation.id, msg.id, trimmed);
+                                setEditingMsg(null);
+                              }
+                            }}
+                            style={{
+                              backgroundColor: isMine
+                                ? "rgba(0, 0, 0, 0.22)"
+                                : chatThemeResolved.dark
+                                ? "rgba(255, 255, 255, 0.08)"
+                                : "rgba(255, 255, 255, 0.92)",
+                              borderColor: isMine
+                                ? "rgba(255, 255, 255, 0.28)"
+                                : "var(--chat-line)",
+                              color: isMine ? "var(--chat-on-out)" : "var(--chat-text)",
+                            }}
+                            className="chat-edit-input w-full px-3 py-2 text-[16px] md:text-[14px] leading-snug rounded-xl border resize-none outline-none focus:ring-2 focus:ring-white/40 placeholder:opacity-60"
+                            placeholder="Edit message..."
+                          />
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="hidden sm:inline text-[10px] opacity-75">
+                              Esc to cancel · Enter to save
+                            </span>
+                            <div className="flex items-center gap-1.5 ml-auto text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() => setEditingMsg(null)}
+                                style={{
+                                  backgroundColor: isMine
+                                    ? "rgba(255, 255, 255, 0.16)"
+                                    : "var(--chat-soft)",
+                                  color: isMine ? "var(--chat-on-out)" : "var(--chat-text)",
+                                }}
+                                className="px-3 py-1 rounded-full font-semibold hover:opacity-85 transition cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!editingMsg.text.trim()}
+                                onClick={async () => {
+                                  const trimmed = editingMsg.text.trim();
+                                  if (!trimmed) return;
+                                  await editMessage(conversation.id, msg.id, trimmed);
+                                  setEditingMsg(null);
+                                }}
+                                style={{
+                                  backgroundColor: isMine ? "#FFFFFF" : "var(--chat-accent)",
+                                  color: isMine ? "#0F172A" : "var(--chat-on-accent)",
+                                }}
+                                className="px-3 py-1 rounded-full font-bold shadow-xs hover:opacity-90 disabled:opacity-45 transition cursor-pointer"
+                              >
+                                Save
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ) : (
@@ -1387,7 +1450,7 @@ export function ChatThreadView({
                           )}
 
                           {msg.decrypted?.mediaUrl && (
-                            <div className="relative inline-block overflow-hidden rounded-2xl">
+                            <div className="relative inline-block overflow-hidden rounded-2xl bg-transparent">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={
@@ -1401,7 +1464,7 @@ export function ChatThreadView({
                                 className={
                                   msg.decrypted.mediaKind === "sticker"
                                     ? "w-[156px] h-[156px] object-contain block"
-                                    : "max-w-[260px] max-h-[260px] w-auto h-auto object-cover rounded-xl block"
+                                    : "max-w-[260px] max-h-[260px] w-auto h-auto object-cover rounded-2xl block shadow-sm"
                                 }
                               />
                               {msg.decrypted.mediaProvider === "KLIPY" && msg.decrypted.mediaKind !== "sticker" && (
@@ -1644,14 +1707,21 @@ export function ChatThreadView({
                           key={emoji}
                           type="button"
                           onClick={() => toggleReaction(conversation.id, msg.id, emoji)}
-                          className={`chat-reaction-pop inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold border cursor-pointer hover:scale-105 transition ${
-                            info.mine
-                              ? "bg-[#8B7CFF]/15 border-[#8B7CFF]/40 text-slate-900 dark:text-[#F3F5F7]"
-                              : "bg-white dark:bg-[#15191F] border-slate-200 dark:border-[#2A313B] text-slate-600 dark:text-[#A3ACB8]"
-                          }`}
+                          style={{
+                            backgroundColor: info.mine
+                              ? "rgba(139, 124, 255, 0.25)"
+                              : chatThemeResolved.dark
+                              ? "rgba(21, 25, 31, 0.92)"
+                              : "rgba(255, 255, 255, 0.92)",
+                            borderColor: info.mine
+                              ? "rgba(139, 124, 255, 0.55)"
+                              : "var(--chat-line)",
+                            color: "var(--chat-text)",
+                          }}
+                          className="chat-reaction-pop inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border shadow-xs cursor-pointer hover:scale-105 transition"
                         >
                           <span>{emoji}</span>
-                          <span>{info.count}</span>
+                          <span className="tabular-nums">{info.count}</span>
                         </button>
                       ))}
                     </div>
@@ -1870,7 +1940,14 @@ export function ChatDetailsDrawer({
     refreshChatUsers,
     refreshConversations,
     setActiveConversation,
+    getResolvedAppearance,
+    systemDark,
   } = useChat();
+  const drawerAppearance = getResolvedAppearance(conversation.id);
+  const { style: drawerThemeStyle, resolved: drawerThemeResolved } = useMemo(
+    () => getChatThemeStyleVars(drawerAppearance, systemDark),
+    [drawerAppearance, systemDark]
+  );
   const [tab, setTab] = useState<"media" | "links" | "files" | "voice" | "pinned" | "members">(initialTab);
   const [roomKey, setRoomKey] = useState<string | null>(null);
 
@@ -1990,17 +2067,41 @@ export function ChatDetailsDrawer({
   const linkMsgs = messages.filter((m) => !m.unsentAt && (m.decrypted?.links?.length || 0) > 0);
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-[#101318] border-l border-slate-200 dark:border-[#2A313B]">
-      <div className="p-3 border-b border-slate-200 dark:border-[#2A313B] flex items-center justify-between">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#A3ACB8]">
+    <div
+      className="chat-root h-full flex flex-col border-l"
+      data-chat-mode={drawerThemeResolved.dark ? "dark" : "light"}
+      style={{
+        ...drawerThemeStyle,
+        backgroundColor: "var(--chat-panel)",
+        borderColor: "var(--chat-line)",
+        color: "var(--chat-text)",
+      }}
+    >
+      <div
+        className="p-3 border-b flex items-center justify-between shrink-0"
+        style={{ borderColor: "var(--chat-line)" }}
+      >
+        <h3
+          className="text-xs font-bold uppercase tracking-wider"
+          style={{ color: "var(--chat-muted)" }}
+        >
           Shared Content &amp; Details
         </h3>
-        <button type="button" onClick={onClose} className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C222B] cursor-pointer">
-          <X className="w-4 h-4 text-slate-400" />
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+          style={{ color: "var(--chat-muted)" }}
+          aria-label="Close details panel"
+        >
+          <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="flex items-center gap-1 p-2 border-b border-slate-200 dark:border-[#2A313B] overflow-x-auto no-scrollbar">
+      <div
+        className="flex items-center gap-1 p-2 border-b overflow-x-auto no-scrollbar shrink-0"
+        style={{ borderColor: "var(--chat-line)" }}
+      >
         {[
           { id: "media", label: "Media", icon: ImageIcon, count: mediaMsgs.length },
           { id: "voice", label: "Voice", icon: Mic, count: voiceMsgs.length },
@@ -2010,15 +2111,25 @@ export function ChatDetailsDrawer({
           { id: "members", label: "Members", icon: Users, count: conversation.members.length },
         ].map((t) => {
           const Icon = t.icon;
+          const active = tab === t.id;
           return (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id as typeof tab)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
-                tab === t.id
-                  ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7]"
-                  : "text-slate-500 dark:text-[#A3ACB8] hover:bg-slate-100 dark:hover:bg-[#1C222B]/60"
+              style={
+                active
+                  ? {
+                      backgroundColor: "var(--chat-soft)",
+                      color: "var(--chat-text)",
+                      borderColor: "var(--chat-line)",
+                    }
+                  : {
+                      color: "var(--chat-muted)",
+                    }
+              }
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[10.5px] font-semibold whitespace-nowrap cursor-pointer border transition ${
+                active ? "" : "border-transparent hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
               <Icon className="w-3 h-3" />
@@ -2076,7 +2187,12 @@ export function ChatDetailsDrawer({
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block p-2.5 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] text-[#6D8196] dark:text-[#8EAAC4] break-all hover:underline"
+                  style={{
+                    backgroundColor: "var(--chat-soft)",
+                    borderColor: "var(--chat-line)",
+                    color: "var(--chat-accent)",
+                  }}
+                  className="block p-2.5 rounded-xl border break-all hover:underline"
                 >
                   {url}
                 </a>
@@ -2096,18 +2212,24 @@ export function ChatDetailsDrawer({
                 key={m.id}
                 type="button"
                 onClick={() => onJumpToMessage?.(m.id)}
-                className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] hover:border-[#8B7CFF]/60 hover:bg-slate-100/80 dark:hover:bg-[#1C222B] transition cursor-pointer group"
+                style={{
+                  backgroundColor: "var(--chat-soft)",
+                  borderColor: "var(--chat-line)",
+                }}
+                className="w-full text-left p-2.5 rounded-xl border hover:border-[#8B7CFF]/60 transition cursor-pointer group"
               >
                 <div className="flex items-center justify-between gap-2 mb-0.5">
-                  <p className="font-bold text-[10px] text-slate-500 dark:text-[#A3ACB8] truncate">
+                  <p className="font-bold text-[10px] truncate" style={{ color: "var(--chat-muted)" }}>
                     {m.senderName || "Member"} · {formatShortTime(m.createdAt)}
                   </p>
                   <span className="text-[10px] font-semibold text-[#8B7CFF] opacity-0 group-hover:opacity-100 transition shrink-0">
                     Jump →
                   </span>
                 </div>
-                <p className="text-slate-800 dark:text-[#F3F5F7] line-clamp-3">
-                  {m.decrypted?.text || m.decrypted?.caption || m.type}
+                <p className="line-clamp-3" style={{ color: "var(--chat-text)" }}>
+                  {m.decryptError
+                    ? "Encrypted message"
+                    : m.decrypted?.text || m.decrypted?.caption || m.type.replace(/_/g, " ").toLowerCase()}
                 </p>
               </button>
             ))

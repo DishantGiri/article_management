@@ -29,6 +29,7 @@ export interface AnimatedWallpaperEntry {
   id: ChatAnimatedWallpaperId;
   title: string;
   theme: "light" | "dark";
+  colorTheme: ChatThemeName;
   description: string;
   stillUrl: string;
   animatedUrl: string;
@@ -37,18 +38,18 @@ export interface AnimatedWallpaperEntry {
 const ANIMATED_PACK_BASE = "/Animated-Chat-Wallpapers/Chat-Wallpapers";
 
 export const ANIMATED_WALLPAPERS: AnimatedWallpaperEntry[] = [
-  { id: "phewa", title: "Phewa at Dawn", theme: "light", description: "Painted boats drift across the sunrise on Phewa Lake.", stillUrl: `${ANIMATED_PACK_BASE}/still/phewa.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/phewa.svg` },
-  { id: "aurora", title: "Aurora Pines", theme: "dark", description: "Two curtains of polar light glide above a pine forest.", stillUrl: `${ANIMATED_PACK_BASE}/still/aurora.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/aurora.svg` },
-  { id: "sakura", title: "Sakura Letters", theme: "light", description: "Pale petals float between arching cherry branches.", stillUrl: `${ANIMATED_PACK_BASE}/still/sakura.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/sakura.svg` },
-  { id: "mustang", title: "Mustang Balloons", theme: "light", description: "Striped balloons rise and settle above the copper valley.", stillUrl: `${ANIMATED_PACK_BASE}/still/mustang.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/mustang.svg` },
-  { id: "koi", title: "Lotus Pond", theme: "light", description: "Three koi glide among floating lily pads and lotus flowers.", stillUrl: `${ANIMATED_PACK_BASE}/still/koi.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/koi.svg` },
-  { id: "monsoon", title: "Kathmandu Rain", theme: "dark", description: "Fine rain passes over pagoda roofs and glowing windows.", stillUrl: `${ANIMATED_PACK_BASE}/still/monsoon.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/monsoon.svg` },
-  { id: "paper", title: "Paper Post", theme: "light", description: "Folded paper planes bob along a looping flight path.", stillUrl: `${ANIMATED_PACK_BASE}/still/paper.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/paper.svg` },
-  { id: "fireflies", title: "Firefly Trail", theme: "dark", description: "Golden fireflies hover above a winding forest path.", stillUrl: `${ANIMATED_PACK_BASE}/still/fireflies.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/fireflies.svg` },
-  { id: "jellies", title: "Jellyfish Drift", theme: "dark", description: "Translucent jellyfish float through shafts of blue light.", stillUrl: `${ANIMATED_PACK_BASE}/still/jellies.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/jellies.svg` },
-  { id: "dunes", title: "Saffron Wind", theme: "light", description: "Birds glide over amber dunes with ribbons of windblown sand.", stillUrl: `${ANIMATED_PACK_BASE}/still/dunes.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/dunes.svg` },
-  { id: "lanterns", title: "Lantern Valley", theme: "dark", description: "Warm paper lanterns rise slowly over a violet valley.", stillUrl: `${ANIMATED_PACK_BASE}/still/lanterns.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/lanterns.svg` },
-  { id: "citrus", title: "Citrus Garden", theme: "light", description: "Leaves sway and tiny white flowers drift past orange slices.", stillUrl: `${ANIMATED_PACK_BASE}/still/citrus.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/citrus.svg` },
+  { id: "phewa", title: "Phewa at Dawn", theme: "light", colorTheme: "Lagoon", description: "Painted boats drift across the sunrise on Phewa Lake.", stillUrl: `${ANIMATED_PACK_BASE}/still/phewa.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/phewa.svg` },
+  { id: "aurora", title: "Aurora Pines", theme: "dark", colorTheme: "Pine", description: "Two curtains of polar light glide above a pine forest.", stillUrl: `${ANIMATED_PACK_BASE}/still/aurora.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/aurora.svg` },
+  { id: "sakura", title: "Sakura Letters", theme: "light", colorTheme: "Rose", description: "Pale petals float between arching cherry branches.", stillUrl: `${ANIMATED_PACK_BASE}/still/sakura.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/sakura.svg` },
+  { id: "mustang", title: "Mustang Balloons", theme: "light", colorTheme: "Amber", description: "Striped balloons rise and settle above the copper valley.", stillUrl: `${ANIMATED_PACK_BASE}/still/mustang.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/mustang.svg` },
+  { id: "koi", title: "Lotus Pond", theme: "light", colorTheme: "Rose", description: "Three koi glide among floating lily pads and lotus flowers.", stillUrl: `${ANIMATED_PACK_BASE}/still/koi.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/koi.svg` },
+  { id: "monsoon", title: "Kathmandu Rain", theme: "dark", colorTheme: "Slate", description: "Fine rain passes over pagoda roofs and glowing windows.", stillUrl: `${ANIMATED_PACK_BASE}/still/monsoon.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/monsoon.svg` },
+  { id: "paper", title: "Paper Post", theme: "light", colorTheme: "Lagoon", description: "Folded paper planes bob along a looping flight path.", stillUrl: `${ANIMATED_PACK_BASE}/still/paper.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/paper.svg` },
+  { id: "fireflies", title: "Firefly Trail", theme: "dark", colorTheme: "Pine", description: "Golden fireflies hover above a winding forest path.", stillUrl: `${ANIMATED_PACK_BASE}/still/fireflies.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/fireflies.svg` },
+  { id: "jellies", title: "Jellyfish Drift", theme: "dark", colorTheme: "Lagoon", description: "Translucent jellyfish float through shafts of blue light.", stillUrl: `${ANIMATED_PACK_BASE}/still/jellies.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/jellies.svg` },
+  { id: "dunes", title: "Saffron Wind", theme: "light", colorTheme: "Amber", description: "Birds glide over amber dunes with ribbons of windblown sand.", stillUrl: `${ANIMATED_PACK_BASE}/still/dunes.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/dunes.svg` },
+  { id: "lanterns", title: "Lantern Valley", theme: "dark", colorTheme: "Iris", description: "Warm paper lanterns rise slowly over a violet valley.", stillUrl: `${ANIMATED_PACK_BASE}/still/lanterns.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/lanterns.svg` },
+  { id: "citrus", title: "Citrus Garden", theme: "light", colorTheme: "Amber", description: "Leaves sway and tiny white flowers drift past orange slices.", stillUrl: `${ANIMATED_PACK_BASE}/still/citrus.svg`, animatedUrl: `${ANIMATED_PACK_BASE}/animated/citrus.svg` },
 ];
 
 export const ANIMATED_WALLPAPER_MAP = new Map<ChatAnimatedWallpaperId, AnimatedWallpaperEntry>(

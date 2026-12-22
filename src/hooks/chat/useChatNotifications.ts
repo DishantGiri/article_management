@@ -93,6 +93,7 @@ export function useChatNotifications() {
             new Notification(payload.title, {
               body: bodyText,
               icon: "/icon-192.png",
+              badge: "/icon-192.png",
               tag: `chat-${payload.conversationId}`,
             });
           } catch {

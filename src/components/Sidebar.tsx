@@ -345,7 +345,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
                 try {
                   new Notification("Daily Work Report", {
                     body: notif.message,
-                    icon: "/favicon.ico",
+                    icon: "/icon-192.png",
+                    badge: "/icon-192.png",
                   });
                 } catch (e) {
                   // Ignore notification construct errors on restricted environments

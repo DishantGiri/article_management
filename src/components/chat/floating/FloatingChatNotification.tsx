@@ -44,7 +44,15 @@ export default function FloatingChatNotification({ onOpenConversation }: Floatin
             onOpenConversation(t.conversationId);
           }}
         >
-          <PresenceAvatar name={t.title} isGroup={t.isGroup} online={true} image={t.image} size="sm" />
+          <div className="relative shrink-0">
+            <PresenceAvatar name={t.title} isGroup={t.isGroup} online={true} image={t.image} size="sm" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-192.png"
+              alt="Article Flow"
+              className="w-3.5 h-3.5 rounded-full object-cover ring-1 ring-white dark:ring-[#15191F] absolute -bottom-0.5 -right-0.5 bg-black"
+            />
+          </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-slate-900 dark:text-[#F3F5F7] truncate">{t.title}</p>
             <p className="text-[11px] text-slate-500 dark:text-[#A3ACB8] truncate">{t.text}</p>

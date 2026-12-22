@@ -494,7 +494,8 @@ export default function DashboardPage() {
         if ("Notification" in window && Notification.permission === "granted") {
           new Notification("Workflow Update", {
             body: notif.message,
-            icon: "/favicon.ico",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
           });
         }
       }

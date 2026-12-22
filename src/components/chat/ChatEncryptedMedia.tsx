@@ -540,7 +540,14 @@ export default function ChatEncryptedMedia({ media, roomKey, fileName }: ChatEnc
 
   if (!isPlain && !roomKey) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/10 dark:bg-white/5 text-xs">
+      <div
+        className="flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs"
+        style={{
+          backgroundColor: "var(--chat-soft, rgba(0,0,0,0.06))",
+          borderColor: "var(--chat-line, rgba(148,163,184,0.25))",
+          color: "var(--chat-muted, #64748b)",
+        }}
+      >
         <Lock className="w-3.5 h-3.5 shrink-0" />
         <span>Encrypted attachment (key unavailable)</span>
       </div>
