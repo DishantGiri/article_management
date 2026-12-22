@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
 
     const [allSites, allUsers, siteAccessList, allProducts] = await Promise.all([
       prisma.site.findMany({
-        select: { id: true, name: true, slug: true, url: true },
+        select: { id: true, name: true, url: true },
       }),
       prisma.user.findMany({
         select: {
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
           approved: true,
         },
       }),
-      prisma.userSiteAccess.findMany({
+      prisma.siteAccess.findMany({
         select: { userId: true, siteId: true, role: true },
       }),
       prisma.product.findMany({
