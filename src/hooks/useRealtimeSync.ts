@@ -31,6 +31,7 @@ export const WORKFLOW_STATUS_EVENTS = [
   "LINK_ISSUE",
   "PRODUCT_UPDATED",
   "PRODUCT_ADDED",
+  "COMMISSION_UPDATED",
 ] as const;
 
 /**

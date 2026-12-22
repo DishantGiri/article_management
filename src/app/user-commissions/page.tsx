@@ -33,6 +33,7 @@ import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CommissionPasswordGate from "@/components/CommissionPasswordGate";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton, FilterSegmentedTabs } from "@/components/SearchFilterBar";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
@@ -139,7 +140,9 @@ function UserCommissionsContent() {
       if (targetStart) params.append("startDate", targetStart);
       if (targetEnd) params.append("endDate", targetEnd);
 
-      const res = await fetch(`/api/commissions/users?${params.toString()}`);
+      const res = await fetch(`/api/commissions/users?${params.toString()}`, {
+        cache: "no-store",
+      });
       if (!res.ok) throw new Error("Failed to load user commissions");
 
       const data = await res.json();
@@ -161,6 +164,18 @@ function UserCommissionsContent() {
       fetchData(siteFilter, startDate, endDate, hasLoadedInitial);
     }
   }, [siteFilter, startDate, endDate, status]);
+
+  useRealtimeSync(
+    () => {
+      if (status !== "loading") {
+        fetchData(siteFilter, startDate, endDate, true);
+      }
+    },
+    {
+      types: ["COMMISSION_UPDATED"],
+      debounceMs: 120,
+    }
+  );
 
   // Settle Bulk Payout by Time Period
   const handleExecuteBulkPayout = async () => {

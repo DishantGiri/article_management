@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { delByPattern } from "@/lib/redis";
+import { broadcastRealtimeEvent } from "@/lib/notifier";
 
 // Calculate date range for bulk payout time periods
 function getDateRangeForPeriod(period?: string, customStart?: string, customEnd?: string) {
@@ -131,6 +132,11 @@ export async function POST(req: NextRequest) {
 
       await delByPattern("dashboard:*");
       await delByPattern("commissions:*");
+      await broadcastRealtimeEvent({
+        type: "COMMISSION_UPDATED",
+        senderId: session.user.id ? String(session.user.id) : null,
+        data: { productId: body.productId, action: "PAYOUT_PRODUCT" },
+      });
 
       return NextResponse.json({
         message: `Successfully settled Rs. ${settledAmount.toFixed(2)} across ${settledSalesCount} sale(s) for this product!`,
@@ -244,6 +250,11 @@ export async function POST(req: NextRequest) {
 
       await delByPattern("dashboard:*");
       await delByPattern("commissions:*");
+      await broadcastRealtimeEvent({
+        type: "COMMISSION_UPDATED",
+        senderId: session.user.id ? String(session.user.id) : null,
+        data: { action: "PAYOUT_BULK" },
+      });
 
       return NextResponse.json({
         message: `Bulk Payout complete: Settled Rs. ${settledAmount.toFixed(2)} across ${settledSalesCount} transaction(s) for ${periodLabel}!`,
@@ -318,6 +329,11 @@ export async function POST(req: NextRequest) {
 
       await delByPattern("dashboard:*");
       await delByPattern("commissions:*");
+      await broadcastRealtimeEvent({
+        type: "COMMISSION_UPDATED",
+        senderId: session.user.id ? String(session.user.id) : null,
+        data: { action: "PAYOUT_USER" },
+      });
 
       return NextResponse.json({
         message: `Successfully settled Rs. ${settledAmount.toFixed(2)} across ${settledSalesCount} commission item(s) for this user!`,

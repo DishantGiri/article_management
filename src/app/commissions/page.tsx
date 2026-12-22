@@ -385,7 +385,9 @@ export default function CommissionsPage() {
         if (productSortBy) params.append("sortBy", productSortBy);
       }
 
-      const res = await fetch(`/api/commissions?${params.toString()}`);
+      const res = await fetch(`/api/commissions?${params.toString()}`, {
+        cache: "no-store",
+      });
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.error || "Failed to load commissions data");
@@ -440,11 +442,17 @@ export default function CommissionsPage() {
       : [null, null, null, null, null, null]),
   ]);
 
-  useRealtimeSync(() => {
-    if (status !== "loading" && canAccess) {
-      fetchData(activeSiteTab, startDate, endDate, true, productPage);
+  useRealtimeSync(
+    () => {
+      if (status !== "loading" && canAccess) {
+        fetchData(activeSiteTab, startDate, endDate, true, productPage);
+      }
+    },
+    {
+      types: ["COMMISSION_UPDATED", "PRODUCT_UPDATED", "ARTICLE_STATUS_UPDATED", "LINK_STATUS_UPDATED"],
+      debounceMs: 120,
     }
-  });
+  );
 
   // Settle Product Payout
   const handleExecuteProductPayout = async () => {
@@ -760,7 +768,7 @@ export default function CommissionsPage() {
       );
       setIsRecordSaleModalOpen(false);
       setSelectedProductForSale(null);
-      fetchData(activeSiteTab, startDate, endDate, true);
+      await fetchData(activeSiteTab, startDate, endDate, true, productPage);
     } catch (err: any) {
       toast.error(err.message || "Error saving sale");
     } finally {

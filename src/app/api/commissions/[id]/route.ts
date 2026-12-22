@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { delByPattern } from "@/lib/redis";
+import { broadcastRealtimeEvent } from "@/lib/notifier";
 import { DEFAULT_COMMISSION_TIERS } from "@/app/api/commission-settings/route";
 import {
   type CommissionSaleTypeValue,
@@ -361,6 +362,11 @@ export async function PATCH(
 
     await delByPattern("dashboard:*");
     await delByPattern("commissions:*");
+    await broadcastRealtimeEvent({
+      type: "COMMISSION_UPDATED",
+      senderId: session.user.id ? String(session.user.id) : null,
+      data: { id: saleId, productId: updated.productId, action: "SALE_UPDATED" },
+    });
 
     return NextResponse.json({
       message: "Sale record updated successfully",
@@ -401,6 +407,11 @@ export async function DELETE(
 
     await delByPattern("dashboard:*");
     await delByPattern("commissions:*");
+    await broadcastRealtimeEvent({
+      type: "COMMISSION_UPDATED",
+      senderId: session.user.id ? String(session.user.id) : null,
+      data: { id: saleId, action: "SALE_DELETED" },
+    });
 
     return NextResponse.json({
       message: "Sale record deleted successfully",

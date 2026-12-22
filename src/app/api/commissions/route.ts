@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { DEFAULT_COMMISSION_TIERS } from "@/app/api/commission-settings/route";
 import { cached, delByPattern } from "@/lib/redis";
+import { broadcastRealtimeEvent } from "@/lib/notifier";
 import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
 import { fuzzyFilter, fuzzyMatchAny } from "@/lib/fuzzy";
 import { searchEsIds } from "@/lib/elasticsearch";
@@ -1630,6 +1631,15 @@ async function createCommissionSaleForProduct(params: {
 
   await delByPattern("dashboard:*");
   await delByPattern("commissions:*");
+  await broadcastRealtimeEvent({
+    type: "COMMISSION_UPDATED",
+    senderId: createdById,
+    data: {
+      productId: product.id,
+      action: "SALE_CREATED",
+      saleType: type,
+    },
+  });
 
   return { sale: createdSale, message: successMsg, status: 200 as const };
 }
@@ -1768,6 +1778,11 @@ export async function PATCH(req: NextRequest) {
 
       await delByPattern("dashboard:*");
       await delByPattern("commissions:*");
+      await broadcastRealtimeEvent({
+        type: "COMMISSION_UPDATED",
+        senderId: session.user.id ? String(session.user.id) : null,
+        data: { productId: pId, action: "SET_PRODUCT_STATUS", status: targetStatus },
+      });
 
       return NextResponse.json({
         message: `Updated ${existingSales.length} sale(s) to ${targetStatus}`,
@@ -1806,6 +1821,11 @@ export async function PATCH(req: NextRequest) {
         await prisma.commissionSale.delete({ where: { id: latestSale.id } });
         await delByPattern("dashboard:*");
         await delByPattern("commissions:*");
+        await broadcastRealtimeEvent({
+          type: "COMMISSION_UPDATED",
+          senderId: session.user.id ? String(session.user.id) : null,
+          data: { productId: pId, action: "SALE_DELETED", saleCategory },
+        });
 
         return NextResponse.json({
           message: `Decreased ${saleCategory === "FIRST_SALE" ? "1st Sale" : "Resale"} count (removed Rs. ${latestSale.amount.toFixed(2)} record)`,
