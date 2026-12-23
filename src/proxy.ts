@@ -2,13 +2,13 @@ import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 
 const ROLE_ROUTES: Record<string, string[]> = {
-  SUPER_ADMIN: ["/", "/products", "/trendmap-products", "/articles", "/links", "/affiliates", "/sites", "/categories", "/product-categories", "/product-types", "/reports", "/history", "/users", "/notifications", "/notices", "/settings", "/team-members", "/calendar", "/commission-settings", "/commissions", "/commission-list", "/user-commissions"],
-  ADMIN: ["/", "/products", "/trendmap-products", "/articles", "/links", "/affiliates", "/sites", "/categories", "/product-categories", "/product-types", "/reports", "/history", "/users", "/notifications", "/notices", "/settings", "/team-members", "/calendar", "/user-commissions"],
-  TEAM_LEAD: ["/", "/products", "/articles", "/links", "/reports", "/notifications", "/notices", "/settings", "/team-members", "/calendar", "/user-commissions"],
-  LINKER: ["/", "/products", "/trendmap-products", "/links", "/affiliates", "/sites", "/categories", "/product-categories", "/product-types", "/reports", "/notifications", "/notices", "/settings", "/calendar", "/user-commissions"],
-  WRITER: ["/", "/products", "/articles", "/reports", "/notifications", "/notices", "/settings", "/calendar", "/user-commissions"],
-  PRODUCT_RESEARCHER: ["/", "/products", "/trendmap-products", "/product-types", "/product-categories", "/notifications", "/notices", "/settings", "/calendar", "/user-commissions"],
-  GUEST: ["/products", "/commission-list", "/commissions"],
+  SUPER_ADMIN: ["/", "/products", "/trendmap-products", "/articles", "/links", "/affiliates", "/sites", "/categories", "/product-categories", "/product-types", "/reports", "/history", "/users", "/notifications", "/notices", "/messages", "/settings", "/team-members", "/calendar", "/commission-settings", "/commissions", "/commission-list", "/user-commissions"],
+  ADMIN: ["/", "/products", "/trendmap-products", "/articles", "/links", "/affiliates", "/sites", "/categories", "/product-categories", "/product-types", "/reports", "/history", "/users", "/notifications", "/notices", "/messages", "/settings", "/team-members", "/calendar", "/user-commissions"],
+  TEAM_LEAD: ["/", "/products", "/articles", "/links", "/reports", "/notifications", "/notices", "/messages", "/settings", "/team-members", "/calendar", "/user-commissions"],
+  LINKER: ["/", "/products", "/trendmap-products", "/links", "/affiliates", "/sites", "/categories", "/product-categories", "/product-types", "/reports", "/notifications", "/notices", "/messages", "/settings", "/calendar", "/user-commissions"],
+  WRITER: ["/", "/products", "/articles", "/reports", "/notifications", "/notices", "/messages", "/settings", "/calendar", "/user-commissions"],
+  PRODUCT_RESEARCHER: ["/", "/products", "/trendmap-products", "/product-types", "/product-categories", "/notifications", "/notices", "/messages", "/settings", "/calendar", "/user-commissions"],
+  GUEST: ["/products", "/commission-list", "/commissions", "/messages"],
 };
 
 function isRouteAllowed(pathname: string, role: string | null | undefined, roles?: string[]): boolean {

@@ -42,6 +42,7 @@ import {
 import ChatWallpaperLayer, { loadPrivateWallpaperPhotoUrl } from "./ChatWallpaperLayer";
 import WallpaperPhotoCropper from "./WallpaperPhotoCropper";
 import LinkedDevicesPanel from "./LinkedDevicesPanel";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 interface ChatAppearancePanelProps {
   conversationId: string | null;
@@ -261,6 +262,13 @@ export default function ChatAppearancePanel({
   const [removeOverrideOnSave, setRemoveOverrideOnSave] = useState(false);
   const [saving, setSaving] = useState(false);
   const [panelTab, setPanelTab] = useState<"appearance" | "devices">("appearance");
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant: "danger" | "warning";
+    onConfirm: () => void;
+  } | null>(null);
   const [showCustomColors, setShowCustomColors] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -345,14 +353,28 @@ export default function ChatAppearancePanel({
     });
   };
 
-  const handleCancel = () => {
-    if (isDirty && !window.confirm("Discard unsaved chat appearance changes?")) {
-      return;
-    }
+  const discardAndClose = () => {
     setDraft(cloneConfig(savedForScope));
     setRemoveOverrideOnSave(false);
     setPreviewAppearance(null);
     onClose?.();
+  };
+
+  const handleCancel = () => {
+    if (isDirty) {
+      setConfirmState({
+        title: "Discard Unsaved Changes",
+        message: "Discard unsaved chat appearance changes?",
+        confirmLabel: "Discard",
+        variant: "warning",
+        onConfirm: () => {
+          setConfirmState(null);
+          discardAndClose();
+        },
+      });
+      return;
+    }
+    discardAndClose();
   };
 
   const handleSave = async () => {
@@ -860,12 +882,20 @@ export default function ChatAppearancePanel({
                         replacePhotoIdRef.current = ph.id;
                         fileInputRef.current?.click();
                       }}
-                      onDelete={async () => {
-                        if (!window.confirm("Remove this private background photo?")) return;
-                        const ok = await deleteChatPhoto(ph.id);
-                        if (ok && draft.photoId === ph.id) {
-                          updateDraft({ wall: "Plain", photoId: null });
-                        }
+                      onDelete={() => {
+                        setConfirmState({
+                          title: "Remove Private Photo",
+                          message: "Remove this private background photo?",
+                          confirmLabel: "Remove",
+                          variant: "danger",
+                          onConfirm: async () => {
+                            setConfirmState(null);
+                            const ok = await deleteChatPhoto(ph.id);
+                            if (ok && draft.photoId === ph.id) {
+                              updateDraft({ wall: "Plain", photoId: null });
+                            }
+                          },
+                        });
                       }}
                     />
                   ))}
@@ -1197,6 +1227,16 @@ export default function ChatAppearancePanel({
       </div>
         </>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message || ""}
+        confirmLabel={confirmState?.confirmLabel || "Confirm"}
+        variant={confirmState?.variant || "danger"}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

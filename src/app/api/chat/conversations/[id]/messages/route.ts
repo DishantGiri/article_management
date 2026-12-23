@@ -7,6 +7,7 @@ import {
   getChatUserMap,
   emitChatEventToMembers,
 } from "@/lib/chat/server";
+import { dispatchDueScheduledMessages } from "@/lib/chat/scheduled";
 
 const ALLOWED_MSG_TYPES = new Set([
   "TEXT",
@@ -33,6 +34,8 @@ export async function GET(
 
   const myMember = await requireConversationMember(conversationId, me.id);
   if (!myMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  await dispatchDueScheduledMessages(conversationId).catch(() => {});
 
   const sp = new URL(req.url).searchParams;
   const limit = Math.min(100, Math.max(10, Number(sp.get("limit")) || 40));
@@ -137,6 +140,8 @@ export async function POST(
 
   const myMember = await requireConversationMember(conversationId, me.id);
   if (!myMember) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  await dispatchDueScheduledMessages(conversationId).catch(() => {});
 
   try {
     const body = await req.json();

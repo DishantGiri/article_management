@@ -63,6 +63,7 @@ import ChatAppearancePanel from "./ChatAppearancePanel";
 import ChatWallpaperLayer from "./ChatWallpaperLayer";
 import LinkedDevicesPanel from "./LinkedDevicesPanel";
 import { PresenceAvatar, TypingBubble, TypingDots } from "./TypingIndicator";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { ANIMATED_WALLPAPER_MAP, getChatThemeStyleVars, isAnimatedWallpaperId, luminance } from "@/lib/chat/theme";
 import { isStandaloneEmoji } from "@/lib/chat/klipy-types";
 import { toast } from "react-hot-toast";
@@ -169,6 +170,13 @@ export function ChatThreadView({
   const [forwardingMsg, setForwardingMsg] = useState<ChatMessageRecord | null>(null);
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
   const [syncingKeys, setSyncingKeys] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant: "danger" | "warning";
+    onConfirm: () => void;
+  } | null>(null);
   const [swipeState, setSwipeState] = useState<{ msgId: string; dx: number } | null>(null);
   const touchStartRef = useRef<{ msgId: string; x: number; y: number; timer: ReturnType<typeof setTimeout> | null } | null>(null);
   const lastTapRef = useRef<{ msgId: string; at: number } | null>(null);
@@ -411,6 +419,36 @@ export function ChatThreadView({
   // Keep full timeline visible so search highlights & jumps in context
   const filteredMessages = messages;
 
+  // Map each message ID to the list of other participants whose latest seen message is this one
+  const seenAvatarsByMsgId = useMemo(() => {
+    const map = new Map<string, Array<{ userId: string; name: string; image: string | null }>>();
+    const otherMembers = conversation.members.filter((m) => m.userId !== meId);
+    for (const member of otherMembers) {
+      let lastMsgId: string | null = null;
+      for (let i = filteredMessages.length - 1; i >= 0; i--) {
+        const m = filteredMessages[i];
+        if (m.decrypted?.systemEvent || m.unsentAt || m.id.startsWith("txn_")) continue;
+        if (
+          m.receipts.some((r) => r.userId === member.userId && Boolean(r.seenAt)) ||
+          member.lastReadMessageId === m.id
+        ) {
+          lastMsgId = m.id;
+          break;
+        }
+      }
+      if (lastMsgId) {
+        const list = map.get(lastMsgId) || [];
+        list.push({
+          userId: member.userId,
+          name: member.user.name || "User",
+          image: member.user.image || null,
+        });
+        map.set(lastMsgId, list);
+      }
+    }
+    return map;
+  }, [conversation.members, filteredMessages, meId]);
+
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -515,9 +553,9 @@ export function ChatThreadView({
         e.preventDefault();
         dragDepthRef.current = 0;
         setThreadDragActive(false);
-        const file = e.dataTransfer?.files?.[0];
-        if (file) {
-          setDroppedPayload({ file, seq: Date.now() });
+        const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+        if (files.length > 0) {
+          setDroppedPayload({ files, file: files[0], seq: Date.now() });
           return;
         }
         const droppedText = e.dataTransfer?.getData("text/plain") || e.dataTransfer?.getData("text/uri-list");
@@ -757,10 +795,17 @@ export function ChatThreadView({
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm("Clear chat history for your account only?")) {
-                    clearChatForMe(conversation.id);
-                  }
                   setShowHeaderMenu(false);
+                  setConfirmState({
+                    title: "Clear Chat History",
+                    message: "Clear chat history for your account only?",
+                    confirmLabel: "Clear Chat",
+                    variant: "warning",
+                    onConfirm: () => {
+                      setConfirmState(null);
+                      clearChatForMe(conversation.id);
+                    },
+                  });
                 }}
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-[#1C222B] text-amber-600 dark:text-[#F4B740] cursor-pointer"
               >
@@ -770,10 +815,17 @@ export function ChatThreadView({
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm("Remove this conversation from your inbox and clear history for you?")) {
-                    deleteChatForMe(conversation.id);
-                  }
                   setShowHeaderMenu(false);
+                  setConfirmState({
+                    title: "Delete Conversation",
+                    message: "Remove this conversation from your inbox and clear history for you?",
+                    confirmLabel: "Delete",
+                    variant: "danger",
+                    onConfirm: () => {
+                      setConfirmState(null);
+                      deleteChatForMe(conversation.id);
+                    },
+                  });
                 }}
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-[#F06A78] cursor-pointer"
               >
@@ -925,10 +977,19 @@ export function ChatThreadView({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={async () => {
-                if (!window.confirm(`Delete ${selectedIds.length} message(s) for you?`)) return;
-                await bulkDeleteMessages(conversation.id, selectedIds, "me");
-                setSelectedIds([]);
+              onClick={() => {
+                const count = selectedIds.length;
+                setConfirmState({
+                  title: "Delete Messages",
+                  message: `Delete ${count} message(s) for you?`,
+                  confirmLabel: "Delete for me",
+                  variant: "warning",
+                  onConfirm: async () => {
+                    setConfirmState(null);
+                    await bulkDeleteMessages(conversation.id, selectedIds, "me");
+                    setSelectedIds([]);
+                  },
+                });
               }}
               className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-semibold cursor-pointer"
             >
@@ -937,10 +998,19 @@ export function ChatThreadView({
             {selectedAllMine ? (
               <button
                 type="button"
-                onClick={async () => {
-                  if (!window.confirm(`Unsend ${selectedIds.length} message(s) for everyone?`)) return;
-                  await bulkDeleteMessages(conversation.id, selectedIds, "everyone");
-                  setSelectedIds([]);
+                onClick={() => {
+                  const count = selectedIds.length;
+                  setConfirmState({
+                    title: "Unsend Messages",
+                    message: `Unsend ${count} message(s) for everyone?`,
+                    confirmLabel: "Unsend",
+                    variant: "danger",
+                    onConfirm: async () => {
+                      setConfirmState(null);
+                      await bulkDeleteMessages(conversation.id, selectedIds, "everyone");
+                      setSelectedIds([]);
+                    },
+                  });
                 }}
                 className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold cursor-pointer"
               >
@@ -1445,7 +1515,16 @@ export function ChatThreadView({
                           )}
 
                           {msg.media && msg.media.length > 0 && (
-                            <div className="space-y-1.5">
+                            <div
+                              className={
+                                msg.media.length > 1 &&
+                                msg.media.every(
+                                  (m) => m.mimeType.startsWith("image/") || m.mimeType.startsWith("video/")
+                                )
+                                  ? "grid grid-cols-2 gap-1.5 max-w-[320px]"
+                                  : "space-y-1.5"
+                              }
+                            >
                               {msg.media.map((m) => (
                                 <ChatEncryptedMedia
                                   key={m.id}
@@ -1775,6 +1854,56 @@ export function ChatThreadView({
                       </span>
                     )}
                   </div>
+
+                  {/* Messenger-style small seen avatar(s) at bottom-right of the latest seen message */}
+                  {(() => {
+                    const seenUsers = seenAvatarsByMsgId.get(msg.id);
+                    if (!seenUsers || seenUsers.length === 0) return null;
+                    const visible = seenUsers.slice(0, 5);
+                    const overflow = seenUsers.length - visible.length;
+                    return (
+                      <div
+                        className="w-full flex items-center justify-end gap-0.5 mt-1 pr-0.5"
+                        title={`Seen by ${seenUsers.map((u) => u.name).join(", ")}`}
+                      >
+                        <div className="flex items-center -space-x-1">
+                          {visible.map((u) => {
+                            const initials =
+                              u.name
+                                .split(" ")
+                                .filter(Boolean)
+                                .slice(0, 2)
+                                .map((n) => n[0])
+                                .join("")
+                                .toUpperCase() || "U";
+                            return u.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                key={u.userId}
+                                src={u.image}
+                                alt={u.name}
+                                title={`Seen by ${u.name}`}
+                                className="w-4 h-4 rounded-full object-cover ring-1 ring-white/80 dark:ring-[#101318] shadow-xs transition-transform duration-150"
+                              />
+                            ) : (
+                              <span
+                                key={u.userId}
+                                title={`Seen by ${u.name}`}
+                                className="w-4 h-4 rounded-full bg-[#8B7CFF] text-white text-[8px] font-bold flex items-center justify-center ring-1 ring-white/80 dark:ring-[#101318] shadow-xs"
+                              >
+                                {initials}
+                              </span>
+                            );
+                          })}
+                        </div>
+                        {overflow > 0 && (
+                          <span className="text-[9.5px] font-semibold opacity-75 ml-0.5">
+                            +{overflow}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 )}
               </React.Fragment>
@@ -1934,6 +2063,16 @@ export function ChatThreadView({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message || ""}
+        confirmLabel={confirmState?.confirmLabel || "Confirm"}
+        variant={confirmState?.variant || "danger"}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

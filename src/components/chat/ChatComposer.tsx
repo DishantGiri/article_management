@@ -22,6 +22,10 @@ import {
   Loader2,
   Film,
   Sticker,
+  FileAudio,
+  Clock,
+  Calendar,
+  Trash2,
 } from "lucide-react";
 import { useChat } from "@/context/ChatContext";
 import {
@@ -32,6 +36,7 @@ import {
 } from "@/lib/chat/types";
 import type { KlipyMediaItem, PickerTab } from "@/lib/chat/klipy-types";
 import VoiceRecorder from "./VoiceRecorder";
+import ScheduleDateTimePicker from "./ScheduleDateTimePicker";
 import { PresenceAvatar } from "./TypingIndicator";
 import { toast } from "react-hot-toast";
 
@@ -54,9 +59,21 @@ const UnifiedMediaPicker = dynamic(() => import("./UnifiedMediaPicker"), {
 
 export interface ChatComposerDropPayload {
   file?: File;
+  files?: File[];
   text?: string;
   seq: number;
 }
+
+interface StagedAttachment {
+  id: string;
+  file: Blob;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  previewUrl: string | null;
+}
+
+const MAX_STAGED_FILES = 10;
 
 interface ChatComposerProps {
   conversationId: string;
@@ -83,6 +100,10 @@ export default function ChatComposer({
     pendingArticleShare,
     setPendingArticleShare,
     sendMessage,
+    scheduledMessagesByConv,
+    scheduleMessage,
+    cancelScheduledMessage,
+    sendScheduledNow,
     sendTyping,
     updateConversationPrefs,
     conversations,
@@ -114,13 +135,83 @@ export default function ChatComposer({
   const [mentionIndex, setMentionIndex] = useState(0);
   const [sending, setSending] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [stagedImage, setStagedImage] = useState<{
-    file: Blob;
-    fileName: string;
-    mimeType: string;
-    size: number;
-    previewUrl: string | null;
-  } | null>(null);
+  const [stagedFiles, setStagedFiles] = useState<StagedAttachment[]>([]);
+  const stagedFilesRef = useRef<StagedAttachment[]>([]);
+  stagedFilesRef.current = stagedFiles;
+
+  const [showScheduleMenu, setShowScheduleMenu] = useState(false);
+  const [showCustomSchedule, setShowCustomSchedule] = useState(false);
+  const [showScheduledList, setShowScheduledList] = useState(false);
+  const scheduleMenuRef = useRef<HTMLDivElement | null>(null);
+  const sendLongPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressSendClickRef = useRef(false);
+
+  const scheduledMessages = scheduledMessagesByConv[conversationId] || [];
+
+  // Close schedule popover on outside click or Escape
+  useEffect(() => {
+    if (!showScheduleMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (scheduleMenuRef.current && !scheduleMenuRef.current.contains(e.target as Node)) {
+        setShowScheduleMenu(false);
+        setShowCustomSchedule(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowScheduleMenu(false);
+        setShowCustomSchedule(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [showScheduleMenu]);
+
+  const getSchedulePresets = (): Array<{ label: string; date: Date }> => {
+    const now = new Date();
+    const presets: Array<{ label: string; date: Date }> = [];
+
+    // Today preset: 1:00 PM if before 12:55 PM, else 5:00 PM if before 4:55 PM, else 8:00 PM if before 7:55 PM
+    const t1 = new Date(now);
+    t1.setHours(13, 0, 0, 0);
+    const t2 = new Date(now);
+    t2.setHours(17, 0, 0, 0);
+    const t3 = new Date(now);
+    t3.setHours(20, 0, 0, 0);
+    if (t1.getTime() > now.getTime() + 5 * 60 * 1000) {
+      presets.push({ label: "Today at 1:00 PM", date: t1 });
+    } else if (t2.getTime() > now.getTime() + 5 * 60 * 1000) {
+      presets.push({ label: "Today at 5:00 PM", date: t2 });
+    } else if (t3.getTime() > now.getTime() + 5 * 60 * 1000) {
+      presets.push({ label: "Tonight at 8:00 PM", date: t3 });
+    }
+
+    // Tomorrow at 8:00 AM
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(8, 0, 0, 0);
+    presets.push({ label: "Tomorrow at 8:00 AM", date: tomorrow });
+
+    // Next Monday at 8:00 AM
+    const nextMon = new Date(now);
+    const day = nextMon.getDay(); // 0=Sun..1=Mon..6=Sat
+    const daysUntilMon = day === 0 ? 1 : 8 - day;
+    nextMon.setDate(nextMon.getDate() + daysUntilMon);
+    nextMon.setHours(8, 0, 0, 0);
+    if (nextMon.toDateString() !== tomorrow.toDateString()) {
+      presets.push({ label: "Next Monday at 8:00 AM", date: nextMon });
+    } else {
+      const followingMon = new Date(nextMon);
+      followingMon.setDate(followingMon.getDate() + 7);
+      presets.push({ label: "Next Monday at 8:00 AM", date: followingMon });
+    }
+
+    return presets;
+  };
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -217,24 +308,41 @@ export default function ChatComposer({
     return Array.from(ids);
   };
 
-  // Revoke staged image preview URL when cleared or unmounted
+  // Revoke all staged object URLs on unmount
   useEffect(() => {
     return () => {
-      if (stagedImage?.previewUrl) {
-        URL.revokeObjectURL(stagedImage.previewUrl);
+      for (const item of stagedFilesRef.current) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
       }
     };
-  }, [stagedImage]);
+  }, []);
 
-  const stageAttachmentFile = (file: Blob, rawName: string, mimeType: string) => {
+  const removeStagedFile = (id: string) => {
+    setStagedFiles((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
+  const clearStagedFiles = () => {
+    setStagedFiles((prev) => {
+      for (const item of prev) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      }
+      return [];
+    });
+  };
+
+  const buildStagedItem = (file: Blob, rawName: string, mimeType: string): StagedAttachment | null => {
     const safeMime = mimeType || "application/octet-stream";
     if (!isAllowedChatMime(safeMime)) {
-      toast.error("Unsupported file type.");
-      return;
+      toast.error(`Unsupported file type${rawName ? `: ${rawName}` : "."}`);
+      return null;
     }
     if (file.size > CHAT_MAX_FILE_BYTES) {
-      toast.error("File exceeds 25 MB limit.");
-      return;
+      toast.error(`${rawName || "File"} exceeds 25 MB limit.`);
+      return null;
     }
     const isImg = safeMime.startsWith("image/");
     const ext = safeMime.includes("png") ? "png" : safeMime.includes("webp") ? "webp" : "jpg";
@@ -245,13 +353,51 @@ export default function ChatComposer({
         ? `pasted-image-${Date.now()}.${ext}`
         : `attachment-${Date.now()}`;
     const previewUrl = isImg ? URL.createObjectURL(file) : null;
-    setStagedImage({
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       file,
       fileName,
       mimeType: safeMime,
       size: file.size,
       previewUrl,
-    });
+    };
+  };
+
+  const stageAttachmentFiles = (incoming: FileList | File[]) => {
+    const fileArr = Array.from(incoming);
+    if (fileArr.length === 0) return;
+
+    const availableSlots = MAX_STAGED_FILES - stagedFilesRef.current.length;
+    if (availableSlots <= 0) {
+      toast.error(`You can attach up to ${MAX_STAGED_FILES} files per message.`);
+      return;
+    }
+
+    const toProcess = fileArr.slice(0, availableSlots);
+    if (fileArr.length > availableSlots) {
+      toast.error(`Only ${MAX_STAGED_FILES} files can be attached per message.`);
+    }
+
+    const nextItems: StagedAttachment[] = [];
+    for (const file of toProcess) {
+      const item = buildStagedItem(file, file.name, file.type || "application/octet-stream");
+      if (item) nextItems.push(item);
+    }
+
+    if (nextItems.length > 0) {
+      setStagedFiles((prev) => [...prev, ...nextItems]);
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  };
+
+  const stageAttachmentFile = (file: Blob, rawName: string, mimeType: string) => {
+    if (stagedFilesRef.current.length >= MAX_STAGED_FILES) {
+      toast.error(`You can attach up to ${MAX_STAGED_FILES} files per message.`);
+      return;
+    }
+    const item = buildStagedItem(file, rawName, mimeType);
+    if (!item) return;
+    setStagedFiles((prev) => [...prev, item]);
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
@@ -261,7 +407,9 @@ export default function ChatComposer({
   // Receive files or text dropped anywhere over the parent chat thread
   useEffect(() => {
     if (!droppedPayload?.seq) return;
-    if (droppedPayload.file) {
+    if (droppedPayload.files && droppedPayload.files.length > 0) {
+      stageAttachmentFiles(droppedPayload.files);
+    } else if (droppedPayload.file) {
       const f = droppedPayload.file;
       stageAttachmentFile(f, f.name, f.type || "application/octet-stream");
     } else if (droppedPayload.text) {
@@ -345,38 +493,147 @@ export default function ChatComposer({
     };
   }, [showArticlePicker, articleQuery]);
 
+  const buildOutgoingPayload = () => {
+    const trimmed = text.trim();
+    const replyMeta = replyTo
+      ? {
+          replyPreview:
+            replyTo.decrypted?.text?.slice(0, 80) ||
+            replyTo.decrypted?.caption?.slice(0, 80) ||
+            replyTo.type,
+          replySenderName: replyTo.senderName || "User",
+        }
+      : {};
+
+    if (stagedFiles.length > 0) {
+      const items = stagedFiles;
+      const allImages = items.every((i) => i.mimeType.startsWith("image/"));
+      const allVideos = items.every((i) => i.mimeType.startsWith("video/"));
+      const allAudio = items.every((i) => i.mimeType.startsWith("audio/"));
+      const msgType: "IMAGE" | "VIDEO" | "VOICE" | "FILE" = allImages
+        ? "IMAGE"
+        : allVideos
+        ? "VIDEO"
+        : allAudio
+        ? "VOICE"
+        : "FILE";
+      const first = items[0];
+      const captionMentions = trimmed ? extractMentionIds(trimmed) : [];
+      return {
+        isMediaBatch: true,
+        payload: {
+          fileName: first.fileName,
+          mimeType: first.mimeType,
+          sizeBytes: first.size,
+          caption: trimmed || undefined,
+          ...(captionMentions.length > 0 ? { mentions: captionMentions } : {}),
+          ...replyMeta,
+        },
+        options: {
+          type: msgType,
+          replyToId: replyTo?.id || null,
+          attachments: items.map((i) => ({
+            file: i.file,
+            mimeType: i.mimeType,
+            fileName: i.fileName,
+          })),
+        },
+      };
+    }
+
+    const links = trimmed ? extractSafeUrls(trimmed) : [];
+    const mentions = trimmed ? extractMentionIds(trimmed) : [];
+    return {
+      isMediaBatch: false,
+      payload: {
+        text: trimmed || undefined,
+        ...(mentions.length > 0 ? { mentions } : {}),
+        ...(pendingArticleShare
+          ? {
+              articleId: pendingArticleShare.id,
+              articleTitleHint: pendingArticleShare.title,
+            }
+          : {}),
+        ...replyMeta,
+        ...(links.length > 0 ? { links } : {}),
+      },
+      options: {
+        type: (pendingArticleShare ? "ARTICLE_REF" : "TEXT") as "ARTICLE_REF" | "TEXT",
+        replyToId: replyTo?.id || null,
+        articleId: pendingArticleShare?.id || null,
+      },
+    };
+  };
+
+  const handleScheduleSend = async (targetDate: Date, label?: string) => {
+    const trimmed = text.trim();
+    if ((!trimmed && !pendingArticleShare && stagedFiles.length === 0) || sending) return;
+    if (isNaN(targetDate.getTime()) || targetDate.getTime() <= Date.now() + 5000) {
+      toast.error("Please pick a time in the future");
+      return;
+    }
+
+    setSending(true);
+    if (typingStopTimerRef.current) {
+      clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    sendTyping(conversationId, false);
+
+    const built = buildOutgoingPayload();
+    const ok = await scheduleMessage(conversationId, built.payload, targetDate, built.options);
+    setSending(false);
+    if (ok) {
+      if (built.isMediaBatch) clearStagedFiles();
+      setDraft(conversationId, "");
+      setReplyTo(conversationId, null);
+      setPendingArticleShare(null);
+      setShowScheduleMenu(false);
+      setShowCustomSchedule(false);
+      const formatted =
+        label ||
+        targetDate.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        });
+      toast.success(`Scheduled for ${formatted}`);
+      textareaRef.current?.focus();
+    }
+  };
+
   const handleSendText = async () => {
     const trimmed = text.trim();
-    if ((!trimmed && !pendingArticleShare && !stagedImage) || sending) return;
+    if ((!trimmed && !pendingArticleShare && stagedFiles.length === 0) || sending) return;
     // Never send raw slash command by accident
-    if (isSlashOpen && matchingCommands.length > 0 && !pendingArticleShare && !stagedImage) {
+    if (isSlashOpen && matchingCommands.length > 0 && !pendingArticleShare && stagedFiles.length === 0) {
       executeCommand(matchingCommands[slashIndex]?.id || matchingCommands[0].id);
       return;
     }
 
-    // If an image is staged (pasted, dropped, or selected), send it with optional caption
-    if (stagedImage) {
-      const img = stagedImage;
+    // If attachments are staged (pasted, dropped, or selected), upload & send them together
+    if (stagedFiles.length > 0) {
+      const items = stagedFiles;
       setSending(true);
       if (typingStopTimerRef.current) {
         clearTimeout(typingStopTimerRef.current);
         typingStopTimerRef.current = null;
       }
       sendTyping(conversationId, false);
-      const msgType = img.mimeType.startsWith("image/")
-        ? "IMAGE"
-        : img.mimeType.startsWith("video/")
-        ? "VIDEO"
-        : img.mimeType.startsWith("audio/")
-        ? "VOICE"
-        : "FILE";
+      const allImages = items.every((i) => i.mimeType.startsWith("image/"));
+      const allVideos = items.every((i) => i.mimeType.startsWith("video/"));
+      const allAudio = items.every((i) => i.mimeType.startsWith("audio/"));
+      const msgType = allImages ? "IMAGE" : allVideos ? "VIDEO" : allAudio ? "VOICE" : "FILE";
+      const first = items[0];
       const captionMentions = trimmed ? extractMentionIds(trimmed) : [];
       const ok = await sendMessage(
         conversationId,
         {
-          fileName: img.fileName,
-          mimeType: img.mimeType,
-          sizeBytes: img.size,
+          fileName: first.fileName,
+          mimeType: first.mimeType,
+          sizeBytes: first.size,
           caption: trimmed || undefined,
           ...(captionMentions.length > 0 ? { mentions: captionMentions } : {}),
           ...(replyTo
@@ -392,12 +649,16 @@ export default function ChatComposer({
         {
           type: msgType,
           replyToId: replyTo?.id || null,
-          attachment: { file: img.file, mimeType: img.mimeType, fileName: img.fileName },
+          attachments: items.map((i) => ({
+            file: i.file,
+            mimeType: i.mimeType,
+            fileName: i.fileName,
+          })),
         }
       );
       setSending(false);
       if (ok) {
-        setStagedImage(null);
+        clearStagedFiles();
         setDraft(conversationId, "");
         setReplyTo(conversationId, null);
         textareaRef.current?.focus();
@@ -618,9 +879,8 @@ export default function ChatComposer({
         e.preventDefault();
         e.stopPropagation();
         setIsDragging(false);
-        const file = e.dataTransfer.files?.[0];
-        if (file) {
-          stageAttachmentFile(file, file.name, file.type || "application/octet-stream");
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          stageAttachmentFiles(e.dataTransfer.files);
           return;
         }
         const droppedText = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text/uri-list");
@@ -631,60 +891,165 @@ export default function ChatComposer({
         }
       }}
     >
-      {/* Staged Pasted / Dropped / Selected Attachment Preview */}
-      {stagedImage && (
+      {/* Pending scheduled messages banner */}
+      {scheduledMessages.length > 0 && (
         <div
-          className="flex items-center gap-3 p-2 rounded-2xl border"
+          className="rounded-2xl border px-3 py-2 text-xs space-y-1.5"
           style={{
-            backgroundColor: "var(--chat-soft, #f1f5f9)",
+            backgroundColor: "var(--chat-soft, rgba(148,163,184,0.12))",
             borderColor: "var(--chat-line, #e2e8f0)",
           }}
         >
-          {stagedImage.previewUrl ? (
-            <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 border border-black/10">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={stagedImage.previewUrl}
-                alt={stagedImage.fileName}
-                className="w-full h-full object-cover"
-              />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--chat-text)" }}>
+              <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--chat-accent, #8B7CFF)" }} />
+              <span>
+                {scheduledMessages.length} scheduled message{scheduledMessages.length === 1 ? "" : "s"}
+              </span>
             </div>
-          ) : (
-            <div
-              className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 border"
-              style={{
-                backgroundColor: "var(--chat-panel, #ffffff)",
-                borderColor: "var(--chat-line, #e2e8f0)",
-                color: "var(--chat-accent, #8B7CFF)",
-              }}
+            <button
+              type="button"
+              onClick={() => setShowScheduledList((v) => !v)}
+              className="text-[11px] font-semibold cursor-pointer hover:underline"
+              style={{ color: "var(--chat-accent, #8B7CFF)" }}
             >
-              {stagedImage.mimeType.startsWith("video/") ? (
-                <Film className="w-5 h-5" />
-              ) : stagedImage.mimeType.startsWith("audio/") ? (
-                <Mic className="w-5 h-5" />
-              ) : (
-                <FileText className="w-5 h-5" />
-              )}
+              {showScheduledList ? "Hide" : "View"}
+            </button>
+          </div>
+          {showScheduledList && (
+            <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: "var(--chat-line, #e2e8f0)" }}>
+              {scheduledMessages.map((sm) => {
+                const preview =
+                  sm.decrypted?.text ||
+                  sm.decrypted?.caption ||
+                  sm.decrypted?.fileName ||
+                  (sm.mediaIds.length > 0 ? `${sm.mediaIds.length} attachment(s)` : sm.type);
+                const timeStr = new Date(sm.scheduledFor).toLocaleString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  hour12: true,
+                });
+                return (
+                  <div
+                    key={sm.id}
+                    className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 border"
+                    style={{
+                      backgroundColor: "var(--chat-panel)",
+                      borderColor: "var(--chat-line, #e2e8f0)",
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium" style={{ color: "var(--chat-text)" }}>
+                        {preview}
+                      </p>
+                      <p className="text-[10.5px] opacity-75" style={{ color: "var(--chat-muted)" }}>
+                        Sends {timeStr}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => sendScheduledNow(conversationId, sm.id)}
+                        className="px-2 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer hover:opacity-90 transition"
+                        style={{
+                          backgroundColor: "var(--chat-accent, #8B7CFF)",
+                          color: "var(--chat-on-accent, #ffffff)",
+                        }}
+                      >
+                        Send now
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => cancelScheduledMessage(conversationId, sm.id)}
+                        className="p-1 rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition"
+                        title="Cancel scheduled message"
+                        aria-label="Cancel scheduled message"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold truncate" style={{ color: "var(--chat-text, #1e1d29)" }}>
-              {stagedImage.fileName}
-            </p>
-            <p className="text-[10.5px] opacity-70" style={{ color: "var(--chat-muted, #64748b)" }}>
-              {(stagedImage.size / 1024).toFixed(1)} KB · Add a caption or press Enter to send
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setStagedImage(null)}
-            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer shrink-0 transition"
-            style={{ color: "var(--chat-muted, #64748b)" }}
-            title="Remove attachment"
-            aria-label="Remove staged attachment"
-          >
-            <X className="w-4 h-4" />
-          </button>
+        </div>
+      )}
+
+      {/* Staged Pasted / Dropped / Selected Attachments Strip (Messenger-style) */}
+      {stagedFiles.length > 0 && (
+        <div
+          className="flex items-center gap-2 overflow-x-auto pt-1.5 pb-1 px-0.5"
+          style={{ scrollbarWidth: "thin" }}
+        >
+          {stagedFiles.map((item) => {
+            const isVideo = item.mimeType.startsWith("video/");
+            const isAudio = item.mimeType.startsWith("audio/");
+            return (
+              <div
+                key={item.id}
+                className="relative shrink-0 w-[72px] h-[72px] rounded-2xl border overflow-hidden group flex items-center justify-center"
+                style={{
+                  backgroundColor: "var(--chat-soft, #f1f5f9)",
+                  borderColor: "var(--chat-line, #e2e8f0)",
+                }}
+                title={`${item.fileName} (${Math.max(1, Math.round(item.size / 1024))} KB)`}
+              >
+                {item.previewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.previewUrl}
+                    alt={item.fileName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center px-1.5 text-center gap-1">
+                    {isVideo ? (
+                      <Film className="w-5 h-5 shrink-0" style={{ color: "var(--chat-accent, #8B7CFF)" }} />
+                    ) : isAudio ? (
+                      <FileAudio className="w-5 h-5 shrink-0" style={{ color: "var(--chat-accent, #8B7CFF)" }} />
+                    ) : (
+                      <FileText className="w-5 h-5 shrink-0" style={{ color: "var(--chat-accent, #8B7CFF)" }} />
+                    )}
+                    <span
+                      className="text-[10px] font-medium leading-tight line-clamp-2 break-all"
+                      style={{ color: "var(--chat-text, #1e1d29)" }}
+                    >
+                      {item.fileName}
+                    </span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeStagedFile(item.id)}
+                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center shadow-sm hover:bg-black cursor-pointer transition-transform active:scale-90"
+                  aria-label={`Remove ${item.fileName}`}
+                  title="Remove attachment"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            );
+          })}
+          {stagedFiles.length < MAX_STAGED_FILES && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="shrink-0 w-[72px] h-[72px] rounded-2xl border border-dashed flex flex-col items-center justify-center gap-1 cursor-pointer hover:opacity-80 transition"
+              style={{
+                backgroundColor: "var(--chat-soft, rgba(148,163,184,0.08))",
+                borderColor: "var(--chat-line, #cbd5e1)",
+                color: "var(--chat-muted, #64748b)",
+              }}
+              title="Add more files"
+              aria-label="Add more files"
+            >
+              <Plus className="w-5 h-5" />
+              <span className="text-[10px] font-medium">Add</span>
+            </button>
+          )}
         </div>
       )}
       {/* Reply preview chip */}
@@ -1019,14 +1384,12 @@ export default function ChatComposer({
           <input
             ref={fileInputRef}
             type="file"
+            multiple
             className="hidden"
             accept="image/*,video/*,audio/*,.pdf,.txt,.csv,.doc,.docx"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) {
-                const mime = f.type || "application/octet-stream";
-                if (mime.startsWith("image/")) stageImageFile(f, f.name, mime);
-                else handleUploadFile(f, f.name, mime);
+              if (e.target.files && e.target.files.length > 0) {
+                stageAttachmentFiles(e.target.files);
               }
               e.target.value = "";
             }}
@@ -1038,41 +1401,48 @@ export default function ChatComposer({
             accept="image/*"
             capture="environment"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) stageImageFile(f, f.name, f.type || "image/jpeg");
+              if (e.target.files && e.target.files.length > 0) {
+                stageAttachmentFiles(e.target.files);
+              }
               e.target.value = "";
             }}
           />
           <input
             ref={galleryInputRef}
             type="file"
+            multiple
             className="hidden"
             accept="image/*"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) stageImageFile(f, f.name, f.type || "image/jpeg");
+              if (e.target.files && e.target.files.length > 0) {
+                stageAttachmentFiles(e.target.files);
+              }
               e.target.value = "";
             }}
           />
           <input
             ref={videoInputRef}
             type="file"
+            multiple
             className="hidden"
             accept="video/*"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleUploadFile(f, f.name, f.type || "video/mp4");
+              if (e.target.files && e.target.files.length > 0) {
+                stageAttachmentFiles(e.target.files);
+              }
               e.target.value = "";
             }}
           />
           <input
             ref={docInputRef}
             type="file"
+            multiple
             className="hidden"
             accept=".pdf,.txt,.csv,.doc,.docx,application/pdf"
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleUploadFile(f, f.name, f.type || "application/octet-stream");
+              if (e.target.files && e.target.files.length > 0) {
+                stageAttachmentFiles(e.target.files);
+              }
               e.target.value = "";
             }}
           />
@@ -1125,22 +1495,20 @@ export default function ChatComposer({
                 isComposingRef.current = false;
               }}
               onPaste={(e) => {
-                const items = Array.from(e.clipboardData.items || []);
-                const imageItem = items.find((item) => item.kind === "file" && item.type.startsWith("image/"));
-                if (imageItem) {
-                  const imgFile = imageItem.getAsFile();
-                  if (imgFile) {
-                    e.preventDefault();
-                    stageImageFile(imgFile, imgFile.name || "", imgFile.type || "image/png");
-                    return;
-                  }
-                }
-                const file = e.clipboardData.files?.[0];
-                if (file) {
+                const directFiles = Array.from(e.clipboardData.files || []);
+                if (directFiles.length > 0) {
                   e.preventDefault();
-                  const mime = file.type || "application/octet-stream";
-                  if (mime.startsWith("image/")) stageImageFile(file, file.name, mime);
-                  else handleUploadFile(file, file.name, mime);
+                  stageAttachmentFiles(directFiles);
+                  return;
+                }
+                const items = Array.from(e.clipboardData.items || []);
+                const pastedFiles = items
+                  .filter((item) => item.kind === "file")
+                  .map((item) => item.getAsFile())
+                  .filter((f): f is File => Boolean(f));
+                if (pastedFiles.length > 0) {
+                  e.preventDefault();
+                  stageAttachmentFiles(pastedFiles);
                 }
               }}
               onChange={(e) => {
@@ -1238,20 +1606,118 @@ export default function ChatComposer({
             </button>
           </div>
 
-          {text.trim() || pendingArticleShare || stagedImage ? (
-            <button
-              type="button"
-              disabled={sending}
-              onClick={handleSendText}
-              style={{
-                backgroundColor: "var(--chat-accent, #8B7CFF)",
-                color: "var(--chat-on-accent, #ffffff)",
-              }}
-              className="w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 hover:opacity-90 active:scale-95 transition-transform shadow-xs"
-              aria-label="Send message"
-            >
-              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-5 h-5 md:w-4 md:h-4" />}
-            </button>
+          {text.trim() || pendingArticleShare || stagedFiles.length > 0 ? (
+            <div ref={scheduleMenuRef} className="relative flex items-center shrink-0">
+              {/* Schedule send popover */}
+              {showScheduleMenu && (
+                <div
+                  className={`absolute right-0 bottom-full mb-2 rounded-2xl border shadow-2xl overflow-hidden z-[95] ${
+                    showCustomSchedule ? "w-[360px] max-w-[calc(100vw-24px)]" : "w-64"
+                  }`}
+                  style={{
+                    backgroundColor: "var(--chat-panel, #15191F)",
+                    borderColor: "var(--chat-line, #2A313B)",
+                    color: "var(--chat-text, #F3F5F7)",
+                  }}
+                >
+                  <div
+                    className="px-4 pt-3 pb-2 text-xs font-medium border-b"
+                    style={{
+                      color: "var(--chat-muted, #A3ACB8)",
+                      borderColor: showCustomSchedule ? "var(--chat-line, #2A313B)" : "transparent",
+                    }}
+                  >
+                    Schedule send
+                  </div>
+
+                  {!showCustomSchedule ? (
+                    <>
+                      <div className="py-1">
+                        {getSchedulePresets().map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            disabled={sending}
+                            onClick={() => handleScheduleSend(preset.date, preset.label)}
+                            className="w-full text-left px-4 py-2.5 text-[13.5px] font-medium hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer disabled:opacity-50"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div
+                        className="border-t"
+                        style={{ borderColor: "var(--chat-line, #2A313B)" }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomSchedule(true)}
+                          className="w-full flex items-center gap-2.5 px-4 py-3 text-[13.5px] font-medium hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
+                        >
+                          <Calendar className="w-4 h-4 opacity-80" />
+                          <span>Pick a custom time</span>
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <ScheduleDateTimePicker
+                      sending={sending}
+                      onBack={() => setShowCustomSchedule(false)}
+                      onConfirm={(date) => handleScheduleSend(date)}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Circular Send button (Right-click or long-press for Schedule send) */}
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => {
+                  if (suppressSendClickRef.current) {
+                    suppressSendClickRef.current = false;
+                    return;
+                  }
+                  handleSendText();
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setShowCustomSchedule(false);
+                  setShowScheduleMenu((v) => !v);
+                }}
+                onTouchStart={() => {
+                  suppressSendClickRef.current = false;
+                  if (sendLongPressTimerRef.current) clearTimeout(sendLongPressTimerRef.current);
+                  sendLongPressTimerRef.current = setTimeout(() => {
+                    suppressSendClickRef.current = true;
+                    setShowCustomSchedule(false);
+                    setShowScheduleMenu(true);
+                  }, 450);
+                }}
+                onTouchEnd={() => {
+                  if (sendLongPressTimerRef.current) {
+                    clearTimeout(sendLongPressTimerRef.current);
+                    sendLongPressTimerRef.current = null;
+                  }
+                }}
+                onTouchCancel={() => {
+                  if (sendLongPressTimerRef.current) {
+                    clearTimeout(sendLongPressTimerRef.current);
+                    sendLongPressTimerRef.current = null;
+                  }
+                }}
+                style={{
+                  backgroundColor: "var(--chat-accent, #8B7CFF)",
+                  color: "var(--chat-on-accent, #ffffff)",
+                }}
+                className="w-11 h-11 md:w-9 md:h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50 hover:opacity-90 active:scale-95 transition-transform shadow-xs"
+                aria-label="Send message (right-click to schedule)"
+                title="Send message (Right-click to schedule)"
+              >
+                {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-5 h-5 md:w-4 md:h-4" />}
+              </button>
+            </div>
           ) : (
             <button
               type="button"

@@ -30,6 +30,7 @@ import type {
   ChatMessageRecord,
   ChatMessageType,
   DecryptedMessagePayload,
+  ScheduledChatMessage,
 } from "@/lib/chat/types";
 import {
   CHAT_APPEARANCE_DEFAULTS,
@@ -110,9 +111,26 @@ export interface ChatContextValue {
       replyToId?: string | null;
       articleId?: string | null;
       attachment?: { file: Blob; mimeType: string; fileName: string; durationMs?: number };
+      attachments?: Array<{ file: Blob; mimeType: string; fileName: string; durationMs?: number }>;
       retryTxnId?: string;
     }
   ) => Promise<boolean>;
+  scheduledMessagesByConv: Record<string, ScheduledChatMessage[]>;
+  loadScheduledMessages: (convId: string) => Promise<void>;
+  scheduleMessage: (
+    convId: string,
+    payload: DecryptedMessagePayload,
+    scheduledFor: Date,
+    options?: {
+      type?: ChatMessageType;
+      replyToId?: string | null;
+      articleId?: string | null;
+      attachment?: { file: Blob; mimeType: string; fileName: string; durationMs?: number };
+      attachments?: Array<{ file: Blob; mimeType: string; fileName: string; durationMs?: number }>;
+    }
+  ) => Promise<boolean>;
+  cancelScheduledMessage: (convId: string, scheduledId: string) => Promise<void>;
+  sendScheduledNow: (convId: string, scheduledId: string) => Promise<void>;
   editMessage: (convId: string, messageId: string, newText: string) => Promise<boolean>;
   togglePinMessage: (convId: string, messageId: string, nextPinned?: boolean) => Promise<void>;
   toggleReaction: (convId: string, messageId: string, emoji: string) => Promise<void>;
@@ -182,6 +200,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
   const [messagesByConv, setMessagesByConv] = useState<Record<string, ChatMessageRecord[]>>({});
+  const [scheduledMessagesByConv, setScheduledMessagesByConv] = useState<Record<string, ScheduledChatMessage[]>>({});
   const [hasMoreByConv, setHasMoreByConv] = useState<Record<string, boolean>>({});
   const [nextCursorByConv, setNextCursorByConv] = useState<Record<string, string | null>>({});
   const [loadingConversations, setLoadingConversations] = useState(false);
@@ -271,6 +290,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       roomKeyMemRef.current.clear();
       setConversations([]);
       setMessagesByConv({});
+      setScheduledMessagesByConv({});
       setActiveConversationId(null);
       setDeviceId(null);
       setCryptoReady(false);
@@ -693,11 +713,66 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     [userId, decryptOne]
   );
 
+  const parseScheduledRow = useCallback((row: ScheduledChatMessage): ScheduledChatMessage => {
+    let decrypted: DecryptedMessagePayload | null = null;
+    if (row.iv === "PLAIN" && row.ciphertext) {
+      try {
+        decrypted = JSON.parse(row.ciphertext) as DecryptedMessagePayload;
+      } catch {
+        decrypted = null;
+      }
+    }
+    return { ...row, decrypted };
+  }, []);
+
+  const loadScheduledMessages = useCallback(
+    async (convId: string) => {
+      if (!userId || !convId) return;
+      try {
+        const res = await fetch(`/api/chat/conversations/${convId}/scheduled`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const list: ScheduledChatMessage[] = Array.isArray(data?.scheduled)
+          ? data.scheduled.map((r: ScheduledChatMessage) => parseScheduledRow(r))
+          : [];
+        setScheduledMessagesByConv((prev) => ({ ...prev, [convId]: list }));
+        if (Number(data?.dispatchedCount) > 0) {
+          fetchMessages(convId);
+        }
+      } catch {
+        // ignore network errors for background scheduled poll
+      }
+    },
+    [userId, parseScheduledRow, fetchMessages]
+  );
+
   useEffect(() => {
     if (activeConversationId) {
       fetchMessages(activeConversationId);
+      loadScheduledMessages(activeConversationId);
     }
-  }, [activeConversationId, fetchMessages]);
+  }, [activeConversationId, fetchMessages, loadScheduledMessages]);
+
+  // Client-side timer to trigger dispatch right when the earliest scheduled message is due
+  useEffect(() => {
+    const entries: Array<{ convId: string; at: number }> = [];
+    for (const [convId, list] of Object.entries(scheduledMessagesByConv)) {
+      for (const item of list) {
+        if (item.status === "PENDING") {
+          const ts = new Date(item.scheduledFor).getTime();
+          if (Number.isFinite(ts)) entries.push({ convId, at: ts });
+        }
+      }
+    }
+    if (entries.length === 0) return;
+    entries.sort((a, b) => a.at - b.at);
+    const earliest = entries[0];
+    const delay = Math.min(24 * 60 * 60 * 1000, Math.max(1000, earliest.at - Date.now() + 500));
+    const timer = setTimeout(() => {
+      loadScheduledMessages(earliest.convId);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [scheduledMessagesByConv, loadScheduledMessages]);
 
   const loadOlderMessages = useCallback(
     async (convId: string) => {
@@ -1290,6 +1365,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         replyToId?: string | null;
         articleId?: string | null;
         attachment?: { file: Blob; mimeType: string; fileName: string; durationMs?: number };
+        attachments?: Array<{ file: Blob; mimeType: string; fileName: string; durationMs?: number }>;
         retryTxnId?: string;
       }
     ): Promise<boolean> => {
@@ -1335,26 +1411,36 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       try {
         const mediaIds: string[] = [];
         const uploadedMedia: ChatMediaRecord[] = [];
-        if (options?.attachment) {
-          const form = new FormData();
-          form.append("conversationId", convId);
-          form.append("mimeType", options.attachment.mimeType);
-          form.append("iv", "PLAIN");
-          form.append("keyVersion", "1");
-          if (options.attachment.durationMs !== undefined) {
-            form.append("durationMs", String(options.attachment.durationMs));
-          }
-          form.append("file", options.attachment.file, options.attachment.fileName || "attachment");
+        const allAttachments = [
+          ...(options?.attachment ? [options.attachment] : []),
+          ...(options?.attachments || []),
+        ];
+        if (allAttachments.length > 0) {
+          const uploadResults = await Promise.all(
+            allAttachments.map(async (att) => {
+              const form = new FormData();
+              form.append("conversationId", convId);
+              form.append("mimeType", att.mimeType);
+              form.append("iv", "PLAIN");
+              form.append("keyVersion", "1");
+              if (att.durationMs !== undefined) {
+                form.append("durationMs", String(att.durationMs));
+              }
+              form.append("file", att.file, att.fileName || "attachment");
 
-          const upRes = await fetch("/api/chat/media", { method: "POST", body: form });
-          if (!upRes.ok) {
-            const err = await upRes.json().catch(() => ({}));
-            throw new Error(err.error || "Failed to upload attachment");
-          }
-          const upData = await upRes.json();
-          if (upData?.media?.id) {
-            mediaIds.push(upData.media.id);
-            uploadedMedia.push(upData.media);
+              const upRes = await fetch("/api/chat/media", { method: "POST", body: form });
+              if (!upRes.ok) {
+                const err = await upRes.json().catch(() => ({}));
+                throw new Error(err.error || `Failed to upload ${att.fileName || "attachment"}`);
+              }
+              return upRes.json();
+            })
+          );
+          for (const upData of uploadResults) {
+            if (upData?.media?.id) {
+              mediaIds.push(upData.media.id);
+              uploadedMedia.push(upData.media);
+            }
           }
         }
 
@@ -1843,6 +1929,122 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const scheduleMessage = useCallback(
+    async (
+      convId: string,
+      payload: DecryptedMessagePayload,
+      scheduledFor: Date,
+      options?: {
+        type?: ChatMessageType;
+        replyToId?: string | null;
+        articleId?: string | null;
+        attachment?: { file: Blob; mimeType: string; fileName: string; durationMs?: number };
+        attachments?: Array<{ file: Blob; mimeType: string; fileName: string; durationMs?: number }>;
+      }
+    ): Promise<boolean> => {
+      if (!userId) return false;
+      try {
+        const mediaIds: string[] = [];
+        const allAttachments = [
+          ...(options?.attachment ? [options.attachment] : []),
+          ...(options?.attachments || []),
+        ];
+        if (allAttachments.length > 0) {
+          const uploadResults = await Promise.all(
+            allAttachments.map(async (att) => {
+              const form = new FormData();
+              form.append("conversationId", convId);
+              form.append("mimeType", att.mimeType);
+              form.append("iv", "PLAIN");
+              form.append("keyVersion", "1");
+              if (att.durationMs !== undefined) {
+                form.append("durationMs", String(att.durationMs));
+              }
+              form.append("file", att.file, att.fileName || "attachment");
+              const upRes = await fetch("/api/chat/media", { method: "POST", body: form });
+              if (!upRes.ok) {
+                const err = await upRes.json().catch(() => ({}));
+                throw new Error(err.error || `Failed to upload ${att.fileName || "attachment"}`);
+              }
+              return upRes.json();
+            })
+          );
+          for (const upData of uploadResults) {
+            if (upData?.media?.id) mediaIds.push(upData.media.id);
+          }
+        }
+
+        const res = await fetch(`/api/chat/conversations/${convId}/scheduled`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: options?.type || "TEXT",
+            keyVersion: 1,
+            ciphertext: JSON.stringify(payload),
+            iv: "PLAIN",
+            replyToId: options?.replyToId || null,
+            articleId: options?.articleId || payload.articleId || null,
+            mediaIds,
+            scheduledFor: scheduledFor.toISOString(),
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || "Failed to schedule message");
+        }
+        const data = await res.json();
+        if (data?.scheduled) {
+          const parsed = parseScheduledRow(data.scheduled);
+          setScheduledMessagesByConv((prev) => ({
+            ...prev,
+            [convId]: [...(prev[convId] || []), parsed].sort(
+              (a, b) => new Date(a.scheduledFor).getTime() - new Date(b.scheduledFor).getTime()
+            ),
+          }));
+        }
+        return true;
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to schedule message");
+        return false;
+      }
+    },
+    [userId, parseScheduledRow]
+  );
+
+  const cancelScheduledMessage = useCallback(async (convId: string, scheduledId: string) => {
+    setScheduledMessagesByConv((prev) => ({
+      ...prev,
+      [convId]: (prev[convId] || []).filter((item) => item.id !== scheduledId),
+    }));
+    await fetch(
+      `/api/chat/conversations/${convId}/scheduled?scheduledId=${encodeURIComponent(scheduledId)}`,
+      { method: "DELETE" }
+    ).catch(() => {});
+    toast.success("Scheduled message cancelled");
+  }, []);
+
+  const sendScheduledNow = useCallback(
+    async (convId: string, scheduledId: string) => {
+      try {
+        const res = await fetch(`/api/chat/conversations/${convId}/scheduled`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: scheduledId, action: "SEND_NOW" }),
+        });
+        if (!res.ok) throw new Error("Failed to send scheduled message");
+        setScheduledMessagesByConv((prev) => ({
+          ...prev,
+          [convId]: (prev[convId] || []).filter((item) => item.id !== scheduledId),
+        }));
+        fetchMessages(convId);
+        toast.success("Message sent");
+      } catch {
+        toast.error("Failed to send scheduled message");
+      }
+    },
+    [fetchMessages]
+  );
+
   const value: ChatContextValue = {
     isOpen,
     isMinimized,
@@ -1882,6 +2084,11 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     createDirectChat,
     createGroupChat,
     sendMessage,
+    scheduledMessagesByConv,
+    loadScheduledMessages,
+    scheduleMessage,
+    cancelScheduledMessage,
+    sendScheduledNow,
     editMessage,
     togglePinMessage,
     toggleReaction,

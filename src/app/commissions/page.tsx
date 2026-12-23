@@ -54,6 +54,7 @@ import DateRangePicker from "@/components/DateRangePicker";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton, FilterSegmentedTabs } from "@/components/SearchFilterBar";
 import CommissionTestModal from "@/components/CommissionTestModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import {
@@ -263,6 +264,13 @@ export default function CommissionsPage() {
   // Modal: Record Sale (Works for both specific product or any product selector)
   const [isRecordSaleModalOpen, setIsRecordSaleModalOpen] = useState(false);
   const [isTestCalcOpen, setIsTestCalcOpen] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant: "danger" | "warning";
+    onConfirm: () => void;
+  } | null>(null);
   const [selectedProductForSale, setSelectedProductForSale] = useState<ProductCommissionRow | null>(null);
   const [modalProductId, setModalProductId] = useState<string>("");
   const [modalSaleType, setModalSaleType] = useState<"FIRST_SALE" | "RESALE" | "REDIRECT">("FIRST_SALE");
@@ -1037,31 +1045,33 @@ export default function CommissionsPage() {
   };
 
   // Delete a recorded commission sale
-  const handleDeleteSale = async (saleId: string, label?: string) => {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Delete ${label || `sale ${formatShortId(saleId)}`}? This cannot be undone.`)
-    ) {
-      return;
-    }
+  const handleDeleteSale = (saleId: string, label?: string) => {
+    setConfirmState({
+      title: "Delete Commission Sale",
+      message: `Delete ${label || `sale ${formatShortId(saleId)}`}? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+      onConfirm: async () => {
+        setConfirmState(null);
+        setDeletingSaleId(saleId);
+        try {
+          const res = await fetch(`/api/commissions/${saleId}`, {
+            method: "DELETE",
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Failed to delete sale");
 
-    setDeletingSaleId(saleId);
-    try {
-      const res = await fetch(`/api/commissions/${saleId}`, {
-        method: "DELETE",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Failed to delete sale");
-
-      toast.success("Sale record deleted!");
-      if (detailsSale?.id === saleId) setDetailsSale(null);
-      if (editingSale?.id === saleId) setEditingSale(null);
-      fetchData(activeSiteTab, startDate, endDate, true);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to delete sale");
-    } finally {
-      setDeletingSaleId(null);
-    }
+          toast.success("Sale record deleted!");
+          if (detailsSale?.id === saleId) setDetailsSale(null);
+          if (editingSale?.id === saleId) setEditingSale(null);
+          fetchData(activeSiteTab, startDate, endDate, true);
+        } catch (err: any) {
+          toast.error(err.message || "Failed to delete sale");
+        } finally {
+          setDeletingSaleId(null);
+        }
+      },
+    });
   };
 
   // Product-level Paid <-> Pending toggle
@@ -1104,35 +1114,37 @@ export default function CommissionsPage() {
     }
 
     const typeLabel = saleCategory === "FIRST_SALE" ? "1st Sale" : "Resale";
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Decrease ${typeLabel} count for "${product.name}" by removing the latest ${typeLabel} record?`)
-    ) {
-      return;
-    }
+    setConfirmState({
+      title: `Decrease ${typeLabel} Count`,
+      message: `Decrease ${typeLabel} count for "${product.name}" by removing the latest ${typeLabel} record?`,
+      confirmLabel: "Remove Latest",
+      variant: "warning",
+      onConfirm: async () => {
+        setConfirmState(null);
+        setAdjustingProductId(product.id);
+        try {
+          const res = await fetch("/api/commissions", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "ADJUST_SALE_COUNT",
+              productId: product.id,
+              saleCategory,
+              delta: -1,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || `Failed to decrease ${typeLabel}`);
 
-    setAdjustingProductId(product.id);
-    try {
-      const res = await fetch("/api/commissions", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "ADJUST_SALE_COUNT",
-          productId: product.id,
-          saleCategory,
-          delta: -1,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `Failed to decrease ${typeLabel}`);
-
-      toast.success(data.message || `${typeLabel} count decreased!`);
-      fetchData(activeSiteTab, startDate, endDate, true);
-    } catch (err: any) {
-      toast.error(err.message || `Failed to decrease ${typeLabel}`);
-    } finally {
-      setAdjustingProductId(null);
-    }
+          toast.success(data.message || `${typeLabel} count decreased!`);
+          fetchData(activeSiteTab, startDate, endDate, true);
+        } catch (err: any) {
+          toast.error(err.message || `Failed to decrease ${typeLabel}`);
+        } finally {
+          setAdjustingProductId(null);
+        }
+      },
+    });
   };
 
 
@@ -4270,6 +4282,15 @@ export default function CommissionsPage() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message || ""}
+        confirmLabel={confirmState?.confirmLabel || "Confirm"}
+        variant={confirmState?.variant || "danger"}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

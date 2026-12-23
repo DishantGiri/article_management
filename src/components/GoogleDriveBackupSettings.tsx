@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import SearchInput from "@/components/SearchInput";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { fuzzyMatchAny } from "@/lib/fuzzy";
 
 interface BackupItem {
@@ -150,10 +151,14 @@ export default function GoogleDriveBackupSettings() {
     }
   };
 
-  const handleDisconnect = async () => {
-    if (!confirm("Are you sure you want to disconnect Google Drive? Backups will only remain on local storage.")) {
-      return;
-    }
+  const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false);
+
+  const handleDisconnect = () => {
+    setShowDisconnectConfirm(true);
+  };
+
+  const executeDisconnect = async () => {
+    setShowDisconnectConfirm(false);
     try {
       const res = await fetch("/api/backup/disconnect", { method: "POST" });
       if (res.ok) {
@@ -939,6 +944,15 @@ export default function GoogleDriveBackupSettings() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={showDisconnectConfirm}
+        title="Disconnect Google Drive"
+        message="Are you sure you want to disconnect Google Drive? Backups will only remain on local storage."
+        confirmLabel="Disconnect"
+        variant="danger"
+        onConfirm={executeDisconnect}
+        onCancel={() => setShowDisconnectConfirm(false)}
+      />
     </div>
   );
 }

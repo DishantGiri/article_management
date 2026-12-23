@@ -658,10 +658,11 @@ model ChatConversation {
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
-  members  ChatMember[]
-  messages ChatMessage[]
-  keys     ChatConversationKey[]
-  media    ChatMedia[]
+  members           ChatMember[]
+  messages          ChatMessage[]
+  scheduledMessages ChatScheduledMessage[]
+  keys              ChatConversationKey[]
+  media             ChatMedia[]
 
   @@index([type, lastMessageAt])
   @@index([workspace])
@@ -741,6 +742,29 @@ model ChatMessage {
   @@index([conversationId, createdAt])
   @@index([conversationId, isPinned])
   @@index([articleId])
+}
+
+model ChatScheduledMessage {
+  id             String          @id @default(cuid())
+  conversationId String
+  senderId       String
+  type           ChatMessageType @default(TEXT)
+  keyVersion     Int             @default(1)
+  ciphertext     String          @db.LongText
+  iv             String          @default("PLAIN")
+  replyToId      String?
+  articleId      String?
+  mediaIdsJson   String?         @db.LongText
+  scheduledFor   DateTime
+  status         String          @default("PENDING") // PENDING | SENT | CANCELLED
+  sentMessageId  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, senderId, status])
+  @@index([status, scheduledFor])
 }
 
 model ChatMessageReaction {

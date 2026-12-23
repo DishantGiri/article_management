@@ -122,6 +122,23 @@ export interface ChatMessageRecord {
   localError?: string;
 }
 
+export interface ScheduledChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  type: ChatMessageType;
+  keyVersion: number;
+  ciphertext: string;
+  iv: string;
+  replyToId?: string | null;
+  articleId?: string | null;
+  mediaIds: string[];
+  scheduledFor: string;
+  status: "PENDING" | "SENT" | "CANCELLED";
+  createdAt: string;
+  decrypted?: DecryptedMessagePayload | null;
+}
+
 export interface ChatConversationSummary {
   id: string;
   type: ChatConversationType;
