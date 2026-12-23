@@ -218,6 +218,7 @@ export function ChatThreadView({
   const [openMenuMsgId, setOpenMenuMsgId] = useState<string | null>(null);
   const [openReactMsgId, setOpenReactMsgId] = useState<string | null>(null);
   const [popoverPlacement, setPopoverPlacement] = useState<"top" | "bottom">("top");
+  const [popoverAlign, setPopoverAlign] = useState<"left" | "right">("left");
   const [threadDragActive, setThreadDragActive] = useState(false);
   const [droppedPayload, setDroppedPayload] = useState<ChatComposerDropPayload | null>(null);
   const dragDepthRef = useRef(0);
@@ -231,6 +232,17 @@ export function ChatThreadView({
     const spaceBelow = containerRect.bottom - btnRect.bottom;
     if (spaceAbove < neededSpaceAbove && spaceBelow >= spaceAbove) return "bottom";
     return "top";
+  };
+
+  const computeHorizontalAlign = (btn: HTMLElement, neededWidth: number): "left" | "right" => {
+    const container = scrollRef.current;
+    if (!container) return "right";
+    const btnRect = btn.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const spaceRight = containerRect.right - btnRect.left;
+    const spaceLeft = btnRect.right - containerRect.left;
+    if (spaceRight < neededWidth && spaceLeft >= spaceRight) return "right";
+    return "left";
   };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -1627,6 +1639,7 @@ export function ChatThreadView({
                                 setOpenReactMsgId(null);
                               } else {
                                 setPopoverPlacement(computePlacement(e.currentTarget, 64));
+                                setPopoverAlign(computeHorizontalAlign(e.currentTarget, 230));
                                 setOpenReactMsgId(msg.id);
                               }
                             }}
@@ -1642,7 +1655,7 @@ export function ChatThreadView({
                               onClick={(e) => e.stopPropagation()}
                               className={`absolute flex items-center gap-0.5 px-1.5 py-1 rounded-full border shadow-xl z-50 ${
                                 popoverPlacement === "bottom" ? "top-full mt-1.5" : "bottom-full mb-1.5"
-                              } ${isMine ? "right-0" : "left-0"}`}
+                              } ${popoverAlign === "right" ? "right-0" : "left-0"}`}
                               style={{
                                 backgroundColor: "var(--chat-panel)",
                                 borderColor: "var(--chat-line)",
@@ -1690,6 +1703,7 @@ export function ChatThreadView({
                                 setOpenMenuMsgId(null);
                               } else {
                                 setPopoverPlacement(computePlacement(e.currentTarget, 220));
+                                setPopoverAlign(computeHorizontalAlign(e.currentTarget, 176));
                                 setOpenMenuMsgId(msg.id);
                               }
                             }}
@@ -1705,7 +1719,7 @@ export function ChatThreadView({
                               onClick={(e) => e.stopPropagation()}
                               className={`absolute w-40 rounded-2xl border shadow-2xl p-1.5 z-50 text-xs space-y-0.5 ${
                                 popoverPlacement === "bottom" ? "top-full mt-1.5" : "bottom-full mb-1.5"
-                              } ${isMine ? "right-0" : "left-0"}`}
+                              } ${popoverAlign === "right" ? "right-0" : "left-0"}`}
                               style={{
                                 backgroundColor: "var(--chat-panel)",
                                 borderColor: "var(--chat-line)",
