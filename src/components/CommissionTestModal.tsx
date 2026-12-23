@@ -258,7 +258,8 @@ export default function CommissionTestModal({
     const sample = [
       { "Product Name": "Quiet Nerves", Site: "Supplement Vibes", "Sale Type": "1st Sale", Quantity: 1 },
       { "Product Name": "Quiet Nerves", Site: "Supplement Vibes", "Sale Type": "Resale", Quantity: 2 },
-      { "Product Name": "Example Product", Site: "", "Sale Type": "Resale", Quantity: 1 },
+      { "Product Name": "Example Product", Site: "", "Sale Type": "Redirected 1st Sale", Quantity: 1 },
+      { "Product Name": "Example Product", Site: "", "Sale Type": "Redirected Resale", Quantity: 1 },
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
@@ -604,8 +605,8 @@ export default function CommissionTestModal({
                   {[
                     { id: "FIRST_SALE", label: "1st Sale", color: "border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300" },
                     { id: "RESALE", label: "Resale", color: "border-purple-500 bg-purple-500/10 text-purple-700 dark:text-purple-300" },
-                    { id: "REDIRECT_FIRST_SALE", label: "Redirect · 1st Sale", icon: Share2, color: "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300" },
-                    { id: "REDIRECT_RESALE", label: "Redirect · Resale", icon: Share2, color: "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+                    { id: "REDIRECT_FIRST_SALE", label: "Redirected 1st Sale", icon: Share2, color: "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+                    { id: "REDIRECT_RESALE", label: "Redirected Resale", icon: Share2, color: "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300" },
                   ].map((opt) => {
                     const Icon = opt.icon;
                     const active = saleMode === opt.id;

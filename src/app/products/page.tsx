@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo, Suspense } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { Search, Plus, Upload, Download, SlidersHorizontal, ExternalLink, FileText, LayoutGrid, Globe, PlayCircle, X, Copy, Clock, Calendar, Package, Edit, Flame, TrendingUp, ChevronDown, Tag, AlertTriangle, Lock, CheckCircle2, MessageSquare, Info, ChevronLeft, ChevronRight, Share2 } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -185,40 +185,58 @@ function ProductsPageContent() {
   const [reportingProduct, setReportingProduct] = useState<Product | null>(null);
   const [issueMessage, setIssueMessage] = useState("");
   const [submittingIssue, setSubmittingIssue] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
-  const handleExportCSV = () => {
-    const headers = ["ID", "Name", "Site", "Category", "Trend Link", "Preview Link", "Remarks", "Status", "Links Count", "Added By", "Added At"];
-    const rows = filtered.map((p) => [
-      p.id.toString(),
-      p.name,
-      (!p.site?.name || p.site.name === "Product Research" || p.site.name === "Product Research Hub") ? "No Site" : p.site.name,
-      p.category?.name || "",
-      p.trendLink || "",
-      p.previewLink || "",
-      p.remarks || "",
-      (!p.article?.writer && (p.article?.status === "APPROVED" || p.article?.status === "COMPLETED" || p.article?.status === "IN_PROGRESS"))
-        ? "PENDING"
-        : p.article?.status || "PENDING",
-      (p.linkLogs?.length || 0).toString(),
-      p.addedBy?.name || "No User",
-      new Date(p.addedAt).toLocaleDateString()
-    ]);
+  const handleExportCSV = async () => {
+    if (exportingCsv) return;
+    setExportingCsv(true);
+    const toastId = toast.loading("Preparing full export...");
+    try {
+      const q = buildProductFilterParams({ all: "true" });
+      const res = await fetch(`/api/products?${q.toString()}`);
+      if (!res.ok) throw new Error("Failed to fetch products for export");
+      const data = await res.json();
+      const allProducts: Product[] = Array.isArray(data) ? data : data.products || [];
+      const rowsSource = filterProductList(allProducts);
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map(row => row.map(val => `"${(val || "").replace(/"/g, '""')}"`).join(","))
-    ].join("\n");
+      const headers = ["ID", "Name", "Site", "Category", "Trend Link", "Preview Link", "Remarks", "Status", "Links Count", "Added By", "Added At"];
+      const rows = rowsSource.map((p) => [
+        p.id.toString(),
+        p.name,
+        (!p.site?.name || p.site.name === "Product Research" || p.site.name === "Product Research Hub") ? "No Site" : p.site.name,
+        p.category?.name || "",
+        p.trendLink || "",
+        p.previewLink || "",
+        p.remarks || "",
+        (!p.article?.writer && (p.article?.status === "APPROVED" || p.article?.status === "COMPLETED" || p.article?.status === "IN_PROGRESS"))
+          ? "PENDING"
+          : p.article?.status || "PENDING",
+        (p.linkLogs?.length || 0).toString(),
+        p.addedBy?.name || "No User",
+        new Date(p.addedAt).toLocaleDateString()
+      ]);
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `products_export_${new Date().toISOString().slice(0, 10)}.csv`);
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("CSV exported successfully!");
+      const csvContent = [
+        headers.join(","),
+        ...rows.map(row => row.map(val => `"${(val || "").replace(/"/g, '""')}"`).join(","))
+      ].join("\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `products_export_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.style.visibility = "hidden";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${rows.length} product${rows.length === 1 ? "" : "s"}!`, { id: toastId });
+    } catch {
+      toast.error("Failed to export products", { id: toastId });
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
 
@@ -506,18 +524,18 @@ function ProductsPageContent() {
     );
   }, [allUsersList, products]);
 
-  const filtered = useMemo(() => {
+  const filterProductList = useCallback((list: Product[]) => {
     const cleanQuery = (search || "").trim().toLowerCase();
     const hasExactAny =
       isExact && cleanQuery
-        ? products.some(
+        ? list.some(
             (prod) =>
               (prod.name || "").trim().toLowerCase() === cleanQuery ||
               (prod.slug || "").trim().toLowerCase() === cleanQuery
           )
         : false;
 
-    return products.filter((p) => {
+    return list.filter((p) => {
       const cleanProductName = (p.name || "").trim().toLowerCase();
       const cleanProductSlug = (p.slug || "").trim().toLowerCase();
 
@@ -622,7 +640,9 @@ function ProductsPageContent() {
 
       return matchSearch && matchSite && matchCategory && matchStatus && matchUser && matchDate && matchNative;
     });
-  }, [products, search, isExact, siteFilter, categories, categoryFilter, statusFilter, currentUserRole, userFilter, startDate, endDate, nativeFilter]);
+  }, [search, isExact, siteFilter, categories, categoryFilter, statusFilter, currentUserRole, userFilter, startDate, endDate, nativeFilter]);
+
+  const filtered = useMemo(() => filterProductList(products), [filterProductList, products]);
 
   const activeFiltersCount = [
     Boolean(search),
@@ -1092,10 +1112,11 @@ function ProductsPageContent() {
 
           <button
             onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs transition cursor-pointer"
+            disabled={exportingCsv}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs transition cursor-pointer disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5 text-slate-500" />
-            <span>Export</span>
+            <span>{exportingCsv ? "Exporting..." : "Export"}</span>
           </button>
 
           {canAddProduct && (

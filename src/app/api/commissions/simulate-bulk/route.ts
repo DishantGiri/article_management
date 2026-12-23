@@ -83,18 +83,22 @@ interface PersonAgg {
   status: "ACTIVE" | "LEFT_COMPANY" | "PARTY_FUND" | "UNASSIGNED";
 }
 
-function parseBaseSaleType(rawType?: string): "FIRST_SALE" | "RESALE" {
+function parseSaleTypeInput(rawType?: string): {
+  baseType: "FIRST_SALE" | "RESALE";
+  explicitRedirect: boolean;
+} {
   const t = String(rawType || "").toLowerCase().trim();
-  if (
+  const explicitRedirect = t.includes("redirect");
+  const isResale =
     t.includes("resale") ||
     t.includes("re-sale") ||
     t.includes("repeat") ||
     t.includes("2nd") ||
-    t === "re"
-  ) {
-    return "RESALE";
-  }
-  return "FIRST_SALE";
+    t === "re";
+  return {
+    baseType: isResale ? "RESALE" : "FIRST_SALE",
+    explicitRedirect,
+  };
 }
 
 function round2(n: number): number {
@@ -339,13 +343,17 @@ export async function POST(req: NextRequest) {
       const inputProduct = String(row.productName || "").trim();
       const inputSite = String(row.siteName || "").trim();
       const qty = Math.max(1, Math.min(500, Math.round(Number(row.qty) || 1)));
-      const baseType = parseBaseSaleType(row.saleType);
+      const { baseType, explicitRedirect } = parseSaleTypeInput(row.saleType);
 
       const baseOut = {
         rowNum,
         inputProduct,
         inputSite,
-        inputSaleType: baseType,
+        inputSaleType: explicitRedirect
+          ? baseType === "FIRST_SALE"
+            ? "REDIRECT_FIRST_SALE"
+            : "REDIRECT_RESALE"
+          : baseType,
         qty,
       };
 
@@ -400,8 +408,9 @@ export async function POST(req: NextRequest) {
         };
       }
 
-      // Take REDIRECT strictly from database (Article.status === "REDIRECTED" or LinkLog.status === "REDIRECTED")
+      // Take REDIRECT if explicitly specified in sheet Sale Type OR marked REDIRECTED in DB
       const isRedirectFromDb =
+        explicitRedirect ||
         matched.articles.some((a) => a.status === "REDIRECTED") ||
         matched.linkLogs.some((l) => l.status === "REDIRECTED");
       const saleType: CommissionSaleTypeValue = isRedirectFromDb
