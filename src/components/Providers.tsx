@@ -11,6 +11,8 @@ import NoticePopupModal from "@/components/NoticePopupModal";
 import GlobalImportPopup from "@/components/GlobalImportPopup";
 import ChatPanel from "@/components/chat/ChatPanel";
 import FloatingChatProvider from "@/components/chat/floating/FloatingChatProvider";
+import GlobalCustomTooltip from "@/components/GlobalCustomTooltip";
+import ThemeTransition from "@/components/theme/ThemeTransition";
 import { installClientFetchCache } from "@/lib/clientFetchCache";
 
 // Install immediately on client module evaluation so child pages' initial fetches use the cache
@@ -79,6 +81,8 @@ export default function Providers({
             <FloatingChatProvider />
             <NoticePopupModal />
             <GlobalImportPopup />
+            <GlobalCustomTooltip />
+            <ThemeTransition />
           </ChatProvider>
           <Toaster
             position="top-right"

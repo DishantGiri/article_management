@@ -1,0 +1,49 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="10 19 142 142" width="284" height="284" role="img" aria-label="Blue and green chat bubbles">
+  <style>
+    .chat-blue, .chat-green {
+      transform-box: fill-box;
+      transform-origin: 50% 80%;
+      animation: chat-ask 3.2s cubic-bezier(.38,0,.25,1) infinite;
+    }
+    .chat-green { animation-name: chat-reply }
+    @keyframes chat-ask {
+      0%, 6%, 39%, 100% { transform: none }
+      11% { transform: translateY(2px) scale(1.025,.95) }
+      21% { transform: translate(1px,-9px) rotate(3deg) scale(1.015,1.045) }
+      30% { transform: translateY(1px) scale(1.02,.97) }
+      35% { transform: translateY(-1px) }
+    }
+    @keyframes chat-reply {
+      0%, 35%, 72%, 100% { transform: none }
+      40% { transform: translateY(2px) scale(1.025,.95) }
+      51% { transform: translate(-1px,-10px) rotate(-3deg) scale(1.02,1.055) }
+      61% { transform: translateY(1px) scale(1.02,.97) }
+      67% { transform: translateY(-1.5px) }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .chat-blue, .chat-green { animation: none }
+    }
+  </style>
+  <defs>
+    <path id="chat-back" d="M70.5 40H108a31.5 31.5 0 0 1 31.5 31.5V103h-69a31.5 31.5 0 0 1 0-63Z"/>
+    <path id="chat-front" d="M54.5 77.5H92a31.5 31.5 0 0 1 0 63H23V109a31.5 31.5 0 0 1 31.5-31.5Z"/>
+    <clipPath id="chat-overlap">
+      <use xlink:href="#chat-back" class="chat-blue"/>
+    </clipPath>
+  </defs>
+  <g stroke="#10142f" stroke-width="3.6" stroke-linejoin="round">
+    <use xlink:href="#chat-back" class="chat-blue" fill="#49aff3"/>
+    <g clip-path="url(#chat-overlap)" stroke="none">
+      <g class="chat-green">
+        <rect x="23" y="77.5" width="100.5" height="63" fill="none"/>
+        <use xlink:href="#chat-front" x="3" y="-9" fill="#258ee7"/>
+      </g>
+    </g>
+    <use xlink:href="#chat-back" class="chat-blue" fill="none"/>
+    <g class="chat-green">
+      <use xlink:href="#chat-front" fill="#62e477" stroke="none"/>
+      <path d="M23 109v31.5h69c13 0 24.3-8 29.1-19.3-7.6 7.8-16.5 10.5-29.1 10.5H57c-18 0-28-8.7-34-22.7Z" fill="#50da66" stroke="none"/>
+      <use xlink:href="#chat-front" fill="none"/>
+    </g>
+  </g>
+</svg>

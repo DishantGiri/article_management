@@ -29,6 +29,9 @@ import { useChat } from "@/context/ChatContext";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
 import { twMerge } from "tailwind-merge";
 import { SearchShortcutBadge } from "@/components/SearchShortcutBadge";
+import AnimatedThemeToggle from "@/components/theme/AnimatedThemeToggle";
+import SunMoonIcon from "@/components/theme/SunMoonIcon";
+import { useThemeTransition } from "@/hooks/useThemeTransition";
 
 interface TopHeaderProps {
   notifications?: any[];
@@ -60,7 +63,8 @@ export default function TopHeader({
 }: TopHeaderProps) {
   const router = useRouter();
   const { data: session } = useSession();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme } = useTheme();
+  const { triggerThemeTransition } = useThemeTransition();
   const { togglePanel: toggleChatPanel, totalUnread: chatUnreadCount } = useChat();
 
   const isControlled = externalSearchQuery !== undefined;
@@ -69,13 +73,11 @@ export default function TopHeader({
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showBellMenu, setShowBellMenu] = useState(false);
-  const [showQuickCreate, setShowQuickCreate] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [showChangelogModal, setShowChangelogModal] = useState(false);
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const bellMenuRef = useRef<HTMLDivElement>(null);
-  const quickCreateRef = useRef<HTMLDivElement>(null);
 
   const [profileOverride, setProfileOverride] = useState<{ name?: string; image?: string | null }>({});
 
@@ -137,9 +139,6 @@ export default function TopHeader({
       }
       if (bellMenuRef.current && !bellMenuRef.current.contains(target)) {
         setShowBellMenu(false);
-      }
-      if (quickCreateRef.current && !quickCreateRef.current.contains(target)) {
-        setShowQuickCreate(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -276,20 +275,8 @@ export default function TopHeader({
             )}
           </form>
 
-          {/* Direct 1-Click Theme Toggle Button (Dark <-> Light) */}
-          <button
-            type="button"
-            onClick={() => setTheme(isDarkMode ? "light" : "dark")}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-800 dark:text-zinc-100 transition shadow-2xs cursor-pointer group"
-            aria-label={isDarkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-            title={isDarkMode ? "Switch to Light theme" : "Switch to Dark theme"}
-          >
-            {isDarkMode ? (
-              <Sun className="w-4 h-4 text-zinc-100 group-hover:rotate-45 transition-transform duration-200" />
-            ) : (
-              <Moon className="w-4 h-4 text-zinc-900 group-hover:-rotate-12 transition-transform duration-200" />
-            )}
-          </button>
+          {/* Direct 1-Click Animated Circular Theme Toggle (Dark <-> Light) */}
+          <AnimatedThemeToggle className="w-[72px] h-[36px] sm:w-[76px] sm:h-[38px]" />
 
           {/* Messages Button (Opens docked encrypted chat panel) */}
           <button
@@ -313,7 +300,6 @@ export default function TopHeader({
               onClick={() => {
                 setShowBellMenu(!showBellMenu);
                 setShowProfileMenu(false);
-                setShowQuickCreate(false);
               }}
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-800 dark:text-zinc-200 transition shadow-2xs cursor-pointer relative"
               aria-label="Notifications"
@@ -409,84 +395,33 @@ export default function TopHeader({
             )}
           </div>
 
-          {/* Monochromatic Black/White Plus Button */}
-          <div className="relative" ref={quickCreateRef}>
-            <button
-              onClick={() => {
-                setShowQuickCreate(!showQuickCreate);
-                setShowProfileMenu(false);
-                setShowBellMenu(false);
-              }}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10] hover:bg-zinc-800 dark:hover:bg-[#A7BED3] active:scale-95 flex items-center justify-center font-extrabold shadow-sm transition-all cursor-pointer"
-              aria-label="Quick Action"
-              title="Quick Action"
-            >
-              <Plus className="w-5 h-5 font-bold" />
-            </button>
-
-            {/* Quick Create Menu */}
-            {showQuickCreate && (
-              <div className="fixed sm:absolute right-3 sm:right-0 top-20 sm:top-auto sm:mt-2.5 w-[min(14rem,calc(100vw-1.5rem))] sm:w-56 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl z-50 p-2 space-y-1 animate-scaleIn">
-                <div className="px-3 py-1.5 text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
-                  Quick Actions
-                </div>
-                {(userRole === "SUPER_ADMIN" || userRole === "ADMIN") && (
-                  <Link
-                    href="/products/add"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setShowQuickCreate(false);
-                      router.push("/products/add");
-                    }}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition cursor-pointer"
-                  >
-                    <Package className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
-                    <span>Add New Product</span>
-                  </Link>
-                )}
-                <Link
-                  href="/articles"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setShowQuickCreate(false);
-                    router.push("/articles");
-                  }}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition cursor-pointer"
-                >
-                  <FileText className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
-                  <span>Article Pipeline</span>
-                </Link>
-                {(userRole === "SUPER_ADMIN" || userRole === "ADMIN" || userRole === "LINKER") && (
-                  <Link
-                    href="/links"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setShowQuickCreate(false);
-                      router.push("/links");
-                    }}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition cursor-pointer"
-                  >
-                    <Link2 className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
-                    <span>Link Logs</span>
-                  </Link>
-                )}
-                {(userRole === "SUPER_ADMIN" || userRole === "ADMIN") && (
-                  <Link
-                    href="/users"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setShowQuickCreate(false);
-                      router.push("/users");
-                    }}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition cursor-pointer"
-                  >
-                    <User className="w-4 h-4 text-zinc-700 dark:text-zinc-300" />
-                    <span>Users</span>
-                  </Link>
-                )}
-              </div>
+          {/* Messages Page Link with chat-bubbles.svg & unread badge */}
+          <Link
+            href="/messages"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-100 dark:bg-[#1C222B] hover:bg-zinc-200 dark:hover:bg-[#232A35] border border-zinc-200 dark:border-[#2A313B] flex items-center justify-center transition shadow-2xs relative shrink-0"
+            aria-label={
+              chatUnreadCount > 0
+                ? `${chatUnreadCount} new message${chatUnreadCount === 1 ? "" : "s"}`
+                : "Messages"
+            }
+            title={
+              chatUnreadCount > 0
+                ? `${chatUnreadCount} new message${chatUnreadCount === 1 ? "" : "s"}`
+                : "Messages"
+            }
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/chat-bubbles.svg"
+              alt="Messages"
+              className="w-6 h-6 object-contain"
+            />
+            {chatUnreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#8B7CFF] text-white text-[10px] font-bold flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-[#0B0D10]">
+                {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
+              </span>
             )}
-          </div>
+          </Link>
 
           {/* User Profile Avatar */}
           <div className="relative" ref={profileMenuRef}>
@@ -494,7 +429,6 @@ export default function TopHeader({
               onClick={() => {
                 setShowProfileMenu(!showProfileMenu);
                 setShowBellMenu(false);
-                setShowQuickCreate(false);
               }}
               className="relative rounded-full transition cursor-pointer group focus:outline-none"
               aria-label="User profile menu"
@@ -589,11 +523,7 @@ export default function TopHeader({
                   {/* Dark Mode Toggle */}
                   <div className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition">
                     <div className="flex items-center gap-3">
-                      {isDarkMode ? (
-                        <Moon className="w-4 h-4 text-zinc-100" />
-                      ) : (
-                        <Moon className="w-4 h-4 text-zinc-600" />
-                      )}
+                      <SunMoonIcon isDark={isDarkMode} size={16} />
                       <span>Dark mode</span>
                     </div>
                     {/* Toggle Switch */}
@@ -601,7 +531,7 @@ export default function TopHeader({
                       type="button"
                       role="switch"
                       aria-checked={isDarkMode}
-                      onClick={() => setTheme(isDarkMode ? "light" : "dark")}
+                      onClick={(e) => triggerThemeTransition(e, e.currentTarget)}
                       className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                         isDarkMode ? "bg-white" : "bg-zinc-300 dark:bg-zinc-700"
                       }`}

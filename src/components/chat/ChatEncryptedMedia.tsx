@@ -306,6 +306,69 @@ function downloadObjectUrl(src: string, fileName: string) {
   a.remove();
 }
 
+function MediaFallbackCard({
+  kind,
+  fileName,
+  onRetry,
+}: {
+  kind: "image" | "video" | "file";
+  fileName?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      className="w-[220px] sm:w-[240px] h-[148px] rounded-2xl border flex flex-col items-center justify-center gap-2.5 p-4 select-none"
+      style={{
+        backgroundColor: "var(--chat-soft, rgba(15, 23, 42, 0.08))",
+        borderColor: "var(--chat-line, rgba(148, 163, 184, 0.2))",
+      }}
+      title={fileName || (kind === "image" ? "Image unavailable" : kind === "video" ? "Video unavailable" : "File unavailable")}
+    >
+      {kind === "image" ? (
+        <svg viewBox="0 0 36 36" className="w-10 h-10 shrink-0" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="5" fill="#D93025" />
+          <path d="M8 25l6.5-8 5 6 3.5-4.5L28 25H8z" fill="#FFFFFF" />
+          <circle cx="13" cy="12" r="2.3" fill="#FFFFFF" />
+        </svg>
+      ) : kind === "video" ? (
+        <svg viewBox="0 0 36 36" className="w-10 h-10 shrink-0" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="5" fill="#D93025" />
+          <path d="M14 11.5v13l11-6.5-11-6.5z" fill="#FFFFFF" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 36 36" className="w-10 h-10 shrink-0" aria-hidden="true">
+          <path
+            d="M8 4h13l9 9v19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
+            fill="#4285F4"
+          />
+          <path d="M21 4v9h9l-9-9z" fill="#A8C7FA" />
+        </svg>
+      )}
+      <div className="text-center max-w-full px-2">
+        <p
+          className="text-[11px] font-medium truncate"
+          style={{ color: "var(--chat-muted, #64748b)" }}
+        >
+          {fileName || (kind === "image" ? "Image failed to load" : kind === "video" ? "Video failed to load" : "File unavailable")}
+        </p>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRetry();
+            }}
+            className="mt-1 text-[10.5px] font-semibold hover:underline cursor-pointer"
+            style={{ color: "var(--chat-accent, #8B7CFF)" }}
+          >
+            Tap to retry
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function EncryptedImageView({
   src,
   fileName,
@@ -318,6 +381,12 @@ function EncryptedImageView({
   const [open, setOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [imgError, setImgError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [src]);
 
   const ext = mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg";
   const resolvedName = fileName || `image.${ext}`;
@@ -348,6 +417,21 @@ function EncryptedImageView({
     downloadObjectUrl(src, resolvedName);
   };
 
+  const resolvedSrc = retryKey > 0 ? `${src}${src.includes("?") ? "&" : "?"}r=${retryKey}` : src;
+
+  if (imgError) {
+    return (
+      <MediaFallbackCard
+        kind="image"
+        fileName={resolvedName}
+        onRetry={() => {
+          setImgError(false);
+          setRetryKey((k) => k + 1);
+        }}
+      />
+    );
+  }
+
   return (
     <>
       <div className="relative group/img inline-block rounded-xl overflow-hidden max-w-[260px]">
@@ -359,8 +443,9 @@ function EncryptedImageView({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={src}
+            src={resolvedSrc}
             alt={resolvedName}
+            onError={() => setImgError(true)}
             className="w-full max-h-[260px] object-cover rounded-xl block"
             loading="lazy"
           />
@@ -495,6 +580,7 @@ export default function ChatEncryptedMedia({ media, roomKey, fileName }: ChatEnc
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [videoError, setVideoError] = useState(false);
 
   const isImage = media.mimeType.startsWith("image/");
   const isVideo = media.mimeType.startsWith("video/");
@@ -565,10 +651,10 @@ export default function ChatEncryptedMedia({ media, roomKey, fileName }: ChatEnc
 
   if (error || !objectUrl) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-[#F06A78] text-xs">
-        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-        <span>{error || "Attachment unavailable"}</span>
-      </div>
+      <MediaFallbackCard
+        kind={isImage ? "image" : isVideo ? "video" : "file"}
+        fileName={fileName || error || undefined}
+      />
     );
   }
 
@@ -583,11 +669,21 @@ export default function ChatEncryptedMedia({ media, roomKey, fileName }: ChatEnc
   }
 
   if (isVideo) {
+    if (videoError) {
+      return (
+        <MediaFallbackCard
+          kind="video"
+          fileName={fileName}
+          onRetry={() => setVideoError(false)}
+        />
+      );
+    }
     return (
       <video
         src={objectUrl}
         controls
         preload="metadata"
+        onError={() => setVideoError(true)}
         className="w-full max-w-[280px] max-h-[240px] rounded-xl bg-black"
       />
     );

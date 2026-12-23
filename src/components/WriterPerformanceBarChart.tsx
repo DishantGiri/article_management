@@ -46,7 +46,7 @@ export default function WriterPerformanceBarChart({
 
   if (layout === "vertical") {
     return (
-      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1} initialDimension={{ width: 320, height: 220 }}>
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 20, left: 10, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke={gridStroke} />
           <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: tickColor }} />
@@ -70,7 +70,7 @@ export default function WriterPerformanceBarChart({
   }
 
   return (
-    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1} initialDimension={{ width: 320, height: 220 }}>
       <BarChart data={data} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
         <XAxis dataKey="name" tick={{ fontSize: 11, fill: labelColor }} axisLine={false} tickLine={false} />

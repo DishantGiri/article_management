@@ -14,6 +14,9 @@ import { isUserTargeted } from "@/lib/noticeUtils";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
 import { getActiveWorkspace, setActiveWorkspace } from "@/lib/workspace";
 import BrandLogo from "./BrandLogo";
+import AnimatedThemeToggle from "./theme/AnimatedThemeToggle";
+import SunMoonIcon from "./theme/SunMoonIcon";
+import { useThemeTransition } from "@/hooks/useThemeTransition";
 import { showAppNotification } from "@/lib/browserNotification";
 
 type Role = "SUPER_ADMIN" | "ADMIN" | "LINKER" | "WRITER" | "TEAM_LEAD" | "PRODUCT_RESEARCHER" | "GUEST";
@@ -170,7 +173,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, status, update } = useSession();
-  const { theme, setTheme, resolvedTheme } = useTheme();
+  const { theme, resolvedTheme } = useTheme();
+  const { triggerThemeTransition } = useThemeTransition();
   const { totalUnread: chatUnreadCount, activeConversationId: activeChatConvId } = useChat();
   const hideMobileHeaderForChat = Boolean(pathname?.startsWith("/messages")) && Boolean(activeChatConvId);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -578,14 +582,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <button
-            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-            className="p-2 rounded-lg text-[#4A4A4A] dark:text-slate-200 hover:bg-[#FAF9F5] dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            title={`Switch to ${resolvedTheme === "dark" ? "Light" : "Dark"} mode`}
-            aria-label={`Switch to ${resolvedTheme === "dark" ? "Light" : "Dark"} mode`}
-          >
-            {resolvedTheme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
-          </button>
+          <AnimatedThemeToggle className="w-[56px] h-[28px]" />
           <Link href="/notifications" className="relative p-2 rounded-lg text-[#4A4A4A] dark:text-slate-200 hover:bg-[#FAF9F5] dark:hover:bg-slate-800 transition-colors" aria-label="Notifications">
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
@@ -855,13 +852,18 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
           suppressHydrationWarning
         >
           <span className={`text-[11px] font-bold text-zinc-500 flex items-center gap-1.5 ${isCollapsed ? "lg:hidden" : ""}`}>
-            {resolvedTheme === "dark" ? <Moon className="w-3.5 h-3.5 text-zinc-300" /> : <Sun className="w-3.5 h-3.5 text-zinc-700" />}
+            <SunMoonIcon isDark={resolvedTheme === "dark"} size={14} />
             <span>Theme</span>
           </span>
           {isCollapsed && (
             <button
               type="button"
-              onClick={() => setTheme(theme === "light" ? "dark" : theme === "dark" ? "system" : "light")}
+              onClick={(e) =>
+                triggerThemeTransition(
+                  theme === "light" ? "dark" : theme === "dark" ? "system" : "light",
+                  e.currentTarget
+                )
+              }
               className="hidden lg:flex p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition cursor-pointer"
               title={`Theme: ${theme || "system"} (Click to cycle)`}
               aria-label="Toggle theme"
@@ -877,7 +879,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
           )}
           <div className={`flex items-center bg-zinc-100 dark:bg-zinc-900 p-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 ${isCollapsed ? "lg:hidden" : ""}`}>
             <button
-              onClick={() => setTheme("light")}
+              onClick={(e) => triggerThemeTransition("light", e.currentTarget)}
               className={`p-1.5 rounded-md transition cursor-pointer ${theme === "light"
                   ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-xs"
                   : "text-zinc-400 hover:text-zinc-900 dark:text-[#77818E] dark:hover:text-[#F3F5F7]"
@@ -887,7 +889,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
               <Sun className="w-3.5 h-3.5" />
             </button>
             <button
-              onClick={() => setTheme("dark")}
+              onClick={(e) => triggerThemeTransition("dark", e.currentTarget)}
               className={`p-1.5 rounded-md transition cursor-pointer ${theme === "dark"
                   ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-xs"
                   : "text-zinc-400 hover:text-zinc-900 dark:text-[#77818E] dark:hover:text-[#F3F5F7]"
@@ -897,7 +899,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
               <Moon className="w-3.5 h-3.5" />
             </button>
             <button
-              onClick={() => setTheme("system")}
+              onClick={(e) => triggerThemeTransition("system", e.currentTarget)}
               className={`p-1.5 rounded-md transition cursor-pointer ${theme === "system"
                   ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-xs"
                   : "text-zinc-400 hover:text-zinc-900 dark:text-[#77818E] dark:hover:text-[#F3F5F7]"

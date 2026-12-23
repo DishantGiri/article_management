@@ -52,6 +52,7 @@ import {
 import { useChat } from "@/context/ChatContext";
 import {
   CHAT_QUICK_REACTIONS,
+  extractSafeUrls,
   isSafeHttpUrl,
   type ChatConversationSummary,
   type ChatMessageRecord,
@@ -59,6 +60,7 @@ import {
 import ChatComposer, { type ChatComposerDropPayload } from "./ChatComposer";
 import ChatEncryptedMedia from "./ChatEncryptedMedia";
 import ChatArticleCard from "./ChatArticleCard";
+import ChatLinkPreviewCard from "./ChatLinkPreviewCard";
 import ChatAppearancePanel from "./ChatAppearancePanel";
 import ChatWallpaperLayer from "./ChatWallpaperLayer";
 import LinkedDevicesPanel from "./LinkedDevicesPanel";
@@ -1794,6 +1796,27 @@ export function ChatThreadView({
                       </div>
                     )}
                   </div>
+
+                  {/* Rich Link Preview Cards (Google Sheets, Docs, Slides, Forms, Drive, & Web) */}
+                  {!msg.unsentAt && (() => {
+                    const msgUrls = Array.from(
+                      new Set([
+                        ...(msg.decrypted?.links || []),
+                        ...(msg.decrypted?.text ? extractSafeUrls(msg.decrypted.text) : []),
+                        ...(msg.decrypted?.caption ? extractSafeUrls(msg.decrypted.caption) : []),
+                      ])
+                    )
+                      .filter((u) => isSafeHttpUrl(u))
+                      .slice(0, 3);
+                    if (msgUrls.length === 0) return null;
+                    return (
+                      <div className={`flex flex-col gap-1 ${isMine ? "items-end" : "items-start"}`}>
+                        {msgUrls.map((u) => (
+                          <ChatLinkPreviewCard key={u} url={u} isMine={isMine} />
+                        ))}
+                      </div>
+                    );
+                  })()}
 
                   {/* Reactions Strip */}
                   {Object.keys(groupedReactions).length > 0 && (
