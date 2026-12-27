@@ -535,8 +535,25 @@ export async function PATCH(
     }
 
     // Resolve teamLeadIds updates cleanly (supports multiple TLs, migrating, unassigning, and role transitions)
+    const hasWriterSiteRole = Array.isArray(siteAccessUpdate?.create)
+      ? siteAccessUpdate.create.some((sa: any) =>
+          String(sa.roles || sa.role || "")
+            .toUpperCase()
+            .split(",")
+            .map((s) => s.trim())
+            .includes("WRITER")
+        )
+      : targetUser.siteAccess.some((sa) =>
+          String(sa.roles || sa.role || "")
+            .toUpperCase()
+            .split(",")
+            .map((s) => s.trim())
+            .includes("WRITER")
+        );
+    const canHaveTeamLeads = newRole === "WRITER" || hasWriterSiteRole;
+
     let resolvedTeamLeadIds: string[] | undefined = undefined;
-    if (newRole !== "WRITER") {
+    if (!canHaveTeamLeads) {
       resolvedTeamLeadIds = [];
     } else if (incomingTeamLeadIds !== undefined) {
       if (incomingTeamLeadIds.includes(targetId)) {

@@ -276,8 +276,18 @@ export default function UsersPage() {
     return emailValidationError === null;
   }, [form.email, editingUserId, emailValidationError]);
 
-  // Available Team Leads
-  const teamLeads = useMemo(() => users.filter((u) => u.role === "TEAM_LEAD"), [users]);
+  // Available Team Leads (includes global TEAM_LEADs AND users assigned TEAM_LEAD on any site)
+  const teamLeads = useMemo(
+    () =>
+      users.filter(
+        (u) =>
+          u.role === "TEAM_LEAD" ||
+          (u.siteAccess || []).some((sa) =>
+            parseSiteRoles(sa.roles, sa.role).includes("TEAM_LEAD")
+          )
+      ),
+    [users]
+  );
 
   // Dashboard Stats
   const [stats, setStats] = useState<any>(null);
@@ -1803,12 +1813,21 @@ export default function UsersPage() {
                   )}
                 </div>
                 <div className="max-h-56 overflow-y-auto space-y-1.5 p-2 rounded-2xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                  {teamLeads.length === 0 ? (
+                  {teamLeads.filter((tl) => String(tl.id) !== String(migrateTlUser.id)).length === 0 ? (
                     <p className="text-center py-4 text-slate-400 italic">No Team Leads available</p>
                   ) : (
-                    teamLeads.map((tl) => {
+                    teamLeads
+                      .filter((tl) => String(tl.id) !== String(migrateTlUser.id))
+                      .map((tl) => {
                       const tlIdStr = String(tl.id);
                       const isChecked = selectedNewTlIds.includes(tlIdStr);
+                      const tlSites =
+                        tl.role !== "TEAM_LEAD"
+                          ? (tl.siteAccess || [])
+                              .filter((sa) => parseSiteRoles(sa.roles, sa.role).includes("TEAM_LEAD"))
+                              .map((sa) => sa.site?.name)
+                              .filter(Boolean)
+                          : [];
                       return (
                         <button
                           key={tl.id}
@@ -1836,7 +1855,14 @@ export default function UsersPage() {
                             >
                               {isChecked && <Check className="w-3 h-3" />}
                             </span>
-                            <span className="font-bold truncate">{tl.name}</span>
+                            <span className="font-bold truncate">
+                              {tl.name}
+                              {tlSites.length > 0 && (
+                                <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                  (Site TL: {tlSites.join(", ")})
+                                </span>
+                              )}
+                            </span>
                           </div>
                           <span className="text-[10px] font-semibold text-slate-400 shrink-0">
                             {tl.teamMembers?.length || 0} writers
@@ -2428,7 +2454,8 @@ export default function UsersPage() {
                   />
                 </div>
 
-                {form.role === "WRITER" ? (
+                {form.role === "WRITER" ||
+                Object.values(form.siteRolesMap).some((roles) => roles.includes("WRITER")) ? (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -2445,12 +2472,21 @@ export default function UsersPage() {
                       )}
                     </div>
                     <div className="max-h-36 overflow-y-auto p-2 rounded-xl bg-[#FAF9F5] dark:bg-slate-850 border border-slate-200 dark:border-slate-800 flex flex-wrap gap-1.5">
-                      {teamLeads.length === 0 ? (
+                      {teamLeads.filter((tl) => String(tl.id) !== String(editingUserId || "")).length === 0 ? (
                         <span className="text-[11px] text-slate-400 italic px-1.5 py-1">No Team Leads available</span>
                       ) : (
-                        teamLeads.map((tl) => {
+                        teamLeads
+                          .filter((tl) => String(tl.id) !== String(editingUserId || ""))
+                          .map((tl) => {
                           const tlIdStr = String(tl.id);
                           const isSelected = form.teamLeadIds.includes(tlIdStr);
+                          const tlSites =
+                            tl.role !== "TEAM_LEAD"
+                              ? (tl.siteAccess || [])
+                                  .filter((sa) => parseSiteRoles(sa.roles, sa.role).includes("TEAM_LEAD"))
+                                  .map((sa) => sa.site?.name)
+                                  .filter(Boolean)
+                              : [];
                           return (
                             <button
                               key={tl.id}
@@ -2478,7 +2514,14 @@ export default function UsersPage() {
                               >
                                 {isSelected && <Check className="w-2.5 h-2.5" />}
                               </span>
-                              <span>{tl.name}</span>
+                              <span>
+                                {tl.name}
+                                {tlSites.length > 0 && (
+                                  <span className="ml-1 opacity-75 font-semibold text-[10px]">
+                                    (Site TL)
+                                  </span>
+                                )}
+                              </span>
                             </button>
                           );
                         })

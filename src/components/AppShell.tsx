@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useState, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
@@ -42,7 +42,7 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
     }
   }, [isChatViewActive]);
 
-  const handleToggleSidebarCollapsed = () => {
+  const handleToggleSidebarCollapsed = useCallback(() => {
     setIsSidebarCollapsed((prev) => {
       const next = !prev;
       if (!isChatViewActive) {
@@ -55,7 +55,7 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
       }
       return next;
     });
-  };
+  }, [isChatViewActive]);
 
   // Active session preferring client state, falling back to initial SSR session
   const currentSession = session || initialSession;
@@ -84,7 +84,7 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
         />
       )}
       <main
-        className={`flex-1 min-w-0 transition-all duration-200 ${
+        className={`flex-1 min-w-0 transition-[margin-left] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isMessagesRoute
             ? "h-[var(--chat-vv-height,100dvh)] overflow-hidden"
             : "min-h-screen overflow-y-auto overflow-x-clip"

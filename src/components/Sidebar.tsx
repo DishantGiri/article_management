@@ -603,7 +603,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
       {/* Mobile Drawer Backdrop */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 lg:hidden animate-fadeIn"
+          className="fixed inset-0 bg-slate-950/55 z-40 lg:hidden"
           onClick={() => setIsMobileOpen(false)}
           aria-hidden="true"
         />
@@ -613,7 +613,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
       <aside
         className={`fixed top-0 bottom-0 left-0 z-50 ${
           isCollapsed ? "w-[min(16rem,85vw)] lg:w-20" : "w-[min(16rem,85vw)] lg:w-64"
-        } bg-white dark:bg-slate-900 flex flex-col border-r border-[#CBCBCB]/50 dark:border-slate-800 shadow-xs transition-all duration-300 ease-in-out lg:z-40 lg:translate-x-0 ${
+        } bg-white dark:bg-slate-900 flex flex-col border-r border-[#CBCBCB]/50 dark:border-slate-800 shadow-xs transition-[width,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,transform] lg:z-40 lg:translate-x-0 ${
           isMobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"
         }`}
         suppressHydrationWarning
@@ -623,7 +623,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex items-center justify-center absolute -right-3 top-7 z-50 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-[#CBCBCB]/80 dark:border-slate-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-50 dark:hover:bg-slate-700 shadow-sm transition-all cursor-pointer"
+            className="hidden lg:flex items-center justify-center absolute -right-3 top-7 z-50 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-[#CBCBCB]/80 dark:border-slate-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-50 dark:hover:bg-slate-700 shadow-sm transition-colors duration-150 cursor-pointer"
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
@@ -633,7 +633,7 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
 
         {/* Logo Header */}
         <div
-          className={`border-b border-[#CBCBCB]/40 dark:border-slate-800 flex items-center justify-between gap-2 transition-all ${
+          className={`border-b border-[#CBCBCB]/40 dark:border-slate-800 flex items-center justify-between gap-2 ${
             isCollapsed ? "px-4 lg:px-2 py-2 lg:py-3.5 lg:justify-center" : "px-4 py-2"
           }`}
           suppressHydrationWarning
