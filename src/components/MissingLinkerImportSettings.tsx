@@ -38,12 +38,12 @@ interface LinkerImportResult {
   existingLinker?: string;
   updateScope?: string;
   status:
-    | "WILL_UPDATE"
-    | "UPDATED"
-    | "SKIPPED_HAS_LINKER"
-    | "PRODUCT_NOT_FOUND"
-    | "LINKER_NOT_FOUND"
-    | "INVALID_ROW";
+  | "WILL_UPDATE"
+  | "UPDATED"
+  | "SKIPPED_HAS_LINKER"
+  | "PRODUCT_NOT_FOUND"
+  | "LINKER_NOT_FOUND"
+  | "INVALID_ROW";
   reason: string;
 }
 
@@ -359,11 +359,10 @@ export default function MissingLinkerImportSettings() {
                 key={t.id}
                 type="button"
                 onClick={() => setFilter(t.id as typeof filter)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
-                  filter === t.id
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${filter === t.id
                     ? "bg-slate-900 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7]"
                     : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-900 dark:hover:text-[#F3F5F7]"
-                }`}
+                  }`}
               >
                 {t.label}
               </button>
@@ -439,16 +438,16 @@ export default function MissingLinkerImportSettings() {
                           {r.matchedProduct || r.inputProduct || r.inputId}
                         </p>
                         <p className="text-[10.5px] text-slate-500 dark:text-[#77818E] truncate">
-                          {r.matchedSite || r.inputSite || "—"}
+                          {r.matchedSite || r.inputSite || "-"}
                           {r.matchMethod ? ` · ${r.matchMethod}` : ""}
                         </p>
                       </td>
                       <td className="px-3.5 py-2.5 text-slate-500 dark:text-[#A3ACB8]">
-                        {r.existingLinker || "—"}
+                        {r.existingLinker || "-"}
                       </td>
                       <td className="px-3.5 py-2.5">
                         <p className="font-semibold text-slate-900 dark:text-[#F3F5F7]">
-                          {r.matchedLinker || r.inputLinker || "—"}
+                          {r.matchedLinker || r.inputLinker || "-"}
                         </p>
                         {r.matchedLinkerRole && (
                           <p className="text-[10px] text-slate-400">{r.matchedLinkerRole.replace(/_/g, " ")}</p>
@@ -469,7 +468,7 @@ export default function MissingLinkerImportSettings() {
       {!results && !previewLoading && (
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#101318] border border-slate-200 dark:border-[#2A313B] flex items-center gap-2.5 text-xs text-slate-500 dark:text-[#A3ACB8]">
           <FileSpreadsheet className="w-4 h-4 shrink-0" />
-          <span>Tip: you can export your links/products sheet directly with short IDs (`#...odeq`) or full CUIDs — the matcher handles both inside each site.</span>
+          <span>Tip: you can export your links/products sheet directly with short IDs (`#...odeq`) or full CUIDs - the matcher handles both inside each site.</span>
         </div>
       )}
     </div>

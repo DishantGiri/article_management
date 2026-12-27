@@ -454,11 +454,10 @@ export default function TrendmapProductsPage() {
         item.demandLevel === "MODERATE"
           ? "MODERATE"
           : item.demandLevel === "LOW"
-          ? "LOW"
-          : "HIGH",
-      remarks: `Imported from Trendmap opportunity (${item.competitor || "Competitor"}). Researched by: ${researcher}. Search Demand: ${
-        item.searchDemand || (item.demandScore ? `${item.demandScore} / 100` : "Not analyzed")
-      }${item.hasDuplicates ? `. Note: Discovered across ${item.duplicateCount} sources (${item.duplicateSources?.join(", ")})` : ""}`,
+            ? "LOW"
+            : "HIGH",
+      remarks: `Imported from Trendmap opportunity (${item.competitor || "Competitor"}). Researched by: ${researcher}. Search Demand: ${item.searchDemand || (item.demandScore ? `${item.demandScore} / 100` : "Not analyzed")
+        }${item.hasDuplicates ? `. Note: Discovered across ${item.duplicateCount} sources (${item.duplicateSources?.join(", ")})` : ""}`,
       defaultEntryMode: "single",
       trendmapProductId: item.id,
       researchedBy: researcher,
@@ -759,9 +758,8 @@ export default function TrendmapProductsPage() {
       <div className="relative group w-full min-w-0">
         {/* Left Scroll Button & Subtle Fade Overlay */}
         <div
-          className={`absolute left-0 top-0 bottom-0 z-20 flex items-center pl-1 transition-all duration-200 pointer-events-none ${
-            canScrollLeft ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
+          className={`absolute left-0 top-0 bottom-0 z-20 flex items-center pl-1 transition-all duration-200 pointer-events-none ${canScrollLeft ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
         >
           <div className="absolute inset-y-0 left-0 w-12 bg-gradient-to-r from-zinc-100 via-zinc-100/90 to-transparent dark:from-zinc-950 dark:via-zinc-950/90 dark:to-transparent rounded-l-2xl pointer-events-none" />
           <button
@@ -783,9 +781,8 @@ export default function TrendmapProductsPage() {
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUpOrLeave}
           onMouseLeave={handleMouseUpOrLeave}
-          className={`flex items-center gap-1.5 sm:gap-2 p-1.5 bg-zinc-100/70 dark:bg-zinc-900/50 rounded-2xl border border-zinc-200/70 dark:border-zinc-800 overflow-x-auto no-scrollbar scroll-smooth select-none min-w-0 ${
-            isDragging ? "cursor-grabbing" : "cursor-grab"
-          }`}
+          className={`flex items-center gap-1.5 sm:gap-2 p-1.5 bg-zinc-100/70 dark:bg-zinc-900/50 rounded-2xl border border-zinc-200/70 dark:border-zinc-800 overflow-x-auto no-scrollbar scroll-smooth select-none min-w-0 ${isDragging ? "cursor-grabbing" : "cursor-grab"
+            }`}
           style={{ WebkitOverflowScrolling: "touch" }}
         >
           {/* Priority Label */}
@@ -800,19 +797,17 @@ export default function TrendmapProductsPage() {
               setPriorityFilter("ALL");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              priorityFilter === "ALL"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${priorityFilter === "ALL"
                 ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-            }`}
+              }`}
           >
             <span>All Priorities</span>
             <span
-              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${
-                priorityFilter === "ALL"
+              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${priorityFilter === "ALL"
                   ? "bg-zinc-800 text-zinc-200 dark:bg-[#15191F] dark:text-[#A3ACB8]"
                   : "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-              }`}
+                }`}
             >
               {counts.total.toLocaleString()}
             </span>
@@ -825,18 +820,16 @@ export default function TrendmapProductsPage() {
               setPriorityFilter("HIGH");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              priorityFilter === "HIGH"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${priorityFilter === "HIGH"
                 ? "bg-emerald-600 text-white shadow-2xs"
                 : "text-zinc-600 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400"
-            }`}
+              }`}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0" />
             <span>High Demand</span>
             <span
-              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${
-                priorityFilter === "HIGH" ? "bg-emerald-700 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
-              }`}
+              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${priorityFilter === "HIGH" ? "bg-emerald-700 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
+                }`}
             >
               {counts.high}
             </span>
@@ -849,18 +842,16 @@ export default function TrendmapProductsPage() {
               setPriorityFilter("MODERATE");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              priorityFilter === "MODERATE"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${priorityFilter === "MODERATE"
                 ? "bg-amber-600 text-white shadow-2xs"
                 : "text-zinc-600 hover:text-amber-600 dark:text-zinc-400 dark:hover:text-amber-400"
-            }`}
+              }`}
           >
             <span className="w-2 h-2 rounded-full bg-amber-500 inline-block shrink-0" />
             <span>Moderate</span>
             <span
-              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${
-                priorityFilter === "MODERATE" ? "bg-amber-700 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
-              }`}
+              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${priorityFilter === "MODERATE" ? "bg-amber-700 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
+                }`}
             >
               {counts.moderate}
             </span>
@@ -873,18 +864,16 @@ export default function TrendmapProductsPage() {
               setPriorityFilter("LOW");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              priorityFilter === "LOW"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${priorityFilter === "LOW"
                 ? "bg-blue-600 text-white shadow-2xs"
                 : "text-zinc-600 hover:text-blue-600 dark:text-zinc-400 dark:hover:text-blue-400"
-            }`}
+              }`}
           >
             <span className="w-2 h-2 rounded-full bg-blue-500 inline-block shrink-0" />
             <span>Low</span>
             <span
-              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${
-                priorityFilter === "LOW" ? "bg-blue-700 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
-              }`}
+              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${priorityFilter === "LOW" ? "bg-blue-700 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
+                }`}
             >
               {counts.low}
             </span>
@@ -897,17 +886,15 @@ export default function TrendmapProductsPage() {
               setPriorityFilter("NOT_ANALYZED");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              priorityFilter === "NOT_ANALYZED"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${priorityFilter === "NOT_ANALYZED"
                 ? "bg-zinc-700 text-white dark:bg-zinc-300 dark:text-zinc-900 shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-            }`}
+              }`}
           >
             <span>Not Analyzed</span>
             <span
-              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${
-                priorityFilter === "NOT_ANALYZED" ? "bg-zinc-800 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
-              }`}
+              className={`px-1.5 py-0.2 rounded-md text-[9px] sm:text-[10px] ${priorityFilter === "NOT_ANALYZED" ? "bg-zinc-800 text-white" : "bg-zinc-200/80 dark:bg-zinc-800"
+                }`}
             >
               {counts.notAnalyzed.toLocaleString()}
             </span>
@@ -927,11 +914,10 @@ export default function TrendmapProductsPage() {
               setStatusFilter("ALL");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              statusFilter === "ALL"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${statusFilter === "ALL"
                 ? "bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-            }`}
+              }`}
           >
             <span>All Catalog Status</span>
           </button>
@@ -942,11 +928,10 @@ export default function TrendmapProductsPage() {
               setStatusFilter("PENDING");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              statusFilter === "PENDING"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${statusFilter === "PENDING"
                 ? "bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-            }`}
+              }`}
           >
             <span>Pending in Catalog</span>
             <span className="text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.2 rounded bg-amber-200/80 dark:bg-amber-800 text-amber-900 dark:text-amber-100">
@@ -960,11 +945,10 @@ export default function TrendmapProductsPage() {
               setStatusFilter("ADDED");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              statusFilter === "ADDED"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${statusFilter === "ADDED"
                 ? "bg-teal-100 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700 shadow-2xs"
                 : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-            }`}
+              }`}
           >
             <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" />
             <span>Added to Catalog</span>
@@ -982,22 +966,20 @@ export default function TrendmapProductsPage() {
               setStatusFilter(statusFilter === "DUPLICATES" ? "ALL" : "DUPLICATES");
               setPage(1);
             }}
-            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-              statusFilter === "DUPLICATES"
+            className={`shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${statusFilter === "DUPLICATES"
                 ? "bg-amber-500 text-white shadow-2xs"
                 : "text-zinc-600 hover:text-amber-700 dark:text-zinc-400 dark:hover:text-amber-300"
-            }`}
+              }`}
             title="Filter opportunities that appear multiple times or across multiple competitors"
           >
             <Copy className="w-3.5 h-3.5 shrink-0" />
             <span>Duplicates</span>
             {counts.duplicates !== undefined && (
               <span
-                className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.2 rounded ${
-                  statusFilter === "DUPLICATES"
+                className={`text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.2 rounded ${statusFilter === "DUPLICATES"
                     ? "bg-amber-700 text-white"
                     : "bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700"
-                }`}
+                  }`}
               >
                 {counts.duplicates}
               </span>
@@ -1007,9 +989,8 @@ export default function TrendmapProductsPage() {
 
         {/* Right Scroll Button & Subtle Fade Overlay */}
         <div
-          className={`absolute right-0 top-0 bottom-0 z-20 flex items-center pr-1 transition-all duration-200 pointer-events-none ${
-            canScrollRight ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
+          className={`absolute right-0 top-0 bottom-0 z-20 flex items-center pr-1 transition-all duration-200 pointer-events-none ${canScrollRight ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
         >
           <div className="absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-zinc-100 via-zinc-100/90 to-transparent dark:from-zinc-950 dark:via-zinc-950/90 dark:to-transparent rounded-r-2xl pointer-events-none" />
           <button
@@ -1169,9 +1150,8 @@ export default function TrendmapProductsPage() {
                 return (
                   <div
                     key={item.id}
-                    className={`p-4 space-y-3 transition ${
-                      isSelected ? "bg-blue-50/50 dark:bg-blue-950/20" : "hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40"
-                    }`}
+                    className={`p-4 space-y-3 transition ${isSelected ? "bg-blue-50/50 dark:bg-blue-950/20" : "hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40"
+                      }`}
                   >
                     {/* Top Row: Checkbox, Name, Category, Duplicate Pill, Catalog Status */}
                     <div className="flex items-start gap-2.5">
@@ -1248,7 +1228,7 @@ export default function TrendmapProductsPage() {
                             <span className="truncate">{item.researchedBy || item.addedBy?.name}</span>
                           </span>
                         ) : (
-                          <span className="text-zinc-400 italic text-[11px]">—</span>
+                          <span className="text-zinc-400 italic text-[11px]">-</span>
                         )}
                       </div>
 
@@ -1258,13 +1238,12 @@ export default function TrendmapProductsPage() {
                         {item.demandScore !== null && item.demandScore !== undefined ? (
                           <span className="font-extrabold text-zinc-900 dark:text-zinc-100 text-xs">
                             {item.demandScore}/100
-                            <span className={`ml-1 text-[9px] font-bold px-1 py-0.2 rounded ${
-                              item.demandLevel === "HIGH"
+                            <span className={`ml-1 text-[9px] font-bold px-1 py-0.2 rounded ${item.demandLevel === "HIGH"
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                                 : item.demandLevel === "MODERATE"
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                                : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                            }`}>
+                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                  : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                              }`}>
                               {item.demandLevel}
                             </span>
                           </span>
@@ -1392,9 +1371,8 @@ export default function TrendmapProductsPage() {
                     return (
                       <tr
                         key={item.id}
-                        className={`hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition group ${
-                          isSelected ? "bg-blue-50/40 dark:bg-blue-950/20" : ""
-                        }`}
+                        className={`hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition group ${isSelected ? "bg-blue-50/40 dark:bg-blue-950/20" : ""
+                          }`}
                       >
                         <td className="py-3 px-3">
                           <input
@@ -1471,7 +1449,7 @@ export default function TrendmapProductsPage() {
                               <span className="truncate">{item.researchedBy || item.addedBy?.name}</span>
                             </div>
                           ) : (
-                            <span className="text-zinc-400 italic text-[11px]">—</span>
+                            <span className="text-zinc-400 italic text-[11px]">-</span>
                           )}
                         </td>
 
@@ -1483,7 +1461,7 @@ export default function TrendmapProductsPage() {
                               <span className="truncate">{item.competitor}</span>
                             </div>
                           ) : (
-                            <span className="text-zinc-400 italic text-[11px]">—</span>
+                            <span className="text-zinc-400 italic text-[11px]">-</span>
                           )}
                         </td>
 
@@ -1505,13 +1483,12 @@ export default function TrendmapProductsPage() {
                               <span className="font-extrabold text-zinc-900 dark:text-zinc-100 text-xs">
                                 {item.demandScore}/100
                               </span>
-                              <span className={`text-[9px] font-bold px-1 py-0.2 rounded ${
-                                item.demandLevel === "HIGH"
+                              <span className={`text-[9px] font-bold px-1 py-0.2 rounded ${item.demandLevel === "HIGH"
                                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                                   : item.demandLevel === "MODERATE"
-                                  ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                                  : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                              }`}>
+                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                                    : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                }`}>
                                 {item.demandLevel}
                               </span>
                             </div>
@@ -1760,7 +1737,7 @@ export default function TrendmapProductsPage() {
                     <span>Competitor Domain</span>
                   </div>
                   <span className="font-semibold text-zinc-600 dark:text-zinc-400 truncate max-w-[180px] sm:max-w-none text-right">
-                    {previewItem.competitor || "—"}
+                    {previewItem.competitor || "-"}
                   </span>
                 </div>
 
@@ -1797,13 +1774,12 @@ export default function TrendmapProductsPage() {
                     <TrendingUp className="w-4 h-4 text-blue-500 shrink-0" />
                     <span>Search Demand & Trends</span>
                   </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                    previewItem.demandLevel === "HIGH"
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${previewItem.demandLevel === "HIGH"
                       ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                       : previewItem.demandLevel === "MODERATE"
-                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                      : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                  }`}>
+                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                        : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                    }`}>
                     {previewItem.demandLevel || "NOT_ANALYZED"}
                   </span>
                 </div>
@@ -1816,13 +1792,12 @@ export default function TrendmapProductsPage() {
                     </div>
                     <div className="w-full bg-zinc-200 dark:bg-zinc-700 rounded-full h-2 overflow-hidden">
                       <div
-                        className={`h-2 rounded-full ${
-                          previewItem.demandScore >= 70
+                        className={`h-2 rounded-full ${previewItem.demandScore >= 70
                             ? "bg-emerald-500"
                             : previewItem.demandScore >= 40
-                            ? "bg-amber-500"
-                            : "bg-blue-500"
-                        }`}
+                              ? "bg-amber-500"
+                              : "bg-blue-500"
+                          }`}
                         style={{ width: `${Math.min(100, previewItem.demandScore)}%` }}
                       />
                     </div>
@@ -1834,8 +1809,8 @@ export default function TrendmapProductsPage() {
                 )}
 
                 <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-zinc-200/60 dark:border-zinc-700/40">
-                  <span>Discovered: {previewItem.discoveredDate || "—"}</span>
-                  <span>Modified: {previewItem.modifiedDate || "—"}</span>
+                  <span>Discovered: {previewItem.discoveredDate || "-"}</span>
+                  <span>Modified: {previewItem.modifiedDate || "-"}</span>
                 </div>
               </div>
 
@@ -1883,11 +1858,10 @@ export default function TrendmapProductsPage() {
                     setPreviewItem(null);
                     handleOpenAddToProducts(itemToAdd);
                   }}
-                  className={`flex-1 sm:flex-initial px-4 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${
-                    previewItem.addedToCatalog
+                  className={`flex-1 sm:flex-initial px-4 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${previewItem.addedToCatalog
                       ? "bg-zinc-800 hover:bg-zinc-900 text-white dark:bg-[#8EAAC4] dark:hover:bg-[#A7BED3] dark:text-[#0B0D10]"
                       : "bg-teal-600 hover:bg-teal-700 text-white"
-                  }`}
+                    }`}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{previewItem.addedToCatalog ? "Add Again" : "Add to Products"}</span>
@@ -2401,7 +2375,7 @@ export default function TrendmapProductsPage() {
                 <span className="font-bold text-zinc-700 dark:text-zinc-300 block mb-1">JSON Payload Format:</span>
                 <div className="relative p-3 bg-zinc-950 text-emerald-400 rounded-xl font-mono text-[11px] overflow-x-auto border border-zinc-800">
                   <pre>
-{`{
+                    {`{
   "name": "Tru Supplements",
   "productUrl": "https://getsupplementreviews.com/tru-supplements-review/",
   "competitor": "getsupplementreviews.com",

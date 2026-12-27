@@ -102,9 +102,9 @@ export async function GET(req: NextRequest) {
       const rangeClause =
         dateStart || dateEnd
           ? {
-              ...(dateStart ? { gte: dateStart } : {}),
-              ...(dateEnd ? { lte: dateEnd } : {}),
-            }
+            ...(dateStart ? { gte: dateStart } : {}),
+            ...(dateEnd ? { lte: dateEnd } : {}),
+          }
           : undefined;
 
       const getDateFilter = (field: string) => (rangeClause ? { [field]: rangeClause } : {});
@@ -132,12 +132,12 @@ export async function GET(req: NextRequest) {
       if (shouldFetchWriter) {
         const writerArticleDateWhere = rangeClause
           ? {
-              OR: [
-                { completedAt: rangeClause },
-                { AND: [{ completedAt: null }, { startedAt: rangeClause }] },
-                { AND: [{ completedAt: null, startedAt: null }, { updatedAt: rangeClause }] },
-              ],
-            }
+            OR: [
+              { completedAt: rangeClause },
+              { AND: [{ completedAt: null }, { startedAt: rangeClause }] },
+              { AND: [{ completedAt: null, startedAt: null }, { updatedAt: rangeClause }] },
+            ],
+          }
           : {};
 
         const [userArticles, userArticleHistories] = await Promise.all([
@@ -493,7 +493,7 @@ export async function GET(req: NextRequest) {
           if (h.oldBridgeLink !== h.newBridgeLink) changeParts.push("Bridge link updated");
           if (h.oldBuyLink !== h.newBuyLink) changeParts.push("Buy link updated");
           const remarkNote = h.newRemarks && h.newRemarks !== h.oldRemarks ? h.newRemarks : "";
-          const summaryNote = [changeParts.join(" · "), remarkNote].filter(Boolean).join(" — ") || "Updated link configuration";
+          const summaryNote = [changeParts.join(" · "), remarkNote].filter(Boolean).join(" - ") || "Updated link configuration";
 
           linksUpdatedList.push({
             id: `linkhist-${h.id}`,

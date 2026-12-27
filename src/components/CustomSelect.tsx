@@ -224,11 +224,10 @@ export default function CustomSelect({
     <div
       ref={dropdownRef}
       style={portal ? dropdownStyle : undefined}
-      className={`${
-        portal
+      className={`${portal
           ? "bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-[#CBCBCB] dark:border-slate-700 flex flex-col animate-in fade-in zoom-in-95 duration-150 overflow-hidden text-slate-800 dark:text-slate-100"
           : `absolute z-50 mt-1.5 left-0 shadow-xl border border-[#CBCBCB] dark:border-slate-700 bg-white dark:bg-slate-900 py-1 max-h-64 overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150 text-slate-800 dark:text-slate-100 ${popupClassName}`
-      }`}
+        }`}
     >
       {/* Search Input Box */}
       {isSearchable && (
@@ -310,11 +309,10 @@ export default function CustomSelect({
                 <div
                   key={opt.value || idx}
                   onClick={() => handleSelect(opt.value)}
-                  className={`mx-1 my-0.5 px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-all flex items-center justify-between group ${
-                    isSelected
+                  className={`mx-1 my-0.5 px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-all flex items-center justify-between group ${isSelected
                       ? "bg-[#6D8196]/15 dark:bg-[#6D8196]/30 text-[#3D4F61] dark:text-sky-200 font-bold"
                       : "text-[#4A4A4A] dark:text-slate-200 hover:bg-[#FAF9F5] dark:hover:bg-slate-800/80 hover:text-[#1F2937] dark:hover:text-white"
-                  }`}
+                    }`}
                 >
                   <div className="truncate flex-1 min-w-0">{opt.label}</div>
                   {isSelected && <Check className="w-3.5 h-3.5 text-[#6D8196] dark:text-sky-400 shrink-0 ml-2" />}
@@ -323,7 +321,7 @@ export default function CustomSelect({
             })}
             {truncatedCount > 0 && (
               <div className="px-3 py-2 text-[11px] font-medium text-slate-400 dark:text-slate-500 text-center bg-slate-50/60 dark:bg-slate-900/60">
-                Showing {visibleOptions.length} of {filteredOptions.length} products — type to search all
+                Showing {visibleOptions.length} of {filteredOptions.length} products - type to search all
               </div>
             )}
           </>
@@ -351,13 +349,13 @@ export default function CustomSelect({
   const firstLabelStr = typeof firstOption?.label === "string" ? firstOption.label.trim().toLowerCase() : "";
   const isFilterActive = Boolean(
     highlightActive &&
-      value &&
-      value !== "ALL" &&
-      value !== "all" &&
-      firstOption &&
-      (firstOption.value === "" || firstOption.value === "ALL" || firstOption.value === "all") &&
-      firstLabelStr.startsWith("all") &&
-      value !== firstOption.value
+    value &&
+    value !== "ALL" &&
+    value !== "all" &&
+    firstOption &&
+    (firstOption.value === "" || firstOption.value === "ALL" || firstOption.value === "all") &&
+    firstLabelStr.startsWith("all") &&
+    value !== firstOption.value
   );
 
   return (
@@ -380,7 +378,7 @@ export default function CustomSelect({
           "w-full flex items-center justify-between transition-all cursor-pointer select-none text-left disabled:opacity-50 disabled:cursor-not-allowed",
           triggerClassName,
           isFilterActive &&
-            "border-[#6D8196]/75 dark:border-sky-500/50 bg-[#6D8196]/[0.07] dark:bg-sky-950/35 text-[#2E3F50] dark:text-sky-200",
+          "border-[#6D8196]/75 dark:border-sky-500/50 bg-[#6D8196]/[0.07] dark:bg-sky-950/35 text-[#2E3F50] dark:text-sky-200",
           isOpen && "ring-2 ring-[#6D8196]/25 border-[#6D8196]"
         )}
       >
@@ -394,9 +392,8 @@ export default function CustomSelect({
           )}
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-[#737373] dark:text-slate-400 shrink-0 ml-1.5 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-[#6D8196] dark:text-sky-400" : ""
-          }`}
+          className={`w-3.5 h-3.5 text-[#737373] dark:text-slate-400 shrink-0 ml-1.5 transition-transform duration-200 ${isOpen ? "rotate-180 text-[#6D8196] dark:text-sky-400" : ""
+            }`}
         />
       </button>
 

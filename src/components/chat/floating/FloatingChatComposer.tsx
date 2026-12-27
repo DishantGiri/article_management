@@ -11,7 +11,7 @@ interface FloatingChatComposerProps {
 }
 
 /**
- * Thin floating wrapper reusing the single shared ChatComposer — zero duplication.
+ * Thin floating wrapper reusing the single shared ChatComposer - zero duplication.
  */
 export default function FloatingChatComposer(props: FloatingChatComposerProps) {
   return <ChatComposer {...props} />;

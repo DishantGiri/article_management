@@ -50,10 +50,10 @@ function StepIndicator({ step }: { step: number }) {
             <div className="flex flex-col items-center gap-1">
               <div
                 className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold transition-all duration-300 ${done
-                    ? "bg-zinc-900 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10]"
-                    : active
-                      ? "bg-zinc-950 text-white ring-4 ring-zinc-200 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:ring-[#2A313B]"
-                      : "bg-zinc-100 text-zinc-400 border border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-500"
+                  ? "bg-zinc-900 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10]"
+                  : active
+                    ? "bg-zinc-950 text-white ring-4 ring-zinc-200 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:ring-[#2A313B]"
+                    : "bg-zinc-100 text-zinc-400 border border-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-500"
                   }`}
               >
                 {done ? (
@@ -262,11 +262,11 @@ export default function AddProductPage() {
       return;
     }
     if (nameCheckStatus.exists) {
-      toast(`Warning: ${nameCheckStatus.message}. Proceeding — the server will confirm.`, {
+      toast(`Warning: ${nameCheckStatus.message}. Proceeding - the server will confirm.`, {
         style: { background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d" },
         duration: 4000,
       });
-      // Don't return — let the server do final validation
+      // Don't return - let the server do final validation
     }
     const finalAffiliate = form.affiliateName.trim();
     if (!finalAffiliate) {
@@ -411,8 +411,8 @@ export default function AddProductPage() {
                         setSites([]);
                       }}
                       className={`relative p-4 rounded-xl border-2 text-left transition-all duration-200 ${form.categoryId === String(cat.id)
-                          ? "border-violet-500 bg-violet-50"
-                          : "border-gray-200 hover:border-violet-300 hover:bg-slate-50"
+                        ? "border-violet-500 bg-violet-50"
+                        : "border-gray-200 hover:border-violet-300 hover:bg-slate-50"
                         }`}
                     >
                       <div className="font-semibold text-gray-800 text-sm truncate">{cat.name}</div>
@@ -465,8 +465,8 @@ export default function AddProductPage() {
                       id={`btn-site-${site.id}`}
                       onClick={() => update("siteId", String(site.id))}
                       className={`w-full px-4 py-3 rounded-xl border-2 text-left flex items-center gap-3 transition-all duration-150 ${form.siteId === String(site.id)
-                          ? "border-violet-500 bg-violet-50"
-                          : "border-gray-200 hover:border-violet-300"
+                        ? "border-violet-500 bg-violet-50"
+                        : "border-gray-200 hover:border-violet-300"
                         }`}
                     >
                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${form.siteId === String(site.id) ? "bg-violet-500 text-white" : "bg-gray-100 text-gray-600"
@@ -521,15 +521,14 @@ export default function AddProductPage() {
                     value={form.name}
                     onChange={(e) => update("name", e.target.value)}
                     placeholder="e.g. Alpha Whey Protein"
-                    className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none transition ${
-                      form.name.trim().length > 0 && form.name.trim().length < 2
+                    className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none transition ${form.name.trim().length > 0 && form.name.trim().length < 2
                         ? "border-rose-400 focus:ring-2 focus:ring-rose-300"
                         : nameCheckStatus.exists
-                        ? "border-red-500 bg-red-50/30 text-red-900 focus:ring-2 focus:ring-red-400"
-                        : nameCheckStatus.exists === false && form.name.trim().length >= 2
-                        ? "border-emerald-500 focus:ring-2 focus:ring-emerald-400"
-                        : "border-gray-300 focus:ring-2 focus:ring-violet-400 focus:border-transparent"
-                    }`}
+                          ? "border-red-500 bg-red-50/30 text-red-900 focus:ring-2 focus:ring-red-400"
+                          : nameCheckStatus.exists === false && form.name.trim().length >= 2
+                            ? "border-emerald-500 focus:ring-2 focus:ring-emerald-400"
+                            : "border-gray-300 focus:ring-2 focus:ring-violet-400 focus:border-transparent"
+                      }`}
                   />
                   {nameCheckStatus.checking && (
                     <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs text-gray-400">
@@ -602,11 +601,10 @@ export default function AddProductPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Native Product</span>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                        form.isNative
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${form.isNative
                           ? "bg-zinc-950 text-white dark:bg-[#8EAAC4] dark:text-[#0B0D10]"
                           : "bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400"
-                      }`}
+                        }`}
                     >
                       {form.isNative ? "Native" : "Standard"}
                     </span>
@@ -621,17 +619,15 @@ export default function AddProductPage() {
                   role="switch"
                   aria-checked={form.isNative}
                   onClick={(e) => { e.stopPropagation(); update("isNative", !form.isNative); }}
-                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-zinc-950/30 dark:focus:ring-white/30 focus:ring-offset-2 ${
-                    form.isNative ? "bg-zinc-950 dark:bg-[#8EAAC4]" : "bg-zinc-300 dark:bg-[#2A313B]"
-                  }`}
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-zinc-950/30 dark:focus:ring-white/30 focus:ring-offset-2 ${form.isNative ? "bg-zinc-950 dark:bg-[#8EAAC4]" : "bg-zinc-300 dark:bg-[#2A313B]"
+                    }`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      form.isNative
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-sm ring-0 transition duration-200 ease-in-out ${form.isNative
                         ? "translate-x-5 bg-white dark:bg-zinc-950"
                         : "translate-x-0 bg-white dark:bg-zinc-300"
-                    }`}
+                      }`}
                   />
                 </button>
               </div>
@@ -661,11 +657,10 @@ export default function AddProductPage() {
                         key={opt.value}
                         type="button"
                         onClick={() => update("source", isSelected ? "" : opt.value)}
-                        className={`py-2.5 px-3 rounded-xl text-xs font-semibold border text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${
-                          isSelected
+                        className={`py-2.5 px-3 rounded-xl text-xs font-semibold border text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${isSelected
                             ? "bg-zinc-950 text-white border-zinc-950 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:border-[#8EAAC4] ring-2 ring-zinc-950/20 dark:ring-[#8EAAC4]/30 font-bold"
                             : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
-                        }`}
+                          }`}
                       >
                         {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                         <span>{opt.label}</span>
@@ -685,8 +680,8 @@ export default function AddProductPage() {
                   onChange={(e) => update("trendLink", e.target.value)}
                   placeholder="https://trends.google.com/..."
                   className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none transition ${fieldErrors.trendLink
-                      ? "border-rose-400 focus:ring-2 focus:ring-rose-400"
-                      : "border-gray-300 focus:ring-2 focus:ring-violet-400 focus:border-transparent"
+                    ? "border-rose-400 focus:ring-2 focus:ring-rose-400"
+                    : "border-gray-300 focus:ring-2 focus:ring-violet-400 focus:border-transparent"
                     }`}
                 />
                 {fieldErrors.trendLink && (
@@ -737,8 +732,8 @@ export default function AddProductPage() {
                     onChange={(e) => update("previewLink", e.target.value)}
                     placeholder="https://... (optional)"
                     className={`w-full px-4 py-2.5 rounded-xl border focus:outline-none transition ${fieldErrors.previewLink
-                        ? "border-rose-400 focus:ring-2 focus:ring-rose-400"
-                        : "border-gray-300 focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196]"
+                      ? "border-rose-400 focus:ring-2 focus:ring-rose-400"
+                      : "border-gray-300 focus:ring-2 focus:ring-[#6D8196]/20 focus:border-[#6D8196]"
                       }`}
                   />
                   {fieldErrors.previewLink && (

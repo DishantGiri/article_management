@@ -125,7 +125,7 @@ export default function GlobalSearchShortcut() {
         const topModal = overlaysWithSearch[overlaysWithSearch.length - 1];
         candidates = allSearchInputs.filter((input) => topModal.contains(input));
       } else if (visibleOverlays.length > 0) {
-        // Blocking modal without a search box is open — don't focus obscured page inputs behind backdrop
+        // Blocking modal without a search box is open - don't focus obscured page inputs behind backdrop
         return;
       } else {
         candidates = allSearchInputs;

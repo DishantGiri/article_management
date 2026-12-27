@@ -971,7 +971,7 @@ export default function AddProductModal({
         return r.name.trim().length >= 2 && bulkCheckResults[origIdx]?.isUncertain;
       }).length;
       if (uncertainCount > 0) {
-        toast(`Warning: ${uncertainCount} product(s) may already exist on target sites. Proceeding anyway — the server will confirm.`, {
+        toast(`Warning: ${uncertainCount} product(s) may already exist on target sites. Proceeding anyway - the server will confirm.`, {
           icon: undefined,
           style: { background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d" },
           duration: 4000,
@@ -1069,8 +1069,8 @@ export default function AddProductModal({
             singleSiteId: isProductResearcherRole
               ? null
               : distributeToAllSites
-              ? null
-              : (selectedSingleSiteId || (activeSites[0]?.id ?? null)),
+                ? null
+                : (selectedSingleSiteId || (activeSites[0]?.id ?? null)),
             distributeToAllSites,
             addedById: session?.user?.id || 1,
             isProductResearch: isProductResearcherRole,
@@ -1120,7 +1120,7 @@ export default function AddProductModal({
 
     // 2. A "may already exist" warning is used only for uncertain matches, and then the add can continue.
     if (singleCheckStatus.isUncertain) {
-      toast(`Warning: ${singleCheckStatus.message}. Proceeding — the server will confirm.`, {
+      toast(`Warning: ${singleCheckStatus.message}. Proceeding - the server will confirm.`, {
         style: { background: "#fef3c7", color: "#92400e", border: "1px solid #fcd34d" },
         duration: 4000,
       });
@@ -1175,8 +1175,8 @@ export default function AddProductModal({
           singleSiteId: isProductResearcherRole
             ? null
             : distributeToAllSites
-            ? null
-            : (selectedSingleSiteId || (activeSites[0]?.id ?? null)),
+              ? null
+              : (selectedSingleSiteId || (activeSites[0]?.id ?? null)),
           distributeToAllSites,
           isNative: Boolean(form.isNative),
           productCategory: form.category.trim() || null,
@@ -1478,18 +1478,16 @@ export default function AddProductModal({
                                     isSelected ? [...prev, site.id] : prev.filter((id) => id !== site.id)
                                   );
                                 }}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
-                                  isSelected
+                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${isSelected
                                     ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-400 dark:border-blue-700 font-bold shadow-2xs"
                                     : "bg-white dark:bg-[#0b1120] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-300 opacity-70"
-                                }`}
+                                  }`}
                               >
                                 <div
-                                  className={`w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px] ${
-                                    isSelected
+                                  className={`w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px] ${isSelected
                                       ? "bg-blue-600 border-blue-600 text-white"
                                       : "border-slate-300 dark:border-slate-600 bg-transparent text-transparent"
-                                  }`}
+                                    }`}
                                 >
                                   ✓
                                 </div>
@@ -1531,16 +1529,15 @@ export default function AddProductModal({
                               hasOnlyDuplicates
                                 ? `All ${duplicateRowsCount} product(s) already exist in database`
                                 : duplicateRowsCount > 0
-                                ? `Add ${availableRowsCount} new product(s) and skip ${duplicateRowsCount} duplicate(s)`
-                                : undefined
+                                  ? `Add ${availableRowsCount} new product(s) and skip ${duplicateRowsCount} duplicate(s)`
+                                  : undefined
                             }
-                            className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
-                              hasOnlyDuplicates
+                            className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${hasOnlyDuplicates
                                 ? "bg-rose-600/80 text-white cursor-not-allowed opacity-80 shadow-xs"
                                 : isAddDisabled
-                                ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
-                                : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
-                            }`}
+                                  ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
+                                  : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
+                              }`}
                           >
                             {submitting ? (
                               "Saving Products..."
@@ -1620,7 +1617,7 @@ export default function AddProductModal({
 
                   {/* Control Center: Side-by-Side Direct Paste & Batch Fill */}
                   <div className="grid grid-cols-2 gap-3 shrink-0">
-                    {/* LEFT — Direct Paste Box */}
+                    {/* LEFT - Direct Paste Box */}
                     <div className="bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col shadow-xs">
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 tracking-wide">
@@ -1682,7 +1679,7 @@ export default function AddProductModal({
                       </div>
                     </div>
 
-                    {/* RIGHT — Fill All Rows */}
+                    {/* RIGHT - Fill All Rows */}
                     <div className="bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col shadow-xs">
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
@@ -1825,11 +1822,10 @@ export default function AddProductModal({
                             Target Websites / Site Select
                           </span>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                              activeSites.length === 0
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${activeSites.length === 0
                                 ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-300 dark:border-slate-700"
                                 : "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800"
-                            }`}
+                              }`}
                           >
                             {activeSites.length} of {previewSites.length} Sites Selected
                           </span>
@@ -1882,18 +1878,16 @@ export default function AddProductModal({
                                     isSelected ? [...prev, site.id] : prev.filter((id) => id !== site.id)
                                   );
                                 }}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
-                                  isSelected
+                                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${isSelected
                                     ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-400 dark:border-blue-700 font-bold shadow-2xs"
                                     : "bg-white dark:bg-[#0b1120] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 opacity-70"
-                                }`}
+                                  }`}
                               >
                                 <div
-                                  className={`w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px] ${
-                                    isSelected
+                                  className={`w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px] ${isSelected
                                       ? "bg-blue-600 border-blue-600 text-white"
                                       : "border-slate-300 dark:border-slate-600 bg-transparent text-transparent"
-                                  }`}
+                                    }`}
                                 >
                                   ✓
                                 </div>
@@ -1987,17 +1981,16 @@ export default function AddProductModal({
                                       value={row.name}
                                       onChange={(e) => updateSpreadsheetRow(idx, "name", e.target.value)}
                                       placeholder={`Product name *`}
-                                      className={`w-full px-2 py-1.5 text-xs font-semibold rounded-lg focus:outline-none transition-colors ${
-                                        isDuplicate
+                                      className={`w-full px-2 py-1.5 text-xs font-semibold rounded-lg focus:outline-none transition-colors ${isDuplicate
                                           ? "border-2 border-rose-500 bg-rose-50/50 text-rose-900 focus:border-rose-600 dark:bg-rose-950/40 dark:border-rose-700 dark:text-rose-200"
                                           : (rowErrors?.name || (row.name.trim().length > 0 && row.name.trim().length < 2))
-                                          ? "border border-rose-400 bg-rose-50/40 text-rose-900 focus:border-rose-500 dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-200"
-                                          : rowResult?.isUncertain
-                                          ? "border border-amber-400 bg-amber-50/30 text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200"
-                                          : rowResult?.exists === false && row.name.trim().length >= 2
-                                          ? "border border-emerald-400/80 bg-emerald-50/20 text-emerald-900 focus:border-emerald-500 dark:bg-emerald-950/20 dark:border-emerald-700/60 dark:text-emerald-200"
-                                          : "text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:bg-white dark:focus:bg-[#162238]"
-                                      }`}
+                                            ? "border border-rose-400 bg-rose-50/40 text-rose-900 focus:border-rose-500 dark:bg-rose-950/30 dark:border-rose-800 dark:text-rose-200"
+                                            : rowResult?.isUncertain
+                                              ? "border border-amber-400 bg-amber-50/30 text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200"
+                                              : rowResult?.exists === false && row.name.trim().length >= 2
+                                                ? "border border-emerald-400/80 bg-emerald-50/20 text-emerald-900 focus:border-emerald-500 dark:bg-emerald-950/20 dark:border-emerald-700/60 dark:text-emerald-200"
+                                                : "text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:bg-white dark:focus:bg-[#162238]"
+                                        }`}
                                     />
                                   </div>
                                   {/* When a product already exists, show only the duplicate notification, with who added it and where. The inline text should not be truncated. */}
@@ -2136,11 +2129,10 @@ export default function AddProductModal({
                                     searchPlaceholder="Search product type..."
                                     portal={true}
                                     className="w-full"
-                                    triggerClassName={`w-full px-2 py-1.5 rounded-lg text-xs font-medium focus:outline-none transition-colors ${
-                                      rowErrors?.productType
+                                    triggerClassName={`w-full px-2 py-1.5 rounded-lg text-xs font-medium focus:outline-none transition-colors ${rowErrors?.productType
                                         ? "bg-rose-50/40 dark:bg-rose-950/30 border border-rose-500 dark:border-rose-700 text-rose-900 dark:text-rose-200"
                                         : "bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 hover:border-blue-500 text-slate-800 dark:text-slate-200"
-                                    }`}
+                                      }`}
                                     options={categories.map((c) => ({ value: c.name, label: c.name }))}
                                   />
                                   {rowErrors?.productType && (
@@ -2158,11 +2150,10 @@ export default function AddProductModal({
                                     searchPlaceholder="Search category..."
                                     portal={true}
                                     className="w-full"
-                                    triggerClassName={`w-full px-2 py-1.5 rounded-lg text-xs font-medium focus:outline-none transition-colors ${
-                                      rowErrors?.category
+                                    triggerClassName={`w-full px-2 py-1.5 rounded-lg text-xs font-medium focus:outline-none transition-colors ${rowErrors?.category
                                         ? "bg-rose-50/40 dark:bg-rose-950/30 border border-rose-500 dark:border-rose-700 text-rose-900 dark:text-rose-200"
                                         : "bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 hover:border-blue-500 text-slate-800 dark:text-slate-200"
-                                    }`}
+                                      }`}
                                     options={productCategories.map((c) => ({ value: c.name, label: c.name }))}
                                   />
                                   {rowErrors?.category && (
@@ -2221,11 +2212,10 @@ export default function AddProductModal({
                                     portal={true}
                                     minWidth={120}
                                     className="w-full"
-                                    triggerClassName={`w-full px-2 py-1.5 text-xs font-semibold rounded-lg ${
-                                      rowErrors?.trendLevel
+                                    triggerClassName={`w-full px-2 py-1.5 text-xs font-semibold rounded-lg ${rowErrors?.trendLevel
                                         ? "bg-rose-50/40 dark:bg-rose-950/30 border border-rose-500 text-rose-900"
                                         : "text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 hover:border-blue-500"
-                                    }`}
+                                      }`}
                                     options={[
                                       { value: "HIGH", label: "High" },
                                       { value: "MODERATE", label: "Moderate" },
@@ -2243,8 +2233,8 @@ export default function AddProductModal({
                                     type="button"
                                     onClick={() => updateSpreadsheetRow(idx, "isNative", !row.isNative)}
                                     className={`px-2 py-1 rounded-md text-[10px] font-bold transition cursor-pointer border w-full flex items-center justify-center gap-1 ${row.isNative
-                                        ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                                        : "bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+                                      ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                      : "bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
                                       }`}
                                     title={row.isNative ? "Native Product (Click to toggle)" : "Standard Product (Click to toggle)"}
                                   >
@@ -2257,11 +2247,10 @@ export default function AddProductModal({
                                     value={row.trendLink}
                                     onChange={(e) => updateSpreadsheetRow(idx, "trendLink", e.target.value)}
                                     placeholder="https://... (optional)"
-                                    className={`w-full px-2 py-1.5 text-xs font-mono rounded-lg focus:outline-none ${
-                                      rowErrors?.trendLink
+                                    className={`w-full px-2 py-1.5 text-xs font-mono rounded-lg focus:outline-none ${rowErrors?.trendLink
                                         ? "border border-rose-500 bg-rose-50/40 text-rose-900 dark:bg-rose-950/30"
                                         : "text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:bg-white dark:focus:bg-[#162238]"
-                                    }`}
+                                      }`}
                                   />
                                   {rowErrors?.trendLink && (
                                     <span className="text-[10px] font-semibold text-rose-500 mt-0.5 block leading-tight px-0.5 animate-fadeIn">
@@ -2275,11 +2264,10 @@ export default function AddProductModal({
                                     value={row.previewLink}
                                     onChange={(e) => updateSpreadsheetRow(idx, "previewLink", e.target.value)}
                                     placeholder="https://... (optional)"
-                                    className={`w-full px-2 py-1.5 text-xs font-mono rounded-lg focus:outline-none ${
-                                      rowErrors?.previewLink
+                                    className={`w-full px-2 py-1.5 text-xs font-mono rounded-lg focus:outline-none ${rowErrors?.previewLink
                                         ? "border border-rose-500 bg-rose-50/40 text-rose-900 dark:bg-rose-950/30"
                                         : "text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#131d31] border border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:bg-white dark:focus:bg-[#162238]"
-                                    }`}
+                                      }`}
                                   />
                                   {rowErrors?.previewLink && (
                                     <span className="text-[10px] font-semibold text-rose-500 mt-0.5 block leading-tight px-0.5 animate-fadeIn">
@@ -2357,16 +2345,15 @@ export default function AddProductModal({
                             hasOnlyDuplicates
                               ? `All ${duplicateRowsCount} product(s) already exist in database`
                               : duplicateRowsCount > 0
-                              ? `Add ${availableRowsCount} new product(s) and skip ${duplicateRowsCount} duplicate(s)`
-                              : undefined
+                                ? `Add ${availableRowsCount} new product(s) and skip ${duplicateRowsCount} duplicate(s)`
+                                : undefined
                           }
-                          className={`py-2.5 px-6 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
-                            hasOnlyDuplicates
+                          className={`py-2.5 px-6 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${hasOnlyDuplicates
                               ? "bg-rose-600/80 text-white cursor-not-allowed opacity-80 shadow-xs"
                               : isNextDisabled
-                              ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
-                              : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
-                          }`}
+                                ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
+                                : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
+                            }`}
                         >
                           {submitting ? (
                             "Adding Products..."
@@ -2462,7 +2449,7 @@ export default function AddProductModal({
                             Site Assignment Mode
                           </span>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                            In Product Research, add as 1 product — Linkers can publish to other sites later.
+                            In Product Research, add as 1 product - Linkers can publish to other sites later.
                           </p>
                         </div>
                       </div>
@@ -2471,11 +2458,10 @@ export default function AddProductModal({
                         <button
                           type="button"
                           onClick={() => setDistributeToAllSites(false)}
-                          className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
-                            !distributeToAllSites
+                          className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${!distributeToAllSites
                               ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500/40 text-blue-950 dark:text-white"
                               : "bg-white dark:bg-[#0b1120] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold">No Site (Product Research)</span>
@@ -2491,11 +2477,10 @@ export default function AddProductModal({
                         <button
                           type="button"
                           onClick={() => setDistributeToAllSites(true)}
-                          className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
-                            distributeToAllSites
+                          className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${distributeToAllSites
                               ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500/40 text-blue-950 dark:text-white"
                               : "bg-white dark:bg-[#0b1120] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold">Distribute to All Sites</span>
@@ -2634,19 +2619,18 @@ export default function AddProductModal({
                           disabled={isSingleDisabled}
                           onClick={handleSubmit}
                           title={isDuplicate ? "This product already exists. Please rename to continue." : undefined}
-                          className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
-                            isDuplicate
+                          className={`flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${isDuplicate
                               ? "bg-rose-600/80 text-white cursor-not-allowed opacity-80 shadow-xs"
                               : isSingleDisabled
-                              ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
-                              : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
-                          }`}
+                                ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
+                                : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
+                            }`}
                         >
                           {submitting
                             ? "Saving..."
                             : isDuplicate
-                            ? "Blocked: Product Already Exists"
-                            : `Add Product to ${activeSites.length} Site${activeSites.length !== 1 ? "s" : ""}`}
+                              ? "Blocked: Product Already Exists"
+                              : `Add Product to ${activeSites.length} Site${activeSites.length !== 1 ? "s" : ""}`}
                         </button>
                       );
                     })()}
@@ -2701,12 +2685,12 @@ export default function AddProductModal({
                           onChange={(e) => update("name", e.target.value)}
                           placeholder="e.g. Alpha Whey Protein"
                           className={`w-full px-3.5 py-2.5 bg-white dark:bg-[#0b1120] border rounded-xl text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all shadow-xs ${form.name.trim().length > 0 && form.name.trim().length < 2
-                              ? "border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30"
-                              : singleCheckStatus.exists
-                                ? "border-rose-500 bg-rose-50/20 text-rose-900 dark:text-rose-200 focus:border-rose-600 focus:ring-1 focus:ring-rose-500/30"
-                                : singleCheckStatus.exists === false && form.name.trim().length >= 2
-                                  ? "border-emerald-500 bg-emerald-50/20 text-emerald-900 dark:text-emerald-200 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500/30"
-                                  : "border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                            ? "border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30"
+                            : singleCheckStatus.exists
+                              ? "border-rose-500 bg-rose-50/20 text-rose-900 dark:text-rose-200 focus:border-rose-600 focus:ring-1 focus:ring-rose-500/30"
+                              : singleCheckStatus.exists === false && form.name.trim().length >= 2
+                                ? "border-emerald-500 bg-emerald-50/20 text-emerald-900 dark:text-emerald-200 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500/30"
+                                : "border-slate-200 dark:border-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
                             }`}
                         />
                         {singleCheckStatus.checking && (
@@ -2877,8 +2861,8 @@ export default function AddProductModal({
                         </span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${form.isNative
-                              ? "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
-                              : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
+                            ? "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                            : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
                             }`}
                         >
                           {form.isNative ? "Native" : "Standard"}
@@ -2932,8 +2916,8 @@ export default function AddProductModal({
                             type="button"
                             onClick={() => update("source", isSelected ? "" : opt.value)}
                             className={`py-2 px-3 rounded-xl text-xs font-semibold border text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${isSelected
-                                ? "bg-zinc-900 text-white border-zinc-900 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:border-[#8EAAC4] ring-2 ring-zinc-900/20 dark:ring-[#8EAAC4]/30 font-bold"
-                                : "bg-white dark:bg-[#0b1120] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900/60"
+                              ? "bg-zinc-900 text-white border-zinc-900 dark:bg-[#8EAAC4] dark:text-[#0B0D10] dark:border-[#8EAAC4] ring-2 ring-zinc-900/20 dark:ring-[#8EAAC4]/30 font-bold"
+                              : "bg-white dark:bg-[#0b1120] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900/60"
                               }`}
                           >
                             {isSelected && <Check className="w-3 h-3 shrink-0" />}
@@ -2975,11 +2959,10 @@ export default function AddProductModal({
                         searchable={true}
                         searchPlaceholder="Search product type..."
                         className="w-full"
-                        triggerClassName={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium focus:outline-none transition-colors ${
-                          fieldErrors.productType
+                        triggerClassName={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium focus:outline-none transition-colors ${fieldErrors.productType
                             ? "bg-rose-50/40 border border-rose-500 text-rose-900 dark:bg-rose-950/30 dark:border-rose-700 dark:text-rose-200"
                             : "bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 hover:border-blue-500 text-slate-800 dark:text-slate-200"
-                        }`}
+                          }`}
                         options={categories.map((c) => ({ value: c.name, label: c.name }))}
                       />
                       {fieldErrors.productType && (
@@ -3000,11 +2983,10 @@ export default function AddProductModal({
                         searchable={true}
                         searchPlaceholder="Search category..."
                         className="w-full"
-                        triggerClassName={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium focus:outline-none transition-colors ${
-                          fieldErrors.category
+                        triggerClassName={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium focus:outline-none transition-colors ${fieldErrors.category
                             ? "bg-rose-50/40 border border-rose-500 text-rose-900 dark:bg-rose-950/30 dark:border-rose-700 dark:text-rose-200"
                             : "bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 hover:border-blue-500 text-slate-800 dark:text-slate-200"
-                        }`}
+                          }`}
                         options={productCategories.map((c) => ({ value: c.name, label: c.name }))}
                       />
                       {fieldErrors.category && (
@@ -3067,11 +3049,10 @@ export default function AddProductModal({
                         value={form.trendLevel}
                         onChange={(val) => update("trendLevel", val)}
                         placeholder="Select Trend Level..."
-                        triggerClassName={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium focus:outline-none transition-colors ${
-                          fieldErrors.trendLevel
+                        triggerClassName={`w-full px-3.5 py-2.5 rounded-xl text-xs font-medium focus:outline-none transition-colors ${fieldErrors.trendLevel
                             ? "bg-rose-50/40 border border-rose-500 text-rose-900 dark:bg-rose-950/30 dark:border-rose-700 dark:text-rose-200"
                             : "bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 hover:border-blue-500 text-slate-800 dark:text-slate-200"
-                        }`}
+                          }`}
                         options={[
                           { value: "HIGH", label: "High Trend" },
                           { value: "MODERATE", label: "Moderate Trend" },
@@ -3184,16 +3165,14 @@ export default function AddProductModal({
                                   isSelected ? [...prev, site.id] : prev.filter((id) => id !== site.id)
                                 );
                               }}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
-                                isSelected
+                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${isSelected
                                   ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-400 dark:border-blue-700 font-bold"
                                   : "bg-white dark:bg-[#0b1120] text-slate-500 border-slate-200 dark:border-slate-800 opacity-60"
-                              }`}
+                                }`}
                             >
                               <div
-                                className={`w-3 h-3 rounded flex items-center justify-center border text-[8px] ${
-                                  isSelected ? "bg-blue-600 border-blue-600 text-white" : "border-slate-300 dark:border-slate-700"
-                                }`}
+                                className={`w-3 h-3 rounded flex items-center justify-center border text-[8px] ${isSelected ? "bg-blue-600 border-blue-600 text-white" : "border-slate-300 dark:border-slate-700"
+                                  }`}
                               >
                                 {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                               </div>
@@ -3226,19 +3205,18 @@ export default function AddProductModal({
                           disabled={isSingleDisabled || submitting}
                           onClick={handleSubmit}
                           title={isDuplicate ? "This product already exists. Please rename to continue." : undefined}
-                          className={`w-full sm:flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${
-                            isDuplicate
+                          className={`w-full sm:flex-1 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 ${isDuplicate
                               ? "bg-rose-600/80 text-white cursor-not-allowed opacity-80 shadow-xs"
                               : isSingleDisabled || submitting
-                              ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
-                              : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
-                          }`}
+                                ? "bg-blue-600 text-white opacity-40 cursor-not-allowed"
+                                : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white shadow-lg shadow-blue-600/20 cursor-pointer"
+                            }`}
                         >
                           {submitting
                             ? "Adding Product..."
                             : isDuplicate
-                            ? "Blocked: Product Already Exists"
-                            : "Add Product"}
+                              ? "Blocked: Product Already Exists"
+                              : "Add Product"}
                         </button>
                       );
                     })()}
@@ -3277,11 +3255,11 @@ export default function AddProductModal({
           product={
             directEditProduct.productId
               ? {
-                  id: directEditProduct.productId,
-                  name: directEditProduct.productName,
-                  siteId: "",
-                  categoryId: "",
-                }
+                id: directEditProduct.productId,
+                name: directEditProduct.productName,
+                siteId: "",
+                categoryId: "",
+              }
               : null
           }
           spreadsheetRowData={directEditProduct.spreadsheetRowData}

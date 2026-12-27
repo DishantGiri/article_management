@@ -139,16 +139,16 @@ function CompactCalendarDay({
         isToday && isSaturday && "bg-red-600 text-white shadow-xs",
         isToday && !isSaturday && "bg-[#6D8196] text-white shadow-xs",
         !isToday &&
-          isSaturday &&
-          "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-900/70",
+        isSaturday &&
+        "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400 border border-red-200 dark:border-red-900/70",
         !isToday &&
-          !isSaturday &&
-          isActive &&
-          "bg-[#6D8196]/15 text-[#4A5B6E] dark:bg-[#6D8196]/25 dark:text-slate-100 border border-[#6D8196]/30",
+        !isSaturday &&
+        isActive &&
+        "bg-[#6D8196]/15 text-[#4A5B6E] dark:bg-[#6D8196]/25 dark:text-slate-100 border border-[#6D8196]/30",
         !isToday &&
-          !isSaturday &&
-          !isActive &&
-          "text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70"
+        !isSaturday &&
+        !isActive &&
+        "text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70"
       )}
     >
       <span className="text-sm font-extrabold leading-none">{bsDay}</span>
@@ -279,166 +279,166 @@ export function Calendar<TDay extends CalendarGridDay = CalendarGridDay>({
 
                 {/* Day Tiles Grid */}
                 <div className="grid grid-cols-7 auto-rows-fr gap-2 sm:gap-2.5">
-              {paddingDays.map((_, i) => (
-                <div
-                  key={`pad-${i}`}
-                  className="min-h-[112px] sm:min-h-[126px] rounded-xl border border-dashed border-slate-200/70 dark:border-zinc-800/70 bg-slate-50/40 dark:bg-zinc-900/30 opacity-50 select-none"
-                />
-              ))}
+                  {paddingDays.map((_, i) => (
+                    <div
+                      key={`pad-${i}`}
+                      className="min-h-[112px] sm:min-h-[126px] rounded-xl border border-dashed border-slate-200/70 dark:border-zinc-800/70 bg-slate-50/40 dark:bg-zinc-900/30 opacity-50 select-none"
+                    />
+                  ))}
 
-              {days.map((day) => {
-                const hasActivities = day.activities.length > 0;
-                const isWork = day.isWorkingDay;
-                const isPast = day.isPast || day.isToday;
-                const isSaturday = day.dayOfWeek === 6;
-                const primaryDisplayDay = isAdMode
-                  ? day.dayNumber
-                  : (day.bsDay ?? day.dayNumber);
-                const secondaryDisplayLabel = isAdMode
-                  ? (day.bsDay && day.bsMonthName
-                      ? `${day.bsMonthName} ${day.bsDay}`
-                      : day.bsDate || "")
-                  : (day.adShortLabel ?? String(day.dayNumber));
+                  {days.map((day) => {
+                    const hasActivities = day.activities.length > 0;
+                    const isWork = day.isWorkingDay;
+                    const isPast = day.isPast || day.isToday;
+                    const isSaturday = day.dayOfWeek === 6;
+                    const primaryDisplayDay = isAdMode
+                      ? day.dayNumber
+                      : (day.bsDay ?? day.dayNumber);
+                    const secondaryDisplayLabel = isAdMode
+                      ? (day.bsDay && day.bsMonthName
+                        ? `${day.bsMonthName} ${day.bsDay}`
+                        : day.bsDate || "")
+                      : (day.adShortLabel ?? String(day.dayNumber));
 
-                return (
-                  <button
-                    type="button"
-                    key={day.date}
-                    onClick={() => onSelectDay?.(day)}
-                    className={cn(
-                      "min-h-[112px] sm:min-h-[126px] p-2.5 rounded-xl border text-left transition-all duration-150 relative flex flex-col justify-between cursor-pointer group/day",
-                      isSaturday
-                        ? day.isToday
-                          ? "bg-red-50 dark:bg-red-950/40 border-red-500 shadow-xs ring-1 ring-red-400/40"
-                          : "bg-red-50/75 dark:bg-red-950/25 border-red-200/90 dark:border-red-900/60 hover:border-red-400 dark:hover:border-red-700 hover:bg-red-50 dark:hover:bg-red-950/35"
-                        : day.isToday
-                          ? "bg-[#6D8196]/10 dark:bg-[#6D8196]/20 border-[#6D8196] shadow-xs ring-1 ring-[#6D8196]/30"
-                          : isPast && isWork
-                            ? "bg-white dark:bg-zinc-900 border-slate-200/90 dark:border-zinc-800 hover:border-[#6D8196]/70 hover:shadow-xs"
-                            : isPast && !isWork
-                              ? "bg-white/80 dark:bg-zinc-900/70 border-slate-200/70 dark:border-zinc-800/80 hover:border-amber-300 dark:hover:border-amber-900/60"
-                              : "bg-white/60 dark:bg-zinc-900/40 border-slate-200/60 dark:border-zinc-800/60 hover:border-[#6D8196]/50"
-                    )}
-                  >
-                    {/* Day Header Row: Big Primary Date + Small Secondary Date + Status Dot */}
-                    <div className="flex items-start justify-between gap-1 w-full">
-                      <div className="flex flex-col items-start min-w-0">
-                        <div className="flex items-baseline gap-1">
-                          <span
-                            className={cn(
-                              "text-lg sm:text-xl font-extrabold rounded-lg px-2 py-0.5 leading-none transition-colors",
-                              isSaturday
-                                ? day.isToday
-                                  ? "bg-red-600 text-white shadow-2xs"
-                                  : "text-red-600 dark:text-red-400 group-hover/day:text-red-700 dark:group-hover/day:text-red-300"
-                                : day.isToday
-                                  ? "bg-[#6D8196] text-white shadow-2xs"
-                                  : "text-[#4A4A4A] group-hover/day:text-slate-950 dark:text-zinc-100 dark:group-hover/day:text-white"
-                            )}
-                          >
-                            {primaryDisplayDay}
-                          </span>
-                          {!isAdMode && day.bsDay === 1 && day.bsMonthName && (
-                            <span
-                              className={cn(
-                                "text-[9px] font-bold uppercase truncate",
-                                isSaturday
-                                  ? "text-red-500 dark:text-red-400"
-                                  : "text-[#6D8196] dark:text-slate-300"
-                              )}
-                            >
-                              {day.bsMonthName.slice(0, 3)}
-                            </span>
-                          )}
-                        </div>
-                        <span
-                          className={cn(
-                            "text-[10px] font-semibold px-1 mt-1 leading-none truncate max-w-full",
-                            isSaturday
-                              ? "text-red-500/85 dark:text-red-400/85"
-                              : "text-slate-400 dark:text-zinc-500"
-                          )}
-                        >
-                          {secondaryDisplayLabel}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1 pt-1 shrink-0">
-                        {isSaturday ? (
-                          <span
-                            className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-200 dark:ring-red-900"
-                            title="Saturday — Weekly Holiday"
-                          />
-                        ) : isPast ? (
-                          isWork ? (
-                            <span
-                              className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900"
-                              title={`${day.activityCount} work activities recorded`}
-                            />
-                          ) : (
-                            <span
-                              className="w-2 h-2 rounded-full bg-amber-500/80 ring-2 ring-amber-100 dark:ring-amber-950"
-                              title="No work activity recorded"
-                            />
-                          )
-                        ) : (
-                          <span
-                            className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-zinc-700"
-                            title="Upcoming date"
-                          />
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Day Activity Preview */}
-                    <div className="my-1.5 space-y-1 overflow-hidden w-full">
-                      {isSaturday && (
-                        <div className="flex items-center gap-1">
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 inline-flex items-center">
-                            Holiday
-                          </span>
-                        </div>
-                      )}
-                      {hasActivities ? (
-                        <>
-                          <div className="flex items-center gap-1">
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#6D8196]/10 dark:bg-[#6D8196]/25 text-[#4A5B6E] dark:text-slate-200 border border-[#6D8196]/20 truncate inline-flex items-center gap-1">
-                              <CheckCircle2 className="w-2.5 h-2.5 shrink-0 text-[#6D8196]" />
-                              {day.activityCount} action{day.activityCount > 1 ? "s" : ""}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-600 dark:text-zinc-400 font-medium truncate">
-                            {day.activities[0].title}
-                          </p>
-                          {day.activities.length > 1 && (
-                            <p className="text-[9px] text-slate-400 dark:text-zinc-500 font-semibold truncate">
-                              +{day.activities.length - 1} more
-                            </p>
-                          )}
-                        </>
-                      ) : !isSaturday && isPast ? (
-                        <p className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-medium italic">
-                          No activity
-                        </p>
-                      ) : null}
-                    </div>
-
-                    {/* Hover Footer */}
-                    <div className="text-[10px] font-semibold opacity-0 group-hover/day:opacity-100 transition flex items-center justify-end w-full">
-                      <span
+                    return (
+                      <button
+                        type="button"
+                        key={day.date}
+                        onClick={() => onSelectDay?.(day)}
                         className={cn(
-                          "font-bold flex items-center gap-0.5",
+                          "min-h-[112px] sm:min-h-[126px] p-2.5 rounded-xl border text-left transition-all duration-150 relative flex flex-col justify-between cursor-pointer group/day",
                           isSaturday
-                            ? "text-red-600 dark:text-red-400"
-                            : "text-[#6D8196] dark:text-slate-300"
+                            ? day.isToday
+                              ? "bg-red-50 dark:bg-red-950/40 border-red-500 shadow-xs ring-1 ring-red-400/40"
+                              : "bg-red-50/75 dark:bg-red-950/25 border-red-200/90 dark:border-red-900/60 hover:border-red-400 dark:hover:border-red-700 hover:bg-red-50 dark:hover:bg-red-950/35"
+                            : day.isToday
+                              ? "bg-[#6D8196]/10 dark:bg-[#6D8196]/20 border-[#6D8196] shadow-xs ring-1 ring-[#6D8196]/30"
+                              : isPast && isWork
+                                ? "bg-white dark:bg-zinc-900 border-slate-200/90 dark:border-zinc-800 hover:border-[#6D8196]/70 hover:shadow-xs"
+                                : isPast && !isWork
+                                  ? "bg-white/80 dark:bg-zinc-900/70 border-slate-200/70 dark:border-zinc-800/80 hover:border-amber-300 dark:hover:border-amber-900/60"
+                                  : "bg-white/60 dark:bg-zinc-900/40 border-slate-200/60 dark:border-zinc-800/60 hover:border-[#6D8196]/50"
                         )}
                       >
-                        Inspect <ArrowRight className="w-2.5 h-2.5" />
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+                        {/* Day Header Row: Big Primary Date + Small Secondary Date + Status Dot */}
+                        <div className="flex items-start justify-between gap-1 w-full">
+                          <div className="flex flex-col items-start min-w-0">
+                            <div className="flex items-baseline gap-1">
+                              <span
+                                className={cn(
+                                  "text-lg sm:text-xl font-extrabold rounded-lg px-2 py-0.5 leading-none transition-colors",
+                                  isSaturday
+                                    ? day.isToday
+                                      ? "bg-red-600 text-white shadow-2xs"
+                                      : "text-red-600 dark:text-red-400 group-hover/day:text-red-700 dark:group-hover/day:text-red-300"
+                                    : day.isToday
+                                      ? "bg-[#6D8196] text-white shadow-2xs"
+                                      : "text-[#4A4A4A] group-hover/day:text-slate-950 dark:text-zinc-100 dark:group-hover/day:text-white"
+                                )}
+                              >
+                                {primaryDisplayDay}
+                              </span>
+                              {!isAdMode && day.bsDay === 1 && day.bsMonthName && (
+                                <span
+                                  className={cn(
+                                    "text-[9px] font-bold uppercase truncate",
+                                    isSaturday
+                                      ? "text-red-500 dark:text-red-400"
+                                      : "text-[#6D8196] dark:text-slate-300"
+                                  )}
+                                >
+                                  {day.bsMonthName.slice(0, 3)}
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={cn(
+                                "text-[10px] font-semibold px-1 mt-1 leading-none truncate max-w-full",
+                                isSaturday
+                                  ? "text-red-500/85 dark:text-red-400/85"
+                                  : "text-slate-400 dark:text-zinc-500"
+                              )}
+                            >
+                              {secondaryDisplayLabel}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1 pt-1 shrink-0">
+                            {isSaturday ? (
+                              <span
+                                className="w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-red-200 dark:ring-red-900"
+                                title="Saturday - Weekly Holiday"
+                              />
+                            ) : isPast ? (
+                              isWork ? (
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900"
+                                  title={`${day.activityCount} work activities recorded`}
+                                />
+                              ) : (
+                                <span
+                                  className="w-2 h-2 rounded-full bg-amber-500/80 ring-2 ring-amber-100 dark:ring-amber-950"
+                                  title="No work activity recorded"
+                                />
+                              )
+                            ) : (
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-zinc-700"
+                                title="Upcoming date"
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Day Activity Preview */}
+                        <div className="my-1.5 space-y-1 overflow-hidden w-full">
+                          {isSaturday && (
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 inline-flex items-center">
+                                Holiday
+                              </span>
+                            </div>
+                          )}
+                          {hasActivities ? (
+                            <>
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#6D8196]/10 dark:bg-[#6D8196]/25 text-[#4A5B6E] dark:text-slate-200 border border-[#6D8196]/20 truncate inline-flex items-center gap-1">
+                                  <CheckCircle2 className="w-2.5 h-2.5 shrink-0 text-[#6D8196]" />
+                                  {day.activityCount} action{day.activityCount > 1 ? "s" : ""}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-600 dark:text-zinc-400 font-medium truncate">
+                                {day.activities[0].title}
+                              </p>
+                              {day.activities.length > 1 && (
+                                <p className="text-[9px] text-slate-400 dark:text-zinc-500 font-semibold truncate">
+                                  +{day.activities.length - 1} more
+                                </p>
+                              )}
+                            </>
+                          ) : !isSaturday && isPast ? (
+                            <p className="text-[10px] text-amber-600/80 dark:text-amber-400/80 font-medium italic">
+                              No activity
+                            </p>
+                          ) : null}
+                        </div>
+
+                        {/* Hover Footer */}
+                        <div className="text-[10px] font-semibold opacity-0 group-hover/day:opacity-100 transition flex items-center justify-end w-full">
+                          <span
+                            className={cn(
+                              "font-bold flex items-center gap-0.5",
+                              isSaturday
+                                ? "text-red-600 dark:text-red-400"
+                                : "text-[#6D8196] dark:text-slate-300"
+                            )}
+                          >
+                            Inspect <ArrowRight className="w-2.5 h-2.5" />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>

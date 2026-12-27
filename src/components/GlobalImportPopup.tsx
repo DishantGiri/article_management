@@ -64,12 +64,12 @@ export default function GlobalImportPopup() {
     mergedJob.status === "running"
       ? "merged"
       : productJob.status === "running"
-      ? "product"
-      : mergedJob.status !== "idle"
-      ? "merged"
-      : productJob.status !== "idle"
-      ? "product"
-      : null;
+        ? "product"
+        : mergedJob.status !== "idle"
+          ? "merged"
+          : productJob.status !== "idle"
+            ? "product"
+            : null;
 
   if (!activeKind) return null;
 
@@ -130,8 +130,8 @@ export default function GlobalImportPopup() {
                 ? `Importing ${mergedJob.progress.percent}%`
                 : `Importing ${productJob.totalRows} rows...`
               : status === "error"
-              ? "Import Issue"
-              : "Import Complete"}
+                ? "Import Issue"
+                : "Import Complete"}
           </span>
           <span className="text-[11px] font-mono text-slate-300">{elapsed}</span>
           <Maximize2 className="w-3.5 h-3.5 text-slate-400" />
@@ -165,7 +165,7 @@ export default function GlobalImportPopup() {
               />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              You can freely switch Settings tabs or pages — import continues running in this popup.
+              You can freely switch Settings tabs or pages - import continues running in this popup.
             </p>
           </div>
         )}
@@ -247,7 +247,7 @@ export default function GlobalImportPopup() {
               <div className="h-full w-1/2 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500 rounded-full animate-pulse" />
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              You can switch tabs or navigate freely — import stays active in the background.
+              You can switch tabs or navigate freely - import stays active in the background.
             </p>
           </div>
         )}
@@ -314,10 +314,10 @@ export default function GlobalImportPopup() {
                   ? "Merged Sheet Importing"
                   : "Products Importing"
                 : status === "stopped"
-                ? "Import Stopped"
-                : status === "error"
-                ? "Import Attention Needed"
-                : "Import Finished"}
+                  ? "Import Stopped"
+                  : status === "error"
+                    ? "Import Attention Needed"
+                    : "Import Finished"}
             </span>
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
               {elapsed}
@@ -402,7 +402,7 @@ export default function GlobalImportPopup() {
     </div>
   );
 
-  // Expanded centered modal mode (user clicked Maximize — clicking backdrop docks back to corner rather than cancelling!)
+  // Expanded centered modal mode (user clicked Maximize - clicking backdrop docks back to corner rather than cancelling!)
   if (popupExpandedModal) {
     return createPortal(
       <div

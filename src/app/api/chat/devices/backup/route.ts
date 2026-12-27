@@ -17,7 +17,7 @@ export interface EncryptedBackupEnvelope {
 
 /**
  * GET /api/chat/devices/backup
- * Returns the authenticated user's encrypted key backup blob (ciphertext only — server never sees passphrase or keys).
+ * Returns the authenticated user's encrypted key backup blob (ciphertext only - server never sees passphrase or keys).
  */
 export async function GET() {
   const me = await getAuthenticatedChatUser();

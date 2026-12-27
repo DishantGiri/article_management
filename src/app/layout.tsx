@@ -20,13 +20,24 @@ const greatVibes = Great_Vibes({
 });
 
 export const metadata: Metadata = {
-  title: "Article Management",
-  description: "Article workflow management system for Linkers, Writers, and Team Leads.",
+  applicationName: "ArticleFlow",
+  title: {
+    default: "ArticleFlow - Article Management System",
+    template: "%s | ArticleFlow",
+  },
+  description: "ArticleFlow workflow management system for Linkers, Writers, and Team Leads.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Article Management",
+    title: "ArticleFlow",
   },
 };
 

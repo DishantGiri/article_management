@@ -183,7 +183,7 @@ export default function LinkedDevicesPanel({
     try {
       const keys = await decryptKeyBackup(key, backupMeta.backup);
       const count = await importRoomKeysBulk(keys);
-      toast.success(`Restored ${count} encryption key${count === 1 ? "" : "s"} — decrypting history...`);
+      toast.success(`Restored ${count} encryption key${count === 1 ? "" : "s"} - decrypting history...`);
       setRestoreInput("");
       await refreshConversations();
       await retryDecryptAll?.();
@@ -248,22 +248,20 @@ export default function LinkedDevicesPanel({
           <button
             type="button"
             onClick={() => setShowRestoreBox(false)}
-            className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
-              !showRestoreBox
+            className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition ${!showRestoreBox
                 ? "bg-[#8EAAC4] text-[#0B0D10]"
                 : "bg-white dark:bg-[#0B0D10] text-slate-600 dark:text-[#A3ACB8] border border-slate-200 dark:border-[#2A313B]"
-            }`}
+              }`}
           >
             Back up keys
           </button>
           <button
             type="button"
             onClick={() => setShowRestoreBox(true)}
-            className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
-              showRestoreBox
+            className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition ${showRestoreBox
                 ? "bg-[#8EAAC4] text-[#0B0D10]"
                 : "bg-white dark:bg-[#0B0D10] text-slate-600 dark:text-[#A3ACB8] border border-slate-200 dark:border-[#2A313B]"
-            }`}
+              }`}
           >
             Restore history
           </button>

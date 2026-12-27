@@ -221,7 +221,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
           );
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [canManageWriters, allUsers.length]);
 
   const reloadArticleDetails = async () => {
@@ -319,7 +319,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed to release article to site pool");
-      toast.success(`"${product.name}" released — any writer on ${product.site?.name || "this site"} can now write it!`);
+      toast.success(`"${product.name}" released - any writer on ${product.site?.name || "this site"} can now write it!`);
       setShowChangeWriterModal(false);
       await reloadArticleDetails();
     } catch (e: any) {
@@ -816,34 +816,34 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
             return (
               <span
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs border ${displayStatus === "IN_PROGRESS"
-                    ? "bg-blue-50 text-blue-700 border-blue-200"
-                    : displayStatus === "REDO"
-                      ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
-                      : displayStatus === "APPROVED"
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : displayStatus === "COMPLETED"
-                          ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                          : displayStatus === "UPDATED"
-                            ? "bg-cyan-50 text-cyan-700 border-cyan-200"
-                            : displayStatus === "REDIRECTED"
-                              ? "bg-purple-50 text-purple-700 border-purple-200"
-                              : "bg-amber-50 text-amber-700 border-amber-200"
+                  ? "bg-blue-50 text-blue-700 border-blue-200"
+                  : displayStatus === "REDO"
+                    ? "bg-rose-50 text-rose-700 border-rose-200 animate-pulse"
+                    : displayStatus === "APPROVED"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : displayStatus === "COMPLETED"
+                        ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                        : displayStatus === "UPDATED"
+                          ? "bg-cyan-50 text-cyan-700 border-cyan-200"
+                          : displayStatus === "REDIRECTED"
+                            ? "bg-purple-50 text-purple-700 border-purple-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
                   }`}
               >
                 <span
                   className={`w-2 h-2 rounded-full ${displayStatus === "IN_PROGRESS"
-                      ? "bg-blue-500 animate-pulse"
-                      : displayStatus === "REDO"
-                        ? "bg-rose-500 animate-ping"
-                        : displayStatus === "APPROVED"
-                          ? "bg-emerald-500"
-                          : displayStatus === "COMPLETED"
-                            ? "bg-indigo-500"
-                            : displayStatus === "UPDATED"
-                              ? "bg-cyan-500"
-                              : displayStatus === "REDIRECTED"
-                                ? "bg-purple-500"
-                                : "bg-amber-500"
+                    ? "bg-blue-500 animate-pulse"
+                    : displayStatus === "REDO"
+                      ? "bg-rose-500 animate-ping"
+                      : displayStatus === "APPROVED"
+                        ? "bg-emerald-500"
+                        : displayStatus === "COMPLETED"
+                          ? "bg-indigo-500"
+                          : displayStatus === "UPDATED"
+                            ? "bg-cyan-500"
+                            : displayStatus === "REDIRECTED"
+                              ? "bg-purple-500"
+                              : "bg-amber-500"
                     }`}
                 />
                 {displayStatus === "IN_PROGRESS"
@@ -1042,11 +1042,10 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                     <Link
                       key={sa.id}
                       href={`/articles/${sa.id}-${product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
-                        isCurrent
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${isCurrent
                           ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                           : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400"
-                      }`}
+                        }`}
                     >
                       <span className="uppercase">{sa.country || `Article #${idx + 1}`}</span>
                       <span className={`text-[10px] font-semibold ${isCurrent ? "text-indigo-100" : "text-slate-400"}`}>
@@ -1164,68 +1163,68 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
             {(product.site.allowCountrySpecific ||
               clampArticlesPerProduct(product.site?.articlesPerProduct ?? 1) > 1 ||
               parseSiteCountries(product.site?.countries).length > 0) && (() => {
-              const configuredSiteCountries = parseSiteCountries(product.site?.countries);
-              const knownPresetCodes = new Set(["US", "UK", "CA", "AU", "MX", "BR", "AR", "CO", "CL", "PE", "EC", "DE", "FR", "ES"]);
-              const extraSiteCountries = configuredSiteCountries.filter((c) => !knownPresetCodes.has(c) || c === "DE" || c === "EN");
+                const configuredSiteCountries = parseSiteCountries(product.site?.countries);
+                const knownPresetCodes = new Set(["US", "UK", "CA", "AU", "MX", "BR", "AR", "CO", "CL", "PE", "EC", "DE", "FR", "ES"]);
+                const extraSiteCountries = configuredSiteCountries.filter((c) => !knownPresetCodes.has(c) || c === "DE" || c === "EN");
 
-              return (
-                <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-750 shadow-2xs flex flex-col justify-between space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-[#6D8196]" />
-                      Target Country / Market
-                    </span>
-                    {updatingCountry && (
-                      <span className="text-[10px] text-[#6D8196] font-bold animate-pulse">Saving...</span>
-                    )}
-                  </div>
-                  <div>
-                    <select
-                      value={article.country || product.country || ""}
-                      disabled={updatingCountry}
-                      onChange={(e) => handleCountryChange(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-[#6D8196] focus:outline-none transition cursor-pointer"
-                    >
-                      <option value="">Default / Global (Worldwide)</option>
-                      {configuredSiteCountries.length > 0 && (
-                        <optgroup label={`Site Configured (${product.site.name})`}>
-                          {configuredSiteCountries.map((code) => (
-                            <option key={`site-${code}`} value={code}>
-                              {code}{COUNTRY_NAMES[code] ? ` - ${COUNTRY_NAMES[code]}` : ""}
-                            </option>
-                          ))}
-                        </optgroup>
+                return (
+                  <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-750 shadow-2xs flex flex-col justify-between space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-[#6D8196]" />
+                        Target Country / Market
+                      </span>
+                      {updatingCountry && (
+                        <span className="text-[10px] text-[#6D8196] font-bold animate-pulse">Saving...</span>
                       )}
-                      {extraSiteCountries.length === 0 && !configuredSiteCountries.includes("EN") && (
-                        <optgroup label="Language">
-                          <option value="EN">EN - English</option>
+                    </div>
+                    <div>
+                      <select
+                        value={article.country || product.country || ""}
+                        disabled={updatingCountry}
+                        onChange={(e) => handleCountryChange(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-[#6D8196] focus:outline-none transition cursor-pointer"
+                      >
+                        <option value="">Default / Global (Worldwide)</option>
+                        {configuredSiteCountries.length > 0 && (
+                          <optgroup label={`Site Configured (${product.site.name})`}>
+                            {configuredSiteCountries.map((code) => (
+                              <option key={`site-${code}`} value={code}>
+                                {code}{COUNTRY_NAMES[code] ? ` - ${COUNTRY_NAMES[code]}` : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {extraSiteCountries.length === 0 && !configuredSiteCountries.includes("EN") && (
+                          <optgroup label="Language">
+                            <option value="EN">EN - English</option>
+                          </optgroup>
+                        )}
+                        <optgroup label="Tier 1 English Geos">
+                          <option value="US">US - United States</option>
+                          <option value="UK">UK - United Kingdom</option>
+                          <option value="CA">CA - Canada</option>
+                          <option value="AU">AU - Australia</option>
                         </optgroup>
-                      )}
-                      <optgroup label="Tier 1 English Geos">
-                        <option value="US">US - United States</option>
-                        <option value="UK">UK - United Kingdom</option>
-                        <option value="CA">CA - Canada</option>
-                        <option value="AU">AU - Australia</option>
-                      </optgroup>
-                      <optgroup label="Latin America (LATAM)">
-                        <option value="MX">MX - Mexico</option>
-                        <option value="BR">BR - Brazil</option>
-                        <option value="AR">AR - Argentina</option>
-                        <option value="CO">CO - Colombia</option>
-                        <option value="CL">CL - Chile</option>
-                        <option value="PE">PE - Peru</option>
-                        <option value="EC">EC - Ecuador</option>
-                      </optgroup>
-                      <optgroup label="Europe">
-                        <option value="DE">DE - Germany</option>
-                        <option value="FR">FR - France</option>
-                        <option value="ES">ES - Spain</option>
-                      </optgroup>
-                    </select>
+                        <optgroup label="Latin America (LATAM)">
+                          <option value="MX">MX - Mexico</option>
+                          <option value="BR">BR - Brazil</option>
+                          <option value="AR">AR - Argentina</option>
+                          <option value="CO">CO - Colombia</option>
+                          <option value="CL">CL - Chile</option>
+                          <option value="PE">PE - Peru</option>
+                          <option value="EC">EC - Ecuador</option>
+                        </optgroup>
+                        <optgroup label="Europe">
+                          <option value="DE">DE - Germany</option>
+                          <option value="FR">FR - France</option>
+                          <option value="ES">ES - Spain</option>
+                        </optgroup>
+                      </select>
+                    </div>
                   </div>
-                </div>
-              );
-            })()}
+                );
+              })()}
 
             {/* Article Document Link Card */}
             <div className="p-3.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between space-y-2">
@@ -1362,73 +1361,73 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
               {/* STATE 1: READY FOR REVIEW (COMPLETED OR UPDATED) */}
               {(normalizeArticleStatus(article.status, article.articleLink) === "COMPLETED" ||
                 normalizeArticleStatus(article.status, article.articleLink) === "UPDATED") && (
-                <div className="space-y-4">
-                  <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 rounded-xl flex items-center gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
-                    <span>
-                      Article has been submitted by <strong className="text-slate-900 dark:text-white">{article.writer?.name || "the writer"}</strong> and is awaiting your verdict.
-                    </span>
-                  </div>
+                  <div className="space-y-4">
+                    <div className="p-3.5 bg-indigo-50/70 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 rounded-xl flex items-center gap-2.5 text-xs text-indigo-900 dark:text-indigo-200 font-medium">
+                      <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0" />
+                      <span>
+                        Article has been submitted by <strong className="text-slate-900 dark:text-white">{article.writer?.name || "the writer"}</strong> and is awaiting your verdict.
+                      </span>
+                    </div>
 
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide mb-1.5">
-                      Review Remarks / Change Instructions (Required for Redo)
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={remark}
-                      onChange={(e) => setRemark(e.target.value)}
-                      placeholder="Explain what revisions the writer must address, or write an approval note..."
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196] bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-900 transition resize-none font-medium"
-                    />
-                  </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide mb-1.5">
+                        Review Remarks / Change Instructions (Required for Redo)
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={remark}
+                        onChange={(e) => setRemark(e.target.value)}
+                        placeholder="Explain what revisions the writer must address, or write an approval note..."
+                        className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#6D8196] bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-900 transition resize-none font-medium"
+                      />
+                    </div>
 
-                  {/* Priority selector */}
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider mb-2">
-                      Set Priority for Writer Revisions
-                    </label>
-                    <div className="flex gap-2">
-                      {(["LOW", "MEDIUM", "HIGH"] as const).map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => setRedoPriority(p)}
-                          className={`flex-1 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${redoPriority === p
+                    {/* Priority selector */}
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider mb-2">
+                        Set Priority for Writer Revisions
+                      </label>
+                      <div className="flex gap-2">
+                        {(["LOW", "MEDIUM", "HIGH"] as const).map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setRedoPriority(p)}
+                            className={`flex-1 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${redoPriority === p
                               ? p === "HIGH"
                                 ? "bg-rose-500 text-white border-rose-600 shadow-2xs font-extrabold"
                                 : p === "MEDIUM"
                                   ? "bg-amber-500 text-white border-amber-600 shadow-2xs font-extrabold"
                                   : "bg-[#6D8196] text-white border-[#5A6D81] shadow-2xs font-extrabold"
                               : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-750"
-                            }`}
-                        >
-                          {p === "HIGH" ? "High" : p === "MEDIUM" ? "Medium" : "Low"}
-                        </button>
-                      ))}
+                              }`}
+                          >
+                            {p === "HIGH" ? "High" : p === "MEDIUM" ? "Medium" : "Low"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        onClick={() => handleReviewSubmit(false)}
+                        disabled={submittingReview}
+                        className="py-2.5 px-4 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Request Redo
+                      </button>
+                      <button
+                        onClick={() => handleReviewSubmit(true)}
+                        disabled={submittingReview}
+                        className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                      >
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        Approve Article
+                      </button>
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <button
-                      onClick={() => handleReviewSubmit(false)}
-                      disabled={submittingReview}
-                      className="py-2.5 px-4 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 hover:border-rose-300 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Request Redo
-                    </button>
-                    <button
-                      onClick={() => handleReviewSubmit(true)}
-                      disabled={submittingReview}
-                      className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
-                    >
-                      <Check className="w-4 h-4 stroke-[3]" />
-                      Approve Article
-                    </button>
-                  </div>
-                </div>
-              )}
+                )}
 
               {/* STATE 2: REDO IN PROGRESS - LOCKED UNTIL WRITER RESUBMITS */}
               {article.status === "REDO" && (
@@ -1461,12 +1460,12 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                             type="button"
                             onClick={() => handleSetRedoPriority(p)}
                             className={`flex-1 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${redoPriority === p
-                                ? p === "HIGH"
-                                  ? "bg-rose-500 text-white border-rose-600 shadow-2xs font-extrabold"
-                                  : p === "MEDIUM"
-                                    ? "bg-amber-500 text-white border-amber-600 shadow-2xs font-extrabold"
-                                    : "bg-[#6D8196] text-white border-[#5A6D81] shadow-2xs font-extrabold"
-                                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+                              ? p === "HIGH"
+                                ? "bg-rose-500 text-white border-rose-600 shadow-2xs font-extrabold"
+                                : p === "MEDIUM"
+                                  ? "bg-amber-500 text-white border-amber-600 shadow-2xs font-extrabold"
+                                  : "bg-[#6D8196] text-white border-[#5A6D81] shadow-2xs font-extrabold"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
                               }`}
                           >
                             {p === "HIGH" ? "High" : p === "MEDIUM" ? "Medium" : "Low"}
@@ -1922,11 +1921,10 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                         </span>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                          r.approved
+                        className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${r.approved
                             ? "bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
                             : "bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800"
-                        }`}
+                          }`}
                       >
                         {r.approved ? "APPROVED" : "NEEDS CHANGES"}
                       </span>
@@ -2191,11 +2189,11 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                         roleSet.has("SUPER_ADMIN");
                       const hasSiteWrite = Boolean(
                         product.site?.id &&
-                          u.siteAccess?.some(
-                            (sa: any) =>
-                              String(sa.siteId) === String(product.site?.id) &&
-                              (sa.canWrite || (sa.role || "").toUpperCase() === "WRITER")
-                          )
+                        u.siteAccess?.some(
+                          (sa: any) =>
+                            String(sa.siteId) === String(product.site?.id) &&
+                            (sa.canWrite || (sa.role || "").toUpperCase() === "WRITER")
+                        )
                       );
                       return hasRole || hasSiteWrite;
                     })

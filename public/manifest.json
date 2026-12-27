@@ -1,12 +1,12 @@
 {
   "id": "/",
-  "name": "Article Management Workflow",
-  "short_name": "Article Flow",
+  "name": "ArticleFlow - Article Management System",
+  "short_name": "ArticleFlow",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "background_color": "#0B0D10",
+  "theme_color": "#0FB982",
   "icons": [
     {
       "src": "/icon-192.png",

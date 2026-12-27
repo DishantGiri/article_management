@@ -13,7 +13,7 @@ import { ArchedNotificationCard } from "./ArchedNotificationCard";
 import { isUserTargeted } from "@/lib/noticeUtils";
 import { getNotificationTargetUrl } from "@/lib/notificationRouting";
 import { getActiveWorkspace, setActiveWorkspace } from "@/lib/workspace";
-import BrandLogo from "./BrandLogo";
+import ArticleFlowLogo from "./ArticleFlowLogo";
 import AnimatedThemeToggle from "./theme/AnimatedThemeToggle";
 import SunMoonIcon from "./theme/SunMoonIcon";
 import { useThemeTransition } from "@/hooks/useThemeTransition";
@@ -576,8 +576,8 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
           >
             <Menu className="w-5 h-5" />
           </button>
-          <Link href="/" className="flex items-center min-w-0">
-            <BrandLogo className="h-10 w-auto max-w-full" />
+          <Link href="/" className="flex items-center min-w-0" aria-label="ArticleFlow">
+            <ArticleFlowLogo variant="full" size="sm" decorative className="max-w-[140px]" />
           </Link>
         </div>
 
@@ -634,33 +634,25 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }: Sideb
         {/* Logo Header */}
         <div
           className={`border-b border-[#CBCBCB]/40 dark:border-slate-800 flex items-center justify-between gap-2 ${
-            isCollapsed ? "px-4 lg:px-2 py-2 lg:py-3.5 lg:justify-center" : "px-4 py-2"
+            isCollapsed ? "px-5 lg:px-2 py-3.5 lg:py-3.5 lg:justify-center" : "px-5 py-3.5"
           }`}
           suppressHydrationWarning
         >
           <Link
             href="/"
-            className={`flex items-center min-w-0 group cursor-pointer ${
+            className={`flex items-center min-w-0 group cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0FB982] focus-visible:outline-offset-2 rounded-lg ${
               isCollapsed ? "flex-1 lg:flex-initial lg:justify-center" : "flex-1"
             }`}
-            title="Article Flow"
+            title="ArticleFlow"
+            aria-label="ArticleFlow"
             suppressHydrationWarning
           >
-            {isCollapsed ? (
-              <>
-                <div className="lg:hidden min-w-0">
-                  <BrandLogo className="h-16 w-auto max-w-full group-hover:scale-[1.02] transition-transform" />
-                </div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/icon-192.png"
-                  alt="Article Flow"
-                  className="hidden lg:block w-9 h-9 rounded-xl object-contain shrink-0 mx-auto group-hover:scale-105 transition-transform select-none"
-                />
-              </>
-            ) : (
-              <BrandLogo className="h-16 w-auto max-w-full group-hover:scale-[1.02] transition-transform" />
-            )}
+            <span className="lg:hidden min-w-0">
+              <ArticleFlowLogo variant="full" size="sm" decorative className="max-w-[170px]" />
+            </span>
+            <span className="hidden lg:inline-flex items-center justify-center max-w-full overflow-hidden">
+              <ArticleFlowLogo collapsed={isCollapsed} decorative className="shrink-0" />
+            </span>
           </Link>
           {/* Mobile close button */}
           <button

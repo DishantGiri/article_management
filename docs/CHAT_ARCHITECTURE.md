@@ -1,7 +1,7 @@
 # Private Chat Architecture & Operations
 
 ## Overview
-This implementation adds private, end-to-end encrypted messaging directly inside the existing **Next.js 16 + Prisma (MySQL) + custom WebSocket (`server.ts`)** application—without voice/video calls or live meeting controls.
+This implementation adds private, end-to-end encrypted messaging directly inside the existing **Next.js 16 + Prisma (MySQL) + custom WebSocket (`server.ts`)** application-without voice/video calls or live meeting controls.
 
 ## Encryption Model
 - **Client-side E2EE (`src/lib/chat/crypto.ts`)**: Uses the native browser **Web Crypto API** (`crypto.subtle`):

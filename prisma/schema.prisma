@@ -108,7 +108,7 @@ model User {
   // Notifications sent (by team lead)
   notificationsSent Notification[] @relation("NotificationSender")
 
-  // Team Lead assigned to this user (for Writers) — primary/legacy FK kept in sync with first WriterTeamLead
+  // Team Lead assigned to this user (for Writers) - primary/legacy FK kept in sync with first WriterTeamLead
   teamLeadId String?
   teamLead   User?   @relation("TeamMembers", fields: [teamLeadId], references: [id])
 

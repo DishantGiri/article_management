@@ -549,10 +549,10 @@ function parseMultiGeoTextEntries(
       const items = Array.isArray(parsed)
         ? parsed
         : parsed && typeof parsed === "object"
-        ? Object.entries(parsed).map(([k, v]) =>
+          ? Object.entries(parsed).map(([k, v]) =>
             typeof v === "object" && v !== null ? { geo: k, ...(v as any) } : { geo: k, affiliateLink: v }
           )
-        : [];
+          : [];
       for (const item of items) {
         const gCode = normalizeGeoCode(String(item.geo || item.country || ""), {
           allowAmbiguousBareCode: true,
@@ -579,7 +579,7 @@ function parseMultiGeoTextEntries(
   //    "[US] https://... ; [CA] https://..."
   const normalizedNewlines = trimmed.replace(/[\r\n]+/g, "\n");
   const segments = normalizedNewlines
-    .split(/\n+|\s*[|;]+\s*|,(?=\s*(?:\[|\()?[A-Za-z. ]{2,30}(?:\]|\))?\s*[:=\-–—\t(])|\s+(?=(?:\[|\()[A-Za-z. ]{2,25}(?:\]|\))?\s*(?:[:=\-–—\s]|https?:\/\/))/)
+    .split(/\n+|\s*[|;]+\s*|,(?=\s*(?:\[|\()?[A-Za-z. ]{2,30}(?:\]|\))?\s*[:=\-–-\t(])|\s+(?=(?:\[|\()[A-Za-z. ]{2,25}(?:\]|\))?\s*(?:[:=\-–-\s]|https?:\/\/))/)
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -588,7 +588,7 @@ function parseMultiGeoTextEntries(
     let rawGeo: string | null = null;
     let rawLink: string | null = null;
 
-    const mDelim = segment.match(/^\s*[\[(]?\s*([A-Za-z. ]{2,35}?)\s*[\])]?\s*(?:[:=\-–—\t]+)\s*(.+)$/);
+    const mDelim = segment.match(/^\s*[\[(]?\s*([A-Za-z. ]{2,35}?)\s*[\])]?\s*(?:[:=\-–-\t]+)\s*(.+)$/);
     if (mDelim) {
       rawGeo = mDelim[1];
       rawLink = mDelim[2];
@@ -727,11 +727,11 @@ export function getValidLogGeos<
 export function isValidLinkLog(
   log:
     | {
-        bridgePageLink?: string | null;
-        buyLink?: string | null;
-        affiliateLink?: string | null;
-        geos?: Array<{ geo?: string | null; affiliateLink?: string | null }> | null;
-      }
+      bridgePageLink?: string | null;
+      buyLink?: string | null;
+      affiliateLink?: string | null;
+      geos?: Array<{ geo?: string | null; affiliateLink?: string | null }> | null;
+    }
     | null
     | undefined
 ): boolean {

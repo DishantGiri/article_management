@@ -45,7 +45,7 @@ export function useVisualViewport(active: boolean): VisualViewportState {
       const keyboardInset = Math.max(0, baselineHeight - vvHeight);
       const keyboardOpen = keyboardInset > 120;
 
-      // Set exact CSS vars — never subtract keyboard height twice
+      // Set exact CSS vars - never subtract keyboard height twice
       root.style.setProperty("--chat-vv-height", `${Math.round(vvHeight)}px`);
       root.style.setProperty("--chat-vv-offset-top", `${Math.round(vvOffsetTop)}px`);
 

@@ -211,7 +211,7 @@ const ROLE_MANUALS: Record<RoleKey, RoleManualData> = {
     accentBg: "from-amber-500/10 via-orange-500/5 to-transparent border-amber-200/70 dark:border-amber-800/50",
     accessiblePages: [
       { label: "Overview", href: "/", note: "Active writing timer card, pending assignments, REDO queue, and quick stats." },
-      { label: "Articles", href: "/articles", note: "Full article queue for your assigned sites—start, update doc link, complete, or request edit." },
+      { label: "Articles", href: "/articles", note: "Full article queue for your assigned sites-start, update doc link, complete, or request edit." },
       { label: "Products", href: "/products", note: "Browse product specs, preview links, trend notes, and Assignment Details." },
       { label: "Work Calendar", href: "/calendar", note: "Daily output calendar with AD & Bikram Sambat (BS) date views." },
       { label: "Work Report", href: "/reports", note: "Generate & copy your daily/monthly article summary report." },
@@ -260,7 +260,7 @@ const ROLE_MANUALS: Record<RoleKey, RoleManualData> = {
           },
         ],
         tips: [
-          "You can be assigned to multiple Team Leads—any of your assigned Team Leads can review and approve your submissions.",
+          "You can be assigned to multiple Team Leads-any of your assigned Team Leads can review and approve your submissions.",
           "If a Buy Now or Affiliate link inside Assignment Details is broken or 404, click Report Issue to alert the Linker team immediately.",
         ],
       },
@@ -672,7 +672,7 @@ const ROLE_MANUALS: Record<RoleKey, RoleManualData> = {
     label: "Super Admin",
     tagline: "Unrestricted control over Admin accounts, Commissions, Backups, Password Gate, & Bulk Sheet Imports.",
     overview:
-      "As Super Admin, you have complete platform authority—including everything in Admin plus creating/managing Admin accounts, recording commission sales, configuring payout tiers & the Commission Password gate, managing automated Google Drive database backups/restores, and running Merged Sheet bulk imports.",
+      "As Super Admin, you have complete platform authority-including everything in Admin plus creating/managing Admin accounts, recording commission sales, configuring payout tiers & the Commission Password gate, managing automated Google Drive database backups/restores, and running Merged Sheet bulk imports.",
     icon: ShieldCheck,
     badgeClass: "bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800",
     accentBg: "from-purple-500/10 via-fuchsia-500/5 to-transparent border-purple-200/70 dark:border-purple-800/50",
@@ -688,7 +688,7 @@ const ROLE_MANUALS: Record<RoleKey, RoleManualData> = {
     dailyChecklist: [
       "Verify automated hourly/daily Google Drive backups in Settings → Google Drive & Backups.",
       "Record new product conversions in Commissions (/commissions) and process user payouts.",
-      "Manage Admin promotions/demotions safely in Users (/users)—at least 1 Super Admin must remain active.",
+      "Manage Admin promotions/demotions safely in Users (/users)-at least 1 Super Admin must remain active.",
     ],
     sections: [
       {
@@ -1120,21 +1120,19 @@ export default function UserManualTab() {
                   key={rKey}
                   type="button"
                   onClick={() => setSelectedRole(rKey)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    isSelected
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${isSelected
                       ? "bg-[#6D8196] text-white border-[#6D8196] shadow-2xs"
                       : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#6D8196]"
-                  }`}
+                    }`}
                 >
                   <RIcon className="w-3.5 h-3.5" />
                   <span>{meta.label}</span>
                   {isOwn && (
                     <span
-                      className={`text-[9px] px-1 rounded font-extrabold uppercase ${
-                        isSelected
+                      className={`text-[9px] px-1 rounded font-extrabold uppercase ${isSelected
                           ? "bg-white/20 text-white"
                           : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                      }`}
+                        }`}
                     >
                       You
                     </span>
@@ -1347,11 +1345,10 @@ export default function UserManualTab() {
               return (
                 <div
                   key={stage.step}
-                  className={`relative p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2 ${
-                    isRoleInvolved
+                  className={`relative p-3.5 rounded-2xl border transition flex flex-col justify-between gap-2 ${isRoleInvolved
                       ? `${stage.color} ring-2 ring-[#6D8196]/25 shadow-2xs`
                       : "bg-slate-50/70 dark:bg-slate-800/40 border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 opacity-75"
-                  }`}
+                    }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-1 mb-1.5">

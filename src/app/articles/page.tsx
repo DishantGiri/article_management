@@ -198,12 +198,12 @@ function ArticlesContent() {
         prev.map((a) =>
           a.id === updated.id
             ? {
-                ...a,
-                status: normalizeArticleStatus(updated.status, updated.articleLink) as Article["status"],
-                ...(updated.articleLink !== undefined ? { articleLink: updated.articleLink } : {}),
-                ...(updated.writer !== undefined ? { writer: updated.writer } : {}),
-                ...(updated.priority !== undefined ? { priority: updated.priority } : {}),
-              }
+              ...a,
+              status: normalizeArticleStatus(updated.status, updated.articleLink) as Article["status"],
+              ...(updated.articleLink !== undefined ? { articleLink: updated.articleLink } : {}),
+              ...(updated.writer !== undefined ? { writer: updated.writer } : {}),
+              ...(updated.priority !== undefined ? { priority: updated.priority } : {}),
+            }
             : a
         )
       );
@@ -220,7 +220,7 @@ function ArticlesContent() {
       .then((dashData) => {
         if (dashData) setStats(dashData);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [session?.user?.id, currentUserId, currentUserRole]);
 
   const handleSendEditRequest = async () => {
@@ -324,7 +324,7 @@ function ArticlesContent() {
       });
       if (!res.ok) throw new Error((await res.json()).error || "Failed to release article");
       const siteLabel = targetArticle.product?.site?.name || "this site";
-      toast.success(`"${targetArticle.product?.name}" released — any writer on ${siteLabel} can now write it!`);
+      toast.success(`"${targetArticle.product?.name}" released - any writer on ${siteLabel} can now write it!`);
       setReleasingArticle(null);
       setChangingWriterArticle(null);
       fetchArticlesList();
@@ -533,7 +533,7 @@ function ArticlesContent() {
           setAllSites(Array.from(new Set(data.map((s: any) => s.name).filter(Boolean))));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // For writers: load active writing & active revision articles
     if (uRole === "WRITER") {
@@ -543,7 +543,7 @@ function ArticlesContent() {
           const list = Array.isArray(data) ? data : (data.articles || []);
           setWriterActiveArticle(list.find((a: any) => !!a.startedAt) || null);
         })
-        .catch(() => {});
+        .catch(() => { });
 
       fetch(`/api/articles?writerId=${stored}&status=REDO&limit=1`)
         .then((r) => r.json())
@@ -551,7 +551,7 @@ function ArticlesContent() {
           const list = Array.isArray(data) ? data : (data.articles || []);
           setWriterActiveRevision(list.find((a: any) => !!a.startedAt) || null);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [session?.user?.id]);
 
@@ -655,8 +655,8 @@ function ArticlesContent() {
               key={p}
               onClick={() => setCurrentPage(p)}
               className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === p
-                  ? "bg-[#6D8196] text-white border border-[#6D8196] shadow-xs"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                ? "bg-[#6D8196] text-white border border-[#6D8196] shadow-xs"
+                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
             >
               {p}
@@ -921,8 +921,8 @@ function ArticlesContent() {
             setCurrentPage(1);
           }}
           className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${!writerFilter && !statusFilter
-              ? "border-[#6D8196] text-[#6D8196] font-bold"
-              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+            ? "border-[#6D8196] text-[#6D8196] font-bold"
+            : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
         >
           All Articles
@@ -935,8 +935,8 @@ function ArticlesContent() {
             setCurrentPage(1);
           }}
           className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "PENDING" && !writerFilter
-              ? "border-amber-600 text-amber-700 dark:text-amber-400 font-bold"
-              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+            ? "border-amber-600 text-amber-700 dark:text-amber-400 font-bold"
+            : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
         >
           <span>Pending</span>
@@ -955,8 +955,8 @@ function ArticlesContent() {
               setCurrentPage(1);
             }}
             className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "COMPLETED" && !writerFilter
-                ? "border-[#6D8196] text-[#6D8196] font-bold"
-                : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+              ? "border-[#6D8196] text-[#6D8196] font-bold"
+              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
               }`}
           >
             <span>Check Articles</span>
@@ -977,8 +977,8 @@ function ArticlesContent() {
               setCurrentPage(1);
             }}
             className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${writerFilter === session.user.name && !statusFilter
-                ? "border-indigo-600 text-indigo-600 font-bold"
-                : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+              ? "border-indigo-600 text-indigo-600 font-bold"
+              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
               }`}
           >
             <span>My Articles</span>
@@ -996,8 +996,8 @@ function ArticlesContent() {
             setCurrentPage(1);
           }}
           className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "IN_PROGRESS"
-              ? "border-blue-600 text-blue-600 font-bold"
-              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+            ? "border-blue-600 text-blue-600 font-bold"
+            : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
         >
           In Progress
@@ -1009,8 +1009,8 @@ function ArticlesContent() {
             setCurrentPage(1);
           }}
           className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "COMPLETED"
-              ? "border-emerald-600 text-emerald-600 font-bold"
-              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+            ? "border-emerald-600 text-emerald-600 font-bold"
+            : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
         >
           Completed
@@ -1022,8 +1022,8 @@ function ArticlesContent() {
             setCurrentPage(1);
           }}
           className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "UPDATED"
-              ? "border-cyan-600 text-cyan-600 font-bold"
-              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+            ? "border-cyan-600 text-cyan-600 font-bold"
+            : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
         >
           Updated
@@ -1035,8 +1035,8 @@ function ArticlesContent() {
             setCurrentPage(1);
           }}
           className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusFilter === "REDO"
-              ? "border-rose-600 text-rose-600 font-bold"
-              : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
+            ? "border-rose-600 text-rose-600 font-bold"
+            : "border-transparent text-slate-500 hover:text-[#4A4A4A]"
             }`}
         >
           Revisions
@@ -1236,12 +1236,12 @@ function ArticlesContent() {
                     <tr
                       key={a.id}
                       className={`hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors group ${isSelected
-                          ? "bg-[#FAF9F5] dark:bg-slate-800/60"
-                          : isNotificationMatch
-                            ? "bg-amber-50/30 dark:bg-amber-950/30 ring-1 ring-amber-400/40"
-                            : isPublishedWithoutLinks
-                              ? "bg-rose-50/20 dark:bg-rose-950/20"
-                              : ""
+                        ? "bg-[#FAF9F5] dark:bg-slate-800/60"
+                        : isNotificationMatch
+                          ? "bg-amber-50/30 dark:bg-amber-950/30 ring-1 ring-amber-400/40"
+                          : isPublishedWithoutLinks
+                            ? "bg-rose-50/20 dark:bg-rose-950/20"
+                            : ""
                         }`}
                     >
                       {isManager && (
@@ -1297,11 +1297,10 @@ function ArticlesContent() {
                                   },
                                 });
                               }}
-                              className={`text-[13px] font-semibold text-left cursor-pointer transition-colors max-w-[220px] truncate block ${
-                                isPublishedWithoutLinks
+                              className={`text-[13px] font-semibold text-left cursor-pointer transition-colors max-w-[220px] truncate block ${isPublishedWithoutLinks
                                   ? "text-rose-900 dark:text-rose-300 hover:text-rose-700 dark:hover:text-rose-200 underline decoration-rose-400 font-bold"
                                   : "text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline"
-                              }`}
+                                }`}
                               title="Click to view product details"
                             >
                               {a.product.name}
@@ -1371,7 +1370,7 @@ function ArticlesContent() {
                           const writeStr = fmt(a.startedAt);
                           const pubStr = fmt(a.completedAt || a.productCreatedAt);
                           if (!addStr && !writeStr && !pubStr) {
-                            return fmt(a.updatedAt) || "—";
+                            return fmt(a.updatedAt) || "-";
                           }
                           return (
                             <div className="flex flex-col gap-0.5 text-[11px] leading-tight">
@@ -1587,8 +1586,8 @@ function ArticlesContent() {
                                       : "Claim and start writing"
                                 }
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all shrink-0 ${!hasActiveAssignment
-                                    ? "bg-[#6D8196] text-white hover:bg-[#5A6D81] cursor-pointer shadow-xs"
-                                    : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
+                                  ? "bg-[#6D8196] text-white hover:bg-[#5A6D81] cursor-pointer shadow-xs"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed"
                                   }`}
                               >
                                 <PlayCircle className="w-3.5 h-3.5" />
@@ -2132,18 +2131,18 @@ function ArticlesContent() {
               roleSet.has("SUPER_ADMIN");
             const hasSiteWrite = Boolean(
               targetSiteId &&
-                u.siteAccess?.some(
-                  (sa: any) =>
-                    String(sa.siteId) === String(targetSiteId) &&
-                    (sa.canWrite || (sa.role || "").toUpperCase() === "WRITER")
-                )
+              u.siteAccess?.some(
+                (sa: any) =>
+                  String(sa.siteId) === String(targetSiteId) &&
+                  (sa.canWrite || (sa.role || "").toUpperCase() === "WRITER")
+              )
             );
             return hasRole || hasSiteWrite;
           })
           .map((u) => {
             const hasSiteAccess = Boolean(
               targetSiteId &&
-                u.siteAccess?.some((sa: any) => String(sa.siteId) === String(targetSiteId))
+              u.siteAccess?.some((sa: any) => String(sa.siteId) === String(targetSiteId))
             );
             return {
               user: u,

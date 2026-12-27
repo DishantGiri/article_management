@@ -717,9 +717,9 @@ export default function UsersPage() {
       const siteAccess = isGlobalOrGuestFormRole
         ? []
         : form.siteIds.map((siteId) => ({
-            siteId,
-            roles: form.siteRolesMap[siteId] || [form.role || "WRITER"],
-          }));
+          siteId,
+          roles: form.siteRolesMap[siteId] || [form.role || "WRITER"],
+        }));
 
       const payload: any = {
         ...form,
@@ -883,8 +883,8 @@ export default function UsersPage() {
               key={p}
               onClick={() => setCurrentPage(p)}
               className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-bold transition-all cursor-pointer ${currentPage === p
-                  ? "bg-[#6D8196] text-white border border-[#6D8196] shadow-xs"
-                  : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+                ? "bg-[#6D8196] text-white border border-[#6D8196] shadow-xs"
+                : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 }`}
             >
               {p}
@@ -943,8 +943,8 @@ export default function UsersPage() {
             <button
               onClick={() => setViewMode("CARD")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60 ${viewMode === "CARD"
-                  ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
-                  : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
+                ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
+                : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
                 }`}
               title="Card View (Default)"
             >
@@ -954,8 +954,8 @@ export default function UsersPage() {
             <button
               onClick={() => setViewMode("TABLE")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60 ${viewMode === "TABLE"
-                  ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
-                  : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
+                ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
+                : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
                 }`}
               title="Table View"
             >
@@ -1138,17 +1138,17 @@ export default function UsersPage() {
             siteFilter !== "ALL" ||
             tlFilter !== "ALL" ||
             statusFilter !== "ALL") && (
-            <FilterResetButton
-              onClick={() => {
-                setSearch("");
-                setRoleFilter("ALL");
-                setSiteFilter("ALL");
-                setTlFilter("ALL");
-                setStatusFilter("ALL");
-                setCurrentPage(1);
-              }}
-            />
-          )}
+              <FilterResetButton
+                onClick={() => {
+                  setSearch("");
+                  setRoleFilter("ALL");
+                  setSiteFilter("ALL");
+                  setTlFilter("ALL");
+                  setStatusFilter("ALL");
+                  setCurrentPage(1);
+                }}
+              />
+            )}
         </div>
       </SearchFilterBar>
 
@@ -1203,13 +1203,12 @@ export default function UsersPage() {
                         </div>
                         {/* Online dot style indicator for approval */}
                         <span
-                          className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center ${
-                            u.hasLeftCompany
+                          className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center ${u.hasLeftCompany
                               ? "bg-slate-300 dark:bg-slate-600"
                               : u.approved
-                              ? "bg-emerald-400"
-                              : "bg-amber-400"
-                          }`}
+                                ? "bg-emerald-400"
+                                : "bg-amber-400"
+                            }`}
                           title={u.hasLeftCompany ? "Left company" : u.approved ? "Approved" : "Pending"}
                         />
                       </div>
@@ -1253,11 +1252,10 @@ export default function UsersPage() {
                           ) : isAdminOrSuperAdmin && canManageUser ? (
                             <button
                               onClick={() => handleQuickToggleApproval(u)}
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer whitespace-nowrap ${
-                                u.approved
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer whitespace-nowrap ${u.approved
                                   ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
                                   : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100"
-                              }`}
+                                }`}
                               title="Click to toggle approval"
                             >
                               {u.approved
@@ -1426,11 +1424,10 @@ export default function UsersPage() {
                       {isAdminOrSuperAdmin && canManageUser && (
                         <button
                           onClick={() => handleQuickToggleLeftCompany(u)}
-                          className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                            u.hasLeftCompany
+                          className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${u.hasLeftCompany
                               ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100"
                               : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-300 hover:text-rose-600"
-                          }`}
+                            }`}
                           title={u.hasLeftCompany ? "Reactivate user" : "Mark as departed"}
                         >
                           <UserX className={`w-3 h-3 ${u.hasLeftCompany ? "text-rose-500" : "text-slate-400"}`} />
@@ -1526,7 +1523,7 @@ export default function UsersPage() {
                         </span>
                       </td>
 
-                      {/* Working Sites — capped at 3 + overflow badge */}
+                      {/* Working Sites - capped at 3 + overflow badge */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {u.siteAccess && u.siteAccess.length > 0 ? (
@@ -1636,8 +1633,8 @@ export default function UsersPage() {
                             <button
                               onClick={() => handleQuickToggleLeftCompany(u)}
                               className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer flex items-center gap-1 ${u.hasLeftCompany
-                                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100"
-                                  : "bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:text-rose-600"
+                                ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100"
+                                : "bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:text-rose-600"
                                 }`}
                               title={
                                 u.hasLeftCompany
@@ -1659,8 +1656,8 @@ export default function UsersPage() {
                             <button
                               onClick={() => handleQuickTogglePartyFund(u)}
                               className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer flex items-center gap-1 ${u.commissionToPartyFund
-                                  ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-100"
-                                  : "bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-purple-300 hover:text-purple-600"
+                                ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-100"
+                                : "bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-purple-300 hover:text-purple-600"
                                 }`}
                               title={
                                 u.commissionToPartyFund
@@ -1689,8 +1686,8 @@ export default function UsersPage() {
                             <button
                               onClick={() => handleQuickToggleApproval(u)}
                               className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer ${u.approved
-                                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                                  : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                                : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
                                 }`}
                               title="Click to toggle approval status"
                             >
@@ -1703,8 +1700,8 @@ export default function UsersPage() {
                           ) : (
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${u.approved
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-amber-50 text-amber-700 border-amber-200"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
                                 }`}
                             >
                               {u.approved ? "Approved" : "Pending"}
@@ -1819,57 +1816,55 @@ export default function UsersPage() {
                     teamLeads
                       .filter((tl) => String(tl.id) !== String(migrateTlUser.id))
                       .map((tl) => {
-                      const tlIdStr = String(tl.id);
-                      const isChecked = selectedNewTlIds.includes(tlIdStr);
-                      const tlSites =
-                        tl.role !== "TEAM_LEAD"
-                          ? (tl.siteAccess || [])
+                        const tlIdStr = String(tl.id);
+                        const isChecked = selectedNewTlIds.includes(tlIdStr);
+                        const tlSites =
+                          tl.role !== "TEAM_LEAD"
+                            ? (tl.siteAccess || [])
                               .filter((sa) => parseSiteRoles(sa.roles, sa.role).includes("TEAM_LEAD"))
                               .map((sa) => sa.site?.name)
                               .filter(Boolean)
-                          : [];
-                      return (
-                        <button
-                          key={tl.id}
-                          type="button"
-                          onClick={() =>
-                            setSelectedNewTlIds((prev) =>
-                              prev.includes(tlIdStr)
-                                ? prev.filter((id) => id !== tlIdStr)
-                                : [...prev, tlIdStr]
-                            )
-                          }
-                          className={`w-full px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
-                            isChecked
-                              ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200"
-                              : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition ${
-                                isChecked
-                                  ? "bg-emerald-600 border-emerald-600 text-white"
-                                  : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                            : [];
+                        return (
+                          <button
+                            key={tl.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedNewTlIds((prev) =>
+                                prev.includes(tlIdStr)
+                                  ? prev.filter((id) => id !== tlIdStr)
+                                  : [...prev, tlIdStr]
+                              )
+                            }
+                            className={`w-full px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${isChecked
+                                ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200"
+                                : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300"
                               }`}
-                            >
-                              {isChecked && <Check className="w-3 h-3" />}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition ${isChecked
+                                    ? "bg-emerald-600 border-emerald-600 text-white"
+                                    : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
+                                  }`}
+                              >
+                                {isChecked && <Check className="w-3 h-3" />}
+                              </span>
+                              <span className="font-bold truncate">
+                                {tl.name}
+                                {tlSites.length > 0 && (
+                                  <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                    (Site TL: {tlSites.join(", ")})
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                              {tl.teamMembers?.length || 0} writers
                             </span>
-                            <span className="font-bold truncate">
-                              {tl.name}
-                              {tlSites.length > 0 && (
-                                <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                  (Site TL: {tlSites.join(", ")})
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                          <span className="text-[10px] font-semibold text-slate-400 shrink-0">
-                            {tl.teamMembers?.length || 0} writers
-                          </span>
-                        </button>
-                      );
-                    })
+                          </button>
+                        );
+                      })
                   )}
                 </div>
               </div>
@@ -1964,11 +1959,10 @@ export default function UsersPage() {
                   return (
                     <div
                       key={site.id}
-                      className={`p-3 rounded-2xl border text-left transition-all ${
-                        isSelected
+                      className={`p-3 rounded-2xl border text-left transition-all ${isSelected
                           ? "bg-blue-50/70 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-900 dark:text-blue-200 shadow-2xs"
                           : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
-                      }`}
+                        }`}
                     >
                       <div
                         onClick={() => handleToggleSiteSelection(site.id)}
@@ -1981,11 +1975,10 @@ export default function UsersPage() {
                           </span>
                         </div>
                         <div
-                          className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 ${
-                            isSelected
+                          className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 ${isSelected
                               ? "bg-blue-600 text-white"
                               : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                          }`}
+                            }`}
                         >
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </div>
@@ -2006,17 +1999,16 @@ export default function UsersPage() {
                                   e.stopPropagation();
                                   handleToggleMigrateSiteRole(site.id, r);
                                 }}
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${
-                                  hasRole
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${hasRole
                                     ? r === "LINKER"
                                       ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
                                       : r === "WRITER"
-                                      ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800"
-                                      : r === "PRODUCT_RESEARCHER"
-                                      ? "bg-yellow-50 text-yellow-700 border-yellow-300 dark:bg-yellow-950/50 dark:text-yellow-300 dark:border-yellow-800"
-                                      : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                                        ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800"
+                                        : r === "PRODUCT_RESEARCHER"
+                                          ? "bg-yellow-50 text-yellow-700 border-yellow-300 dark:bg-yellow-950/50 dark:text-yellow-300 dark:border-yellow-800"
+                                          : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
                                     : "bg-white/80 dark:bg-slate-800/60 text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-700"
-                                }`}
+                                  }`}
                               >
                                 {hasRole && <Check className="w-2.5 h-2.5 inline mr-1" />}
                                 {r === "LINKER" ? "Linker" : r === "WRITER" ? "Writer" : r === "PRODUCT_RESEARCHER" ? "Researcher" : "TL"}
@@ -2158,8 +2150,8 @@ export default function UsersPage() {
                         type="button"
                         onClick={() => setSelectedNewRole(r.role)}
                         className={`w-full p-3 rounded-2xl border text-left transition-all flex items-center justify-between cursor-pointer ${isSelected
-                            ? "bg-purple-50/70 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 shadow-2xs"
-                            : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                          ? "bg-purple-50/70 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 shadow-2xs"
+                          : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-slate-300"
                           }`}
                       >
                         <div className="min-w-0 pr-2">
@@ -2175,8 +2167,8 @@ export default function UsersPage() {
                         </div>
                         <div
                           className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${isSelected
-                              ? "bg-purple-600 text-white"
-                              : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                            ? "bg-purple-600 text-white"
+                            : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                             }`}
                         >
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -2276,11 +2268,10 @@ export default function UsersPage() {
                         if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
                         if (error) setError("");
                       }}
-                      className={`w-full px-3.5 py-2.5 bg-[#FAF9F5] dark:bg-slate-850 border rounded-xl text-xs font-semibold text-slate-800 dark:text-white focus:outline-none transition placeholder:text-slate-400 ${
-                        Boolean(fieldErrors.name) || (formSubmitted && !form.name.trim())
+                      className={`w-full px-3.5 py-2.5 bg-[#FAF9F5] dark:bg-slate-850 border rounded-xl text-xs font-semibold text-slate-800 dark:text-white focus:outline-none transition placeholder:text-slate-400 ${Boolean(fieldErrors.name) || (formSubmitted && !form.name.trim())
                           ? "border-rose-400 dark:border-rose-600 focus:ring-2 focus:ring-rose-400/30"
                           : "border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-[#6D8196]/40"
-                      }`}
+                        }`}
                       placeholder="e.g. Sarah Mitchell"
                     />
                     {(Boolean(fieldErrors.name) || (formSubmitted && !form.name.trim())) && (
@@ -2339,14 +2330,14 @@ export default function UsersPage() {
                         if (error) setError("");
                       }}
                       className={`w-full px-3.5 py-2.5 ${editingUserId ? "bg-[#F5F4EF] dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed select-none" : "bg-[#FAF9F5] dark:bg-slate-850 text-slate-800 dark:text-white"} border rounded-xl text-xs font-semibold focus:outline-none transition pr-9 placeholder:text-slate-400 ${!editingUserId && (
-                          ((formSubmitted || fieldErrors.email) && !form.email.trim()) ||
-                          fieldErrors.email ||
-                          (form.email.trim() && emailValidationError)
-                        )
-                          ? "border-rose-400 dark:border-rose-600 focus:ring-2 focus:ring-rose-400/30"
-                          : !editingUserId && form.email.trim() && !emailValidationError
-                            ? "border-emerald-400 dark:border-emerald-600 focus:ring-2 focus:ring-emerald-400/30"
-                            : "border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-[#6D8196]/40"
+                        ((formSubmitted || fieldErrors.email) && !form.email.trim()) ||
+                        fieldErrors.email ||
+                        (form.email.trim() && emailValidationError)
+                      )
+                        ? "border-rose-400 dark:border-rose-600 focus:ring-2 focus:ring-rose-400/30"
+                        : !editingUserId && form.email.trim() && !emailValidationError
+                          ? "border-emerald-400 dark:border-emerald-600 focus:ring-2 focus:ring-emerald-400/30"
+                          : "border-slate-200 dark:border-slate-800 focus:ring-2 focus:ring-[#6D8196]/40"
                         }`}
                       placeholder="name@fishtailinfosolutions.com"
                     />
@@ -2455,7 +2446,7 @@ export default function UsersPage() {
                 </div>
 
                 {form.role === "WRITER" ||
-                Object.values(form.siteRolesMap).some((roles) => roles.includes("WRITER")) ? (
+                  Object.values(form.siteRolesMap).some((roles) => roles.includes("WRITER")) ? (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -2478,53 +2469,51 @@ export default function UsersPage() {
                         teamLeads
                           .filter((tl) => String(tl.id) !== String(editingUserId || ""))
                           .map((tl) => {
-                          const tlIdStr = String(tl.id);
-                          const isSelected = form.teamLeadIds.includes(tlIdStr);
-                          const tlSites =
-                            tl.role !== "TEAM_LEAD"
-                              ? (tl.siteAccess || [])
+                            const tlIdStr = String(tl.id);
+                            const isSelected = form.teamLeadIds.includes(tlIdStr);
+                            const tlSites =
+                              tl.role !== "TEAM_LEAD"
+                                ? (tl.siteAccess || [])
                                   .filter((sa) => parseSiteRoles(sa.roles, sa.role).includes("TEAM_LEAD"))
                                   .map((sa) => sa.site?.name)
                                   .filter(Boolean)
-                              : [];
-                          return (
-                            <button
-                              key={tl.id}
-                              type="button"
-                              onClick={() =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  teamLeadIds: prev.teamLeadIds.includes(tlIdStr)
-                                    ? prev.teamLeadIds.filter((id) => id !== tlIdStr)
-                                    : [...prev.teamLeadIds, tlIdStr],
-                                }))
-                              }
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                                isSelected
-                                  ? "bg-emerald-600 text-white border-emerald-600 shadow-2xs"
-                                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400"
-                              }`}
-                            >
-                              <span
-                                className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
-                                  isSelected
-                                    ? "bg-white/20 border-white/40 text-white"
-                                    : "border-slate-300 dark:border-slate-600"
-                                }`}
+                                : [];
+                            return (
+                              <button
+                                key={tl.id}
+                                type="button"
+                                onClick={() =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    teamLeadIds: prev.teamLeadIds.includes(tlIdStr)
+                                      ? prev.teamLeadIds.filter((id) => id !== tlIdStr)
+                                      : [...prev.teamLeadIds, tlIdStr],
+                                  }))
+                                }
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${isSelected
+                                    ? "bg-emerald-600 text-white border-emerald-600 shadow-2xs"
+                                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400"
+                                  }`}
                               >
-                                {isSelected && <Check className="w-2.5 h-2.5" />}
-                              </span>
-                              <span>
-                                {tl.name}
-                                {tlSites.length > 0 && (
-                                  <span className="ml-1 opacity-75 font-semibold text-[10px]">
-                                    (Site TL)
-                                  </span>
-                                )}
-                              </span>
-                            </button>
-                          );
-                        })
+                                <span
+                                  className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${isSelected
+                                      ? "bg-white/20 border-white/40 text-white"
+                                      : "border-slate-300 dark:border-slate-600"
+                                    }`}
+                                >
+                                  {isSelected && <Check className="w-2.5 h-2.5" />}
+                                </span>
+                                <span>
+                                  {tl.name}
+                                  {tlSites.length > 0 && (
+                                    <span className="ml-1 opacity-75 font-semibold text-[10px]">
+                                      (Site TL)
+                                    </span>
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })
                       )}
                     </div>
                   </div>
@@ -2622,11 +2611,10 @@ export default function UsersPage() {
                       return (
                         <div
                           key={site.id}
-                          className={`p-2.5 rounded-xl border transition ${
-                            isSelected
+                          className={`p-2.5 rounded-xl border transition ${isSelected
                               ? "bg-white dark:bg-slate-900 border-blue-400 dark:border-blue-600 shadow-2xs"
                               : "bg-white/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-80"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <Toggle
@@ -2683,17 +2671,16 @@ export default function UsersPage() {
                                         siteRolesMap: { ...form.siteRolesMap, [site.id]: updated },
                                       });
                                     }}
-                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${
-                                      hasRole
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${hasRole
                                         ? r === "LINKER"
                                           ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
                                           : r === "WRITER"
-                                          ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-                                          : r === "PRODUCT_RESEARCHER"
-                                          ? "bg-yellow-50 text-yellow-700 border-yellow-300 dark:bg-yellow-950/60 dark:text-yellow-300 dark:border-yellow-800"
-                                          : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+                                            ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                                            : r === "PRODUCT_RESEARCHER"
+                                              ? "bg-yellow-50 text-yellow-700 border-yellow-300 dark:bg-yellow-950/60 dark:text-yellow-300 dark:border-yellow-800"
+                                              : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
                                         : "bg-slate-50 dark:bg-slate-800/50 text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-600"
-                                    }`}
+                                      }`}
                                   >
                                     {hasRole && <Check className="w-2.5 h-2.5 inline mr-1" />}
                                     {r === "LINKER" ? "Linker" : r === "WRITER" ? "Writer" : r === "PRODUCT_RESEARCHER" ? "Researcher" : "Team Lead"}
@@ -2713,8 +2700,8 @@ export default function UsersPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div
                   className={`p-4 rounded-2xl border transition ${form.hasLeftCompany
-                      ? "bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/50 dark:border-slate-800/50 opacity-60 cursor-not-allowed"
-                      : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800"
+                    ? "bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/50 dark:border-slate-800/50 opacity-60 cursor-not-allowed"
+                    : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800"
                     }`}
                 >
                   <Toggle
@@ -2753,8 +2740,8 @@ export default function UsersPage() {
 
                 <div
                   className={`p-4 rounded-2xl border transition ${form.hasLeftCompany
-                      ? "bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/50 dark:border-slate-800/50 opacity-60 cursor-not-allowed"
-                      : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800"
+                    ? "bg-slate-100/70 dark:bg-slate-900/60 border-slate-200/50 dark:border-slate-800/50 opacity-60 cursor-not-allowed"
+                    : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800"
                     }`}
                 >
                   <Toggle

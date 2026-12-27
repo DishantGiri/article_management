@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ArticleFlow">
+<title>ArticleFlow</title>
+<rect x=".5" y=".5" width="63" height="63" rx="15" fill="#131820" stroke="#303944"/>
+<path fill="#D6DFE9" d="M26 18L33 11Q38 11 40 16L58 52H45L31 24Z"/>
+<path fill="#22D69D" d="M13 49C24 29 41 41 58 23C54 46 38 40 13 49Z"/>
+<path fill="#FFF" d="M6 52L24 16Q26 11 30 11H34Q38 11 40 16Q37 12 34 19L18 52Z"/>
+</svg>

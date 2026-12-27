@@ -237,17 +237,17 @@ export async function GET() {
     const sharedRows =
       convScopeKeys.length > 0
         ? await prisma.chatAppearancePreference.findMany({
-            where: {
-              userId: SHARED_THEME_USER_ID,
-              workspace: me.workspace,
-              scopeKey: { in: convScopeKeys },
-            },
-            select: {
-              scopeKey: true,
-              configJson: true,
-              version: true,
-            },
-          })
+          where: {
+            userId: SHARED_THEME_USER_ID,
+            workspace: me.workspace,
+            scopeKey: { in: convScopeKeys },
+          },
+          select: {
+            scopeKey: true,
+            configJson: true,
+            version: true,
+          },
+        })
         : [];
 
     let defaultConfig: ChatAppearanceConfig = { ...CHAT_APPEARANCE_DEFAULTS };
@@ -499,7 +499,7 @@ export async function PUT(req: NextRequest) {
           },
         });
       } else {
-        // User switched back to a built-in/shared wallpaper — clear their personal photo override for this chat
+        // User switched back to a built-in/shared wallpaper - clear their personal photo override for this chat
         await prisma.chatAppearancePreference.deleteMany({
           where: {
             userId: me.id,

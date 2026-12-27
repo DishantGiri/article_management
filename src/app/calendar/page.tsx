@@ -404,11 +404,10 @@ function CalendarContent() {
               <button
                 type="button"
                 onClick={() => setCalendarMode("BS")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                  calendarMode === "BS"
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${calendarMode === "BS"
                     ? "bg-[#6D8196] text-white shadow-2xs"
                     : "text-slate-500 dark:text-zinc-400 hover:text-[#4A4A4A] dark:hover:text-zinc-200"
-                }`}
+                  }`}
                 title="Browse by Bikram Sambat (BS) months"
               >
                 BS
@@ -416,11 +415,10 @@ function CalendarContent() {
               <button
                 type="button"
                 onClick={() => setCalendarMode("AD")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                  calendarMode === "AD"
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${calendarMode === "AD"
                     ? "bg-[#6D8196] text-white shadow-2xs"
                     : "text-slate-500 dark:text-zinc-400 hover:text-[#4A4A4A] dark:hover:text-zinc-200"
-                }`}
+                  }`}
                 title="Browse by Gregorian (AD) months"
               >
                 AD
@@ -466,199 +464,195 @@ function CalendarContent() {
         const dualDate = formatDualLongDate(inspectingDay.date);
         const isSaturday = inspectingDay.dayOfWeek === 6;
         return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col border border-slate-100 dark:border-slate-800 overflow-hidden animate-scaleIn">
-            {/* Modal Header */}
-            <div className="px-6 py-4 bg-[#FAF9F5] dark:bg-slate-850 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-12 h-12 rounded-xl border flex flex-col items-center justify-center shadow-2xs ${
-                    isSaturday
-                      ? "bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400"
-                      : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-[#6D8196] dark:text-sky-400"
-                  }`}
-                >
-                  <span className="text-lg font-extrabold leading-none">
-                    {calendarMode === "AD" ? dualDate.dual.adDay : dualDate.dual.bsDay}
-                  </span>
-                  <span
-                    className={`text-[9px] font-semibold mt-0.5 leading-none ${
-                      isSaturday
-                        ? "text-red-500/80 dark:text-red-400/80"
-                        : "text-slate-400 dark:text-zinc-400"
-                    }`}
-                  >
-                    {calendarMode === "AD"
-                      ? `${dualDate.dual.bsMonthName.slice(0, 3)} ${dualDate.dual.bsDay}`
-                      : dualDate.dual.adShortLabel}
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">
-                    {calendarMode === "AD" ? dualDate.adLong : dualDate.bsLong}
-                  </h3>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                    {calendarMode === "AD" ? dualDate.bsLong : dualDate.adLong}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    {isSaturday && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> Saturday • Holiday
-                      </span>
-                    )}
-                    {inspectingDay.isWorkingDay ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Active Working Day ({sanitizedActivities.length} {sanitizedActivities.length === 1 ? "Activity" : "Activities"})
-                      </span>
-                    ) : !isSaturday ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Inactive / No Work Recorded
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setInspectingDay(null)}
-                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Modal Scrollable Timeline Body */}
-            <div className="p-6 overflow-y-auto space-y-4">
-              {sanitizedActivities.length === 0 ? (
-                <div className="py-12 text-center space-y-2">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col border border-slate-100 dark:border-slate-800 overflow-hidden animate-scaleIn">
+              {/* Modal Header */}
+              <div className="px-6 py-4 bg-[#FAF9F5] dark:bg-slate-850 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
                   <div
-                    className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-2 ${
-                      isSaturday
-                        ? "bg-red-50 dark:bg-red-950/50 text-red-500"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-400"
-                    }`}
+                    className={`w-12 h-12 rounded-xl border flex flex-col items-center justify-center shadow-2xs ${isSaturday
+                        ? "bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400"
+                        : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-[#6D8196] dark:text-sky-400"
+                      }`}
                   >
-                    <CalendarIcon className="w-6 h-6" />
-                  </div>
-                  <h4
-                    className={`text-sm font-bold ${
-                      isSaturday
-                        ? "text-red-600 dark:text-red-400"
-                        : "text-slate-700 dark:text-slate-200"
-                    }`}
-                  >
-                    {isSaturday ? "Saturday — Holiday" : "No Activity Logged"}
-                  </h4>
-                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                    {isSaturday
-                      ? `Saturday is a scheduled holiday. No work activities recorded for ${data?.targetUser.name}.`
-                      : `There are no articles written, links added, or updates recorded for ${data?.targetUser.name} on this date.`}
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                      Work Activity Timeline ({sanitizedActivities.length})
-                    </p>
-                    <span className="text-[10px] font-bold text-[#6D8196] dark:text-sky-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200/60 dark:border-slate-700">
-                      NPT (UTC+5:45)
+                    <span className="text-lg font-extrabold leading-none">
+                      {calendarMode === "AD" ? dualDate.dual.adDay : dualDate.dual.bsDay}
+                    </span>
+                    <span
+                      className={`text-[9px] font-semibold mt-0.5 leading-none ${isSaturday
+                          ? "text-red-500/80 dark:text-red-400/80"
+                          : "text-slate-400 dark:text-zinc-400"
+                        }`}
+                    >
+                      {calendarMode === "AD"
+                        ? `${dualDate.dual.bsMonthName.slice(0, 3)} ${dualDate.dual.bsDay}`
+                        : dualDate.dual.adShortLabel}
                     </span>
                   </div>
-
-                  <div className="space-y-2.5">
-                    {sanitizedActivities.map((item) => {
-                      const meta = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.ARTICLE;
-                      const IconComponent = meta.icon;
-
-                      return (
-                        <div
-                          key={item.id}
-                          className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700 transition shadow-2xs space-y-2"
-                        >
-                          {/* Item Top Row */}
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className={`p-1.5 rounded-lg ${meta.bg} ${meta.text} border ${meta.border}`}>
-                                <IconComponent className="w-4 h-4" />
-                              </span>
-                              <div>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${meta.bg} ${meta.text} ${meta.border}`}>
-                                  {item.badge}
-                                </span>
-                                <h4 className="text-sm font-bold text-slate-900 dark:text-white mt-1">{item.title}</h4>
-                              </div>
-                            </div>
-
-                            <span
-                              className="text-[11px] font-mono font-semibold text-slate-400 whitespace-nowrap"
-                              title="Nepal Time (NPT)"
-                            >
-                              {item.rawTimestamp
-                                ? new Date(item.rawTimestamp).toLocaleTimeString("en-US", {
-                                  timeZone: "Asia/Kathmandu",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  hour12: true,
-                                })
-                                : item.time}
-                            </span>
-                          </div>
-
-                          {/* Subtitle & Details */}
-                          <div className="pl-8 space-y-1">
-                            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">{item.subtitle}</p>
-                            {item.details && !item.details.toLowerCase().includes("writing timer initiated") && (
-                              <p className="text-xs text-slate-500 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/90 p-2 rounded-lg border border-slate-100 dark:border-slate-800 font-sans">
-                                {sanitizeDetailText(item.details)}
-                              </p>
-                            )}
-
-                            {/* Extra Info: duration or link */}
-                            <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
-                              {!isWriter && item.durationMin && item.durationMin > 0 && (
-                                <span className="flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400">
-                                  <Clock className="w-3 h-3 text-[#6D8196] dark:text-sky-400" /> Time: {formatWritingTime(item.durationMin)}
-                                </span>
-                              )}
-                              {item.status && (
-                                <span className="font-bold text-[#6D8196] dark:text-slate-300">
-                                  Status: {item.status}
-                                </span>
-                              )}
-                              {item.link && (
-                                <a
-                                  href={item.link.startsWith("http") ? item.link : `https://${item.link}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-semibold text-[#6D8196] dark:text-sky-400 hover:underline"
-                                >
-                                  View Item <ExternalLink className="w-3 h-3" />
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
+                  <div>
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">
+                      {calendarMode === "AD" ? dualDate.adLong : dualDate.bsLong}
+                    </h3>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                      {calendarMode === "AD" ? dualDate.bsLong : dualDate.adLong}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      {isSaturday && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> Saturday • Holiday
+                        </span>
+                      )}
+                      {inspectingDay.isWorkingDay ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Active Working Day ({sanitizedActivities.length} {sanitizedActivities.length === 1 ? "Activity" : "Activities"})
+                        </span>
+                      ) : !isSaturday ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Inactive / No Work Recorded
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
 
-            {/* Modal Footer */}
-            <div className="px-6 py-3 bg-slate-50 dark:bg-slate-850 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>{data?.targetUser.name} &bull; {data?.targetUser.role?.replace("_", " ")}</span>
-              <button
-                onClick={() => setInspectingDay(null)}
-                className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border dark:border-slate-700 font-bold shadow-xs transition cursor-pointer"
-              >
-                Close
-              </button>
+                <button
+                  onClick={() => setInspectingDay(null)}
+                  className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Modal Scrollable Timeline Body */}
+              <div className="p-6 overflow-y-auto space-y-4">
+                {sanitizedActivities.length === 0 ? (
+                  <div className="py-12 text-center space-y-2">
+                    <div
+                      className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-2 ${isSaturday
+                          ? "bg-red-50 dark:bg-red-950/50 text-red-500"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-400"
+                        }`}
+                    >
+                      <CalendarIcon className="w-6 h-6" />
+                    </div>
+                    <h4
+                      className={`text-sm font-bold ${isSaturday
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-slate-700 dark:text-slate-200"
+                        }`}
+                    >
+                      {isSaturday ? "Saturday - Holiday" : "No Activity Logged"}
+                    </h4>
+                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                      {isSaturday
+                        ? `Saturday is a scheduled holiday. No work activities recorded for ${data?.targetUser.name}.`
+                        : `There are no articles written, links added, or updates recorded for ${data?.targetUser.name} on this date.`}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                        Work Activity Timeline ({sanitizedActivities.length})
+                      </p>
+                      <span className="text-[10px] font-bold text-[#6D8196] dark:text-sky-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200/60 dark:border-slate-700">
+                        NPT (UTC+5:45)
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {sanitizedActivities.map((item) => {
+                        const meta = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.ARTICLE;
+                        const IconComponent = meta.icon;
+
+                        return (
+                          <div
+                            key={item.id}
+                            className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700 transition shadow-2xs space-y-2"
+                          >
+                            {/* Item Top Row */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className={`p-1.5 rounded-lg ${meta.bg} ${meta.text} border ${meta.border}`}>
+                                  <IconComponent className="w-4 h-4" />
+                                </span>
+                                <div>
+                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${meta.bg} ${meta.text} ${meta.border}`}>
+                                    {item.badge}
+                                  </span>
+                                  <h4 className="text-sm font-bold text-slate-900 dark:text-white mt-1">{item.title}</h4>
+                                </div>
+                              </div>
+
+                              <span
+                                className="text-[11px] font-mono font-semibold text-slate-400 whitespace-nowrap"
+                                title="Nepal Time (NPT)"
+                              >
+                                {item.rawTimestamp
+                                  ? new Date(item.rawTimestamp).toLocaleTimeString("en-US", {
+                                    timeZone: "Asia/Kathmandu",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                  })
+                                  : item.time}
+                              </span>
+                            </div>
+
+                            {/* Subtitle & Details */}
+                            <div className="pl-8 space-y-1">
+                              <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">{item.subtitle}</p>
+                              {item.details && !item.details.toLowerCase().includes("writing timer initiated") && (
+                                <p className="text-xs text-slate-500 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/90 p-2 rounded-lg border border-slate-100 dark:border-slate-800 font-sans">
+                                  {sanitizeDetailText(item.details)}
+                                </p>
+                              )}
+
+                              {/* Extra Info: duration or link */}
+                              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px]">
+                                {!isWriter && item.durationMin && item.durationMin > 0 && (
+                                  <span className="flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400">
+                                    <Clock className="w-3 h-3 text-[#6D8196] dark:text-sky-400" /> Time: {formatWritingTime(item.durationMin)}
+                                  </span>
+                                )}
+                                {item.status && (
+                                  <span className="font-bold text-[#6D8196] dark:text-slate-300">
+                                    Status: {item.status}
+                                  </span>
+                                )}
+                                {item.link && (
+                                  <a
+                                    href={item.link.startsWith("http") ? item.link : `https://${item.link}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-semibold text-[#6D8196] dark:text-sky-400 hover:underline"
+                                  >
+                                    View Item <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-3 bg-slate-50 dark:bg-slate-850 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>{data?.targetUser.name} &bull; {data?.targetUser.role?.replace("_", " ")}</span>
+                <button
+                  onClick={() => setInspectingDay(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-white dark:border dark:border-slate-700 font-bold shadow-xs transition cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              {/* ── Modal closing wrapper ── */}
             </div>
-      {/* ── Modal closing wrapper ── */}
           </div>
-        </div>
         );
       })()}
     </div>

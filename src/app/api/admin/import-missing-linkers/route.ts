@@ -299,8 +299,8 @@ export async function POST(req: NextRequest) {
           reason: targetSiteId
             ? `Product not found on site "${resolvedSite?.name}"`
             : inputSite
-            ? `Site "${inputSite}" or product not found`
-            : "Product not found in database",
+              ? `Site "${inputSite}" or product not found`
+              : "Product not found in database",
         };
       }
 
@@ -326,7 +326,7 @@ export async function POST(req: NextRequest) {
 
       const targetLinker = matchedUsers[0];
 
-      // 4. Strictly check what is missing/unassigned — NEVER overwrite an existing real linker!
+      // 4. Strictly check what is missing/unassigned - NEVER overwrite an existing real linker!
       const missingLogs = matchedProduct.linkLogs.filter(
         (l) =>
           !queuedLinkLogSet.has(l.id) &&
@@ -360,7 +360,7 @@ export async function POST(req: NextRequest) {
           matchedLinker: targetLinker.name,
           existingLinker: existingLinkNames.join(", ") || currentProductOwner || "Assigned",
           status: "SKIPPED_HAS_LINKER" as RowStatus,
-          reason: "Already has an assigned linker — left unchanged",
+          reason: "Already has an assigned linker - left unchanged",
         };
       }
 

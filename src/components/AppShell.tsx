@@ -75,7 +75,10 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
       Boolean(currentSession?.user));
 
   return (
-    <div className="flex h-full min-h-screen" suppressHydrationWarning>
+    <div
+      className={isAuthRoute ? "min-h-screen" : "flex h-full min-h-screen"}
+      suppressHydrationWarning
+    >
       {showSidebar && <GlobalSearchShortcut />}
       {showSidebar && (
         <Sidebar
@@ -85,7 +88,9 @@ export default function AppShell({ children, initialSession }: AppShellProps) {
       )}
       <main
         className={`flex-1 min-w-0 transition-[margin-left] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isMessagesRoute
+          isAuthRoute
+            ? "min-h-screen"
+            : isMessagesRoute
             ? "h-[var(--chat-vv-height,100dvh)] overflow-hidden"
             : "min-h-screen overflow-y-auto overflow-x-clip"
         } ${

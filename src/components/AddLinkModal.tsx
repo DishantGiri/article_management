@@ -247,14 +247,14 @@ export default function AddLinkModal({
       const statusLabel = siteNames.length === 0
         ? "(No Site - Add to site first)"
         : hasUnlinked
-        ? `(${unlinkedCount}/${realSitesGroup.length} site${realSitesGroup.length > 1 ? "s" : ""} need links)`
-        : "(All sites linked)";
+          ? `(${unlinkedCount}/${realSitesGroup.length} site${realSitesGroup.length > 1 ? "s" : ""} need links)`
+          : "(All sites linked)";
 
       return {
         value: key,
         productName: primary.name,
         group,
-        label: `${primary.name} — ${siteNames.length > 0 ? `${siteNames.length} ${siteNames.length === 1 ? "Site" : "Sites"} ${sitesLabel}` : "No Site"} ${statusLabel}`,
+        label: `${primary.name} - ${siteNames.length > 0 ? `${siteNames.length} ${siteNames.length === 1 ? "Site" : "Sites"} ${sitesLabel}` : "No Site"} ${statusLabel}`,
       };
     });
   }, [products]);
@@ -355,8 +355,8 @@ export default function AddLinkModal({
     const productArticles = Array.isArray(selectedProduct?.articles) && selectedProduct.articles.length > 0
       ? selectedProduct.articles
       : selectedProduct?.article
-      ? [{ id: "primary", country: null, articleLink: selectedProduct.article.articleLink }]
-      : [];
+        ? [{ id: "primary", country: null, articleLink: selectedProduct.article.articleLink }]
+        : [];
     const seenArticleUrls = new Set<string>();
     for (const art of productArticles) {
       if (art?.articleLink && !seenArticleUrls.has(art.articleLink)) {
@@ -828,15 +828,15 @@ export default function AddLinkModal({
 
       const savedGeos = useCountrySpecificLinks
         ? countryLinks.map((c) => ({
-            geo: c.geo,
-            affiliateLink: c.affiliateLink,
-            affiliateName: c.affiliateName,
-          }))
+          geo: c.geo,
+          affiliateLink: c.affiliateLink,
+          affiliateName: c.affiliateName,
+        }))
         : geos.map((g) => ({
-            geo: g,
-            affiliateLink: affiliateEntries[0]?.affiliateLink || "",
-            affiliateName: affiliateEntries[0]?.affiliateName || "",
-          }));
+          geo: g,
+          affiliateLink: affiliateEntries[0]?.affiliateLink || "",
+          affiliateName: affiliateEntries[0]?.affiliateName || "",
+        }));
 
       if (applyToAll) {
         // Update local products state immediately across ALL sites for this product
@@ -860,14 +860,14 @@ export default function AddLinkModal({
                 p.id === selectedProductId
                   ? buyLink
                   : pSiteUrl && pSlug
-                  ? `${pSiteUrl}/${pSlug}`
-                  : buyLink;
+                    ? `${pSiteUrl}/${pSlug}`
+                    : buyLink;
               const adaptedBridge =
                 p.id === selectedProductId
                   ? bridgePageLink
                   : pBridgeBase && pSlug
-                  ? `${pBridgeBase}/${pSlug}`
-                  : bridgePageLink;
+                    ? `${pBridgeBase}/${pSlug}`
+                    : bridgePageLink;
 
               return {
                 ...p,
@@ -972,7 +972,7 @@ export default function AddLinkModal({
         .then((data) => {
           if (Array.isArray(data)) setProducts(data);
         })
-        .catch(() => {});
+        .catch(() => { });
 
       if (onSuccess) onSuccess();
       // Keep modal open so linker can switch to other sites for this product!
@@ -1075,13 +1075,12 @@ export default function AddLinkModal({
                     type="button"
                     data-selected={s.isSelected ? "true" : "false"}
                     onClick={() => handleSwitchSite(s.productId)}
-                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer border shrink-0 whitespace-nowrap flex items-center gap-1.5 shadow-2xs ${
-                      s.isSelected
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer border shrink-0 whitespace-nowrap flex items-center gap-1.5 shadow-2xs ${s.isSelected
                         ? "bg-white text-slate-800 border-white shadow-sm ring-2 ring-white/30"
                         : s.hasLogs
-                        ? "bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-100 border-emerald-400/30"
-                        : "bg-white/15 hover:bg-white/25 text-white border-white/20"
-                    }`}
+                          ? "bg-emerald-500/25 hover:bg-emerald-500/35 text-emerald-100 border-emerald-400/30"
+                          : "bg-white/15 hover:bg-white/25 text-white border-white/20"
+                      }`}
                     title={`Switch to ${s.siteName} for ${selectedProduct?.name}`}
                   >
                     <span>{s.siteName}</span>
@@ -1336,32 +1335,29 @@ export default function AddLinkModal({
                             key={siteItem.siteId}
                             type="button"
                             onClick={() => handleSwitchSite(siteItem.productId)}
-                            className={`group px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 border cursor-pointer ${
-                              isCurrent
+                            className={`group px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 border cursor-pointer ${isCurrent
                                 ? "bg-[#6D8196] text-white border-[#6D8196] shadow-sm ring-2 ring-[#6D8196]/25 font-bold"
                                 : "bg-white dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 shadow-2xs"
-                            }`}
+                              }`}
                             title={`Switch to ${siteItem.siteName} for product "${selectedProduct.name}"`}
                           >
                             <Globe className={`w-3.5 h-3.5 ${isCurrent ? "text-white" : "text-blue-500 dark:text-blue-400"}`} />
                             <span>{siteItem.siteName}</span>
                             {siteItem.hasLogs ? (
                               <span
-                                className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                                  isCurrent
+                                className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${isCurrent
                                     ? "bg-white/20 text-white"
                                     : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                                }`}
+                                  }`}
                               >
                                 {siteItem.linkCount} Link{siteItem.linkCount > 1 ? "s" : ""}
                               </span>
                             ) : (
                               <span
-                                className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                                  isCurrent
+                                className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${isCurrent
                                     ? "bg-amber-400/25 text-amber-100 border border-white/20"
                                     : "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                                }`}
+                                  }`}
                               >
                                 Needs Links
                               </span>
@@ -2089,10 +2085,10 @@ export default function AddLinkModal({
                 isNoSite
                   ? "Cannot add links: This product has No Site assigned. Please add the product to a website first."
                   : !isFormValid
-                  ? !bridgePageLink?.trim() || !buyLink?.trim()
-                    ? "Bridge Page Link and Buy Link (Buy Now) are both required before saving"
-                    : "Please configure all required fields (Product, GEOs, Country Links, Bridge Link, Buy Link)"
-                  : `Save link configuration for ${selectedProduct?.site?.name || "Site"}`
+                    ? !bridgePageLink?.trim() || !buyLink?.trim()
+                      ? "Bridge Page Link and Buy Link (Buy Now) are both required before saving"
+                      : "Please configure all required fields (Product, GEOs, Country Links, Bridge Link, Buy Link)"
+                    : `Save link configuration for ${selectedProduct?.site?.name || "Site"}`
               }
               className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs shadow-md shadow-blue-600/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >

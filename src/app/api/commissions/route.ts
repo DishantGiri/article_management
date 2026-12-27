@@ -562,25 +562,25 @@ export async function GET(req: NextRequest) {
       const assignedWhere: any = includeUnassignedParam
         ? {}
         : optionSaleTypeParam === "REDIRECT"
-        ? {
+          ? {
             OR: [
               { linkLogs: { some: {} } },
               { addedBy: { role: { notIn: ["PRODUCT_RESEARCHER", "SUPER_ADMIN", "ADMIN"] } } },
             ],
           }
-        : optionSaleTypeParam === "STANDARD" ||
-          optionSaleTypeParam === "FIRST_SALE" ||
-          optionSaleTypeParam === "RESALE"
-        ? {
-            articles: { some: { writerId: { not: null } } },
-          }
-        : {
-            OR: [
-              { articles: { some: { writerId: { not: null } } } },
-              { linkLogs: { some: {} } },
-              { addedBy: { role: { notIn: ["PRODUCT_RESEARCHER", "SUPER_ADMIN", "ADMIN"] } } },
-            ],
-          };
+          : optionSaleTypeParam === "STANDARD" ||
+            optionSaleTypeParam === "FIRST_SALE" ||
+            optionSaleTypeParam === "RESALE"
+            ? {
+              articles: { some: { writerId: { not: null } } },
+            }
+            : {
+              OR: [
+                { articles: { some: { writerId: { not: null } } } },
+                { linkLogs: { some: {} } },
+                { addedBy: { role: { notIn: ["PRODUCT_RESEARCHER", "SUPER_ADMIN", "ADMIN"] } } },
+              ],
+            };
 
       const fetchBaseAssignedOptions = () =>
         cached(
@@ -651,21 +651,21 @@ export async function GET(req: NextRequest) {
             const filtered = includeUnassignedParam
               ? enriched
               : enriched.filter((row) => {
-                  const hasWriter = !row.isUnassigned && Boolean(row.writerId);
-                  const hasLinker =
-                    Boolean(row.linkerId) ||
-                    (Boolean(row.linkerName) &&
-                      row.linkerName.trim().toLowerCase() !== "unassigned");
-                  if (optionSaleTypeParam === "REDIRECT") return hasLinker;
-                  if (
-                    optionSaleTypeParam === "STANDARD" ||
-                    optionSaleTypeParam === "FIRST_SALE" ||
-                    optionSaleTypeParam === "RESALE"
-                  ) {
-                    return hasWriter;
-                  }
-                  return hasWriter || hasLinker;
-                });
+                const hasWriter = !row.isUnassigned && Boolean(row.writerId);
+                const hasLinker =
+                  Boolean(row.linkerId) ||
+                  (Boolean(row.linkerName) &&
+                    row.linkerName.trim().toLowerCase() !== "unassigned");
+                if (optionSaleTypeParam === "REDIRECT") return hasLinker;
+                if (
+                  optionSaleTypeParam === "STANDARD" ||
+                  optionSaleTypeParam === "FIRST_SALE" ||
+                  optionSaleTypeParam === "RESALE"
+                ) {
+                  return hasWriter;
+                }
+                return hasWriter || hasLinker;
+              });
 
             return {
               options: filtered,
@@ -1357,10 +1357,10 @@ async function createCommissionSaleForProduct(params: {
     saleType === "REDIRECT_FIRST_SALE" || redirectBaseType === "FIRST_SALE"
       ? "FIRST_SALE"
       : saleType === "REDIRECT_RESALE" || redirectBaseType === "RESALE"
-      ? "RESALE"
-      : isAlreadyFirstSold
-      ? "RESALE"
-      : "FIRST_SALE";
+        ? "RESALE"
+        : isAlreadyFirstSold
+          ? "RESALE"
+          : "FIRST_SALE";
 
   const resolvedRedirectBase: "FIRST_SALE" | "RESALE" = canRecordFirst
     ? requestedRedirectBase
@@ -1371,10 +1371,10 @@ async function createCommissionSaleForProduct(params: {
       ? "REDIRECT_FIRST_SALE"
       : "REDIRECT_RESALE"
     : !canRecordFirst
-    ? "RESALE"
-    : saleType === "RESALE"
-    ? "RESALE"
-    : "FIRST_SALE";
+      ? "RESALE"
+      : saleType === "RESALE"
+        ? "RESALE"
+        : "FIRST_SALE";
 
   // 2. Resolve category key according to Site configuration (falls back to product category if site allows both)
   const { categoryKey: catKey, categoryName: resolvedCatName, enforcedBySite } = resolveSiteProductCategory(
@@ -1386,8 +1386,8 @@ async function createCommissionSaleForProduct(params: {
   const baseLookupType: "FIRST_SALE" | "RESALE" = isRedirectSale
     ? resolvedRedirectBase
     : type === "FIRST_SALE"
-    ? "FIRST_SALE"
-    : "RESALE";
+      ? "FIRST_SALE"
+      : "RESALE";
 
   const setting = await prisma.commissionSetting.findUnique({
     where: {
@@ -1407,8 +1407,8 @@ async function createCommissionSaleForProduct(params: {
     fallbackTier?.total && fallbackTier.total > 0
       ? fallbackTier.total
       : setting?.total && setting.total > 100
-      ? setting.total
-      : 320;
+        ? setting.total
+        : 320;
 
   const rawLinkerRate = setting?.linker ?? fallbackTier?.linker ?? 0;
   const baseLinkerAmount = isPercentage
@@ -1529,7 +1529,7 @@ async function createCommissionSaleForProduct(params: {
   const computedNotes =
     notes?.trim() ||
     (isRedirectSale
-      ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) — Linker +50% bonus, normal other commissions`
+      ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) - Linker +50% bonus, normal other commissions`
       : null);
 
   // Strict DRY-RUN simulation: returns exact calculated breakdown without saving anything to the database or invalidating caches
@@ -1578,7 +1578,7 @@ async function createCommissionSaleForProduct(params: {
     return {
       dryRun: true as const,
       preview,
-      message: "Simulation complete — nothing was saved to the database.",
+      message: "Simulation complete - nothing was saved to the database.",
       status: 200 as const,
     };
   }
@@ -1615,7 +1615,7 @@ async function createCommissionSaleForProduct(params: {
       notes:
         notes?.trim() ||
         (isRedirectSale
-          ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) — Linker +50% bonus, normal other commissions`
+          ? `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) - Linker +50% bonus, normal other commissions`
           : null),
       createdById,
     },
@@ -1626,8 +1626,8 @@ async function createCommissionSaleForProduct(params: {
       ? `Redirect (Resale) recorded! Product already had a 1st Sale; Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus).`
       : `Redirect (${resolvedRedirectBase === "FIRST_SALE" ? "1st Sale" : "Resale"}) logged successfully! Rs. ${linkerAmount.toFixed(2)} allocated to Linker (+50% bonus), and normal commissions allocated to all other roles.`
     : !canRecordFirst && saleType === "FIRST_SALE"
-    ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
-    : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
+      ? "Resale recorded! (Product already has a 1st Sale, so this sale was automatically classified as a Resale)"
+      : `${type === "FIRST_SALE" ? "1st Sale" : "Resale"} recorded successfully!`;
 
   await delByPattern("dashboard:*");
   await delByPattern("commissions:*");
@@ -1753,25 +1753,25 @@ export async function PATCH(req: NextRequest) {
             data:
               targetStatus === "PAID"
                 ? {
-                    paymentStatus: "PAID",
-                    paidAt: s.paidAt || now,
-                    writerPaid: Boolean(s.writerId) && s.writerAmount > 0,
-                    writerPaidAt: Boolean(s.writerId) && s.writerAmount > 0 ? s.writerPaidAt || now : null,
-                    linkerPaid: Boolean(s.linkerId) && s.linkerAmount > 0,
-                    linkerPaidAt: Boolean(s.linkerId) && s.linkerAmount > 0 ? s.linkerPaidAt || now : null,
-                    tlPaid: Boolean(s.teamLeadId) && s.tlAmount > 0,
-                    tlPaidAt: Boolean(s.teamLeadId) && s.tlAmount > 0 ? s.tlPaidAt || now : null,
-                  }
+                  paymentStatus: "PAID",
+                  paidAt: s.paidAt || now,
+                  writerPaid: Boolean(s.writerId) && s.writerAmount > 0,
+                  writerPaidAt: Boolean(s.writerId) && s.writerAmount > 0 ? s.writerPaidAt || now : null,
+                  linkerPaid: Boolean(s.linkerId) && s.linkerAmount > 0,
+                  linkerPaidAt: Boolean(s.linkerId) && s.linkerAmount > 0 ? s.linkerPaidAt || now : null,
+                  tlPaid: Boolean(s.teamLeadId) && s.tlAmount > 0,
+                  tlPaidAt: Boolean(s.teamLeadId) && s.tlAmount > 0 ? s.tlPaidAt || now : null,
+                }
                 : {
-                    paymentStatus: "PENDING",
-                    paidAt: null,
-                    writerPaid: false,
-                    writerPaidAt: null,
-                    linkerPaid: false,
-                    linkerPaidAt: null,
-                    tlPaid: false,
-                    tlPaidAt: null,
-                  },
+                  paymentStatus: "PENDING",
+                  paidAt: null,
+                  writerPaid: false,
+                  writerPaidAt: null,
+                  linkerPaid: false,
+                  linkerPaidAt: null,
+                  tlPaid: false,
+                  tlPaidAt: null,
+                },
           })
         )
       );

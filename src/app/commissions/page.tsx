@@ -253,8 +253,8 @@ export default function CommissionsPage() {
     assignmentParam && ["ALL", "ASSIGNED", "UNASSIGNED"].includes(assignmentParam)
       ? assignmentParam
       : initialTab === "PRODUCTS"
-      ? "ASSIGNED"
-      : "ALL";
+        ? "ASSIGNED"
+        : "ALL";
   const [assignmentFilter, setAssignmentFilter] = useState<string>(initialAssignment); // "ALL" | "ASSIGNED" | "UNASSIGNED"
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL"); // "ALL" | "NUTRA" | "ECOM"
   const [sortBy, setSortBy] = useState<string>("dateDesc");
@@ -642,9 +642,9 @@ export default function CommissionsPage() {
       defaultType === "REDIRECT"
         ? Boolean(p.linkerName) && p.linkerName.trim().toLowerCase() !== "unassigned"
         : !p.isUnassigned &&
-          Boolean(p.writerId) &&
-          p.writerName.trim().toLowerCase() !== "unassigned" &&
-          p.writerName.trim().toLowerCase() !== "n/a";
+        Boolean(p.writerId) &&
+        p.writerName.trim().toLowerCase() !== "unassigned" &&
+        p.writerName.trim().toLowerCase() !== "n/a";
 
     const firstAssignedProduct = mergedCandidates.find(isEligible) || null;
 
@@ -740,8 +740,8 @@ export default function CommissionsPage() {
         ? "REDIRECT_FIRST_SALE"
         : "REDIRECT_RESALE"
       : alreadyHasFirst && !allowMultipleFirstSales
-      ? "RESALE"
-      : modalSaleType;
+        ? "RESALE"
+        : modalSaleType;
 
     setSubmittingSale(true);
     try {
@@ -768,9 +768,9 @@ export default function CommissionsPage() {
       const resData = await res.json().catch(() => ({}));
       toast.success(
         resData.message ||
-          (isRedirectSaleType(effectiveSaleType)
-            ? `${formatSaleTypeLabel(effectiveSaleType)} logged successfully!`
-            : effectiveSaleType === "FIRST_SALE"
+        (isRedirectSaleType(effectiveSaleType)
+          ? `${formatSaleTypeLabel(effectiveSaleType)} logged successfully!`
+          : effectiveSaleType === "FIRST_SALE"
             ? "1st Sale logged successfully!"
             : "Resale logged successfully!")
       );
@@ -1401,10 +1401,10 @@ export default function CommissionsPage() {
         return {
           value: String(p.id),
           label: isDisabled
-            ? `${p.name} (${p.siteName}) — [${modalSaleType === "REDIRECT" ? "No Linker Assigned" : "Unassigned Article"}]`
+            ? `${p.name} (${p.siteName}) - [${modalSaleType === "REDIRECT" ? "No Linker Assigned" : "Unassigned Article"}]`
             : modalSaleType === "REDIRECT"
-            ? `${p.name} (${p.siteName} • ${p.categoryName}) • Linker: ${p.linkerName}`
-            : `${p.name} (${p.siteName} • ${p.categoryName}) • ${p.writerName}`,
+              ? `${p.name} (${p.siteName} • ${p.categoryName}) • Linker: ${p.linkerName}`
+              : `${p.name} (${p.siteName} • ${p.categoryName}) • ${p.writerName}`,
           disabled: isDisabled,
           searchKeywords: [
             p.name,
@@ -1527,8 +1527,8 @@ export default function CommissionsPage() {
               <button
                 onClick={() => handleTabChange("LIST")}
                 className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${activeViewTab === "LIST"
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
               >
                 <ReceiptText className="w-3.5 h-3.5 text-[#6D8196]" />
@@ -1538,8 +1538,8 @@ export default function CommissionsPage() {
               <button
                 onClick={() => handleTabChange("PRODUCTS")}
                 className={`px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${activeViewTab === "PRODUCTS"
-                    ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-extrabold"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
               >
                 <Package className="w-3.5 h-3.5" />
@@ -1635,16 +1635,16 @@ export default function CommissionsPage() {
             <button
               onClick={() => setActiveSiteTab("ALL")}
               className={`shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${activeSiteTab === "ALL"
-                  ? "bg-[#6D8196] text-white shadow-xs"
-                  : "bg-[#FAF9F5] dark:bg-slate-800/80 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white border border-[#CBCBCB]/60 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                ? "bg-[#6D8196] text-white shadow-xs"
+                : "bg-[#FAF9F5] dark:bg-slate-800/80 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white border border-[#CBCBCB]/60 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
                 }`}
             >
               <Layers className="w-3.5 h-3.5" />
               <span>All Sites</span>
               <span
                 className={`text-[10px] px-2 py-0.2 rounded-full font-extrabold ${activeSiteTab === "ALL"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
                   }`}
               >
                 {metrics.totalSales}
@@ -1659,15 +1659,15 @@ export default function CommissionsPage() {
                   key={site.id}
                   onClick={() => setActiveSiteTab(String(site.id))}
                   className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${isActive
-                      ? "bg-[#6D8196] text-white shadow-xs"
-                      : "bg-[#FAF9F5] dark:bg-slate-800/80 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white border border-[#CBCBCB]/60 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    ? "bg-[#6D8196] text-white shadow-xs"
+                    : "bg-[#FAF9F5] dark:bg-slate-800/80 text-[#737373] dark:text-slate-300 hover:text-[#4A4A4A] dark:hover:text-white border border-[#CBCBCB]/60 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
                     }`}
                 >
                   <span>{site.name}</span>
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
                       }`}
                   >
                     {site._count?.commissionSales || 0}
@@ -1711,8 +1711,8 @@ export default function CommissionsPage() {
         <div
           onClick={() => setStatusFilter(statusFilter === "PAID" ? "ALL" : "PAID")}
           className={`p-4 rounded-2xl bg-white dark:bg-slate-900 border shadow-xs flex flex-col justify-between relative overflow-hidden group transition cursor-pointer ${statusFilter === "PAID"
-              ? "border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-950/20"
-              : "border-emerald-200/70 dark:border-emerald-900/60 hover:border-emerald-400"
+            ? "border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-950/20"
+            : "border-emerald-200/70 dark:border-emerald-900/60 hover:border-emerald-400"
             }`}
           title={statusFilter === "PAID" ? "Click to clear Paid filter" : "Click to filter by Paid status"}
         >
@@ -1733,11 +1733,10 @@ export default function CommissionsPage() {
               <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
                 {statusFilter === "PAID" ? "Filtered to Paid" : "Settled Payouts"}
               </span>
-              <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded ${
-                statusFilter === "PAID"
+              <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded ${statusFilter === "PAID"
                   ? "bg-emerald-600 text-white shadow-2xs"
                   : "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200"
-              }`}>
+                }`}>
                 {activeSummary.totalCommission > 0
                   ? `${Math.round((activeSummary.totalPaid / activeSummary.totalCommission) * 100)}% Paid`
                   : "Settled"}
@@ -1750,8 +1749,8 @@ export default function CommissionsPage() {
         <div
           onClick={() => setStatusFilter(statusFilter === "PENDING" ? "ALL" : "PENDING")}
           className={`p-4 rounded-2xl bg-white dark:bg-slate-900 border shadow-xs flex flex-col justify-between relative overflow-hidden group transition cursor-pointer ${statusFilter === "PENDING"
-              ? "border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/30 dark:bg-amber-950/20"
-              : "border-amber-200/70 dark:border-amber-900/60 hover:border-amber-400"
+            ? "border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/30 dark:bg-amber-950/20"
+            : "border-amber-200/70 dark:border-amber-900/60 hover:border-amber-400"
             }`}
           title={statusFilter === "PENDING" ? "Click to clear Unpaid filter" : "Click to filter by Unpaid / Pending status"}
         >
@@ -1772,11 +1771,10 @@ export default function CommissionsPage() {
               <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
                 {statusFilter === "PENDING" ? "Filtered to Pending" : "Awaiting Settlement"}
               </span>
-              <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded ${
-                statusFilter === "PENDING"
+              <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded ${statusFilter === "PENDING"
                   ? "bg-amber-600 text-white shadow-2xs"
                   : "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200"
-              }`}>
+                }`}>
                 {activeSummary.totalCommission > 0
                   ? `${Math.round((activeSummary.totalPending / activeSummary.totalCommission) * 100)}% Unpaid`
                   : "Unpaid"}
@@ -1908,25 +1906,25 @@ export default function CommissionsPage() {
               assignmentFilter !== (activeViewTab === "PRODUCTS" ? "ASSIGNED" : "ALL") ||
               categoryFilter !== "ALL" ||
               saleTypeFilter !== "ALL") && (
-              <FilterResetButton
-                onClick={() => {
-                  setSearch("");
-                  setStartDate("");
-                  setEndDate("");
-                  setStatusFilter("ALL");
-                  setAssignmentFilter(activeViewTab === "PRODUCTS" ? "ASSIGNED" : "ALL");
-                  setCategoryFilter("ALL");
-                  setSaleTypeFilter("ALL");
-                }}
-              />
-            )}
+                <FilterResetButton
+                  onClick={() => {
+                    setSearch("");
+                    setStartDate("");
+                    setEndDate("");
+                    setStatusFilter("ALL");
+                    setAssignmentFilter(activeViewTab === "PRODUCTS" ? "ASSIGNED" : "ALL");
+                    setCategoryFilter("ALL");
+                    setSaleTypeFilter("ALL");
+                  }}
+                />
+              )}
           </div>
         }
       >
         <SearchInput
           value={search}
           onChange={setSearch}
-          onSubmit={() => {}}
+          onSubmit={() => { }}
           placeholder={
             activeViewTab === "LIST"
               ? "Search product, writer, linker, notes..."
@@ -2088,8 +2086,8 @@ export default function CommissionsPage() {
                               </span>
                               <span
                                 className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${isNutra
-                                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40"
-                                    : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40"
+                                  : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40"
                                   }`}
                               >
                                 {sale.categoryName}
@@ -2167,8 +2165,8 @@ export default function CommissionsPage() {
                         <td className="py-3.5 px-3 text-center whitespace-nowrap">
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black border shadow-2xs ${sale.writerLeftCompany
-                                ? "bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700"
-                                : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40"
+                              ? "bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700"
+                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/40"
                               }`}
                             title={
                               sale.writerLeftCompany
@@ -2205,8 +2203,8 @@ export default function CommissionsPage() {
                               onClick={() => handleTogglePaymentStatus(sale.id, sale.paymentStatus)}
                               disabled={updatingSaleId === sale.id}
                               className={`px-2.5 py-1 rounded-xl text-[10px] font-extrabold border transition cursor-pointer shadow-2xs ${sale.paymentStatus === "PAID"
-                                  ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300 hover:bg-amber-50 hover:text-amber-700"
-                                  : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-emerald-50 hover:text-emerald-700"
+                                ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300 hover:bg-amber-50 hover:text-amber-700"
+                                : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-emerald-50 hover:text-emerald-700"
                                 }`}
                               title="Click to toggle Paid / Pending"
                             >
@@ -2219,8 +2217,8 @@ export default function CommissionsPage() {
                           ) : (
                             <span
                               className={`px-2.5 py-1 rounded-xl text-[10px] font-extrabold border shadow-2xs inline-flex items-center gap-1 ${sale.paymentStatus === "PAID"
-                                  ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
-                                  : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
+                                ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                                : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
                                 }`}
                             >
                               {sale.paymentStatus === "PAID" ? (
@@ -2365,8 +2363,8 @@ export default function CommissionsPage() {
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 ${isNutra
-                                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40"
-                                    : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40"
+                                  : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40"
                                   }`}
                               >
                                 {isNutra ? (
@@ -2387,7 +2385,7 @@ export default function CommissionsPage() {
                               {prod.affiliateName}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-slate-400 italic">—</span>
+                            <span className="text-[11px] text-slate-400 italic">-</span>
                           )}
                         </td>
 
@@ -2411,7 +2409,7 @@ export default function CommissionsPage() {
                           ) : prod.affiliateName ? (
                             <span className="text-[11px] text-slate-400 italic">No Owner</span>
                           ) : (
-                            <span className="text-[11px] text-slate-400 italic">—</span>
+                            <span className="text-[11px] text-slate-400 italic">-</span>
                           )}
                         </td>
 
@@ -2430,19 +2428,17 @@ export default function CommissionsPage() {
                         {/* Writer Name */}
                         <td className="py-3.5 px-3 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
-                            <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-                              isRowUnassigned
+                            <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${isRowUnassigned
                                 ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400"
                                 : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400"
-                            }`}>
+                              }`}>
                               <PenTool className="w-3 h-3" />
                             </div>
                             <div className="min-w-0">
-                              <span className={`font-semibold text-xs block ${
-                                isRowUnassigned
+                              <span className={`font-semibold text-xs block ${isRowUnassigned
                                   ? "text-amber-600 dark:text-amber-400 italic"
                                   : "text-slate-700 dark:text-slate-200"
-                              }`}>
+                                }`}>
                                 {prod.writerName}
                               </span>
                               <span className="text-[10px] text-slate-400">
@@ -2460,11 +2456,10 @@ export default function CommissionsPage() {
                                 type="button"
                                 onClick={() => handleAdjustSaleCount(prod, "FIRST_SALE", -1)}
                                 disabled={prod.firstSalesCount <= 0 || adjustingProductId === prod.id}
-                                className={`p-1 rounded-lg transition ${
-                                  prod.firstSalesCount <= 0 || adjustingProductId === prod.id
+                                className={`p-1 rounded-lg transition ${prod.firstSalesCount <= 0 || adjustingProductId === prod.id
                                     ? "opacity-30 cursor-not-allowed text-slate-400"
                                     : "hover:bg-rose-50 dark:hover:bg-rose-950 text-slate-400 hover:text-rose-600 cursor-pointer"
-                                }`}
+                                  }`}
                                 title={
                                   prod.firstSalesCount <= 0
                                     ? "No 1st Sale recorded to remove"
@@ -2476,8 +2471,8 @@ export default function CommissionsPage() {
                             )}
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-black ${prod.firstSalesCount > 0
-                                  ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
-                                  : "bg-slate-100 dark:bg-slate-800 text-slate-400"
+                                ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-400"
                                 }`}
                             >
                               {prod.firstSalesCount}
@@ -2487,11 +2482,10 @@ export default function CommissionsPage() {
                                 type="button"
                                 onClick={() => handleAdjustSaleCount(prod, "FIRST_SALE", 1)}
                                 disabled={isRowUnassigned || adjustingProductId === prod.id}
-                                className={`p-1 rounded-lg transition ${
-                                  isRowUnassigned || adjustingProductId === prod.id
+                                className={`p-1 rounded-lg transition ${isRowUnassigned || adjustingProductId === prod.id
                                     ? "opacity-30 cursor-not-allowed text-slate-400"
                                     : "hover:bg-emerald-50 dark:hover:bg-emerald-950 text-slate-400 hover:text-emerald-600 cursor-pointer"
-                                }`}
+                                  }`}
                                 title={
                                   isRowUnassigned
                                     ? "Assign this article to a user before recording commission"
@@ -2512,11 +2506,10 @@ export default function CommissionsPage() {
                                 type="button"
                                 onClick={() => handleAdjustSaleCount(prod, "RESALE", -1)}
                                 disabled={prod.resalesCount <= 0 || adjustingProductId === prod.id}
-                                className={`p-1 rounded-lg transition ${
-                                  prod.resalesCount <= 0 || adjustingProductId === prod.id
+                                className={`p-1 rounded-lg transition ${prod.resalesCount <= 0 || adjustingProductId === prod.id
                                     ? "opacity-30 cursor-not-allowed text-slate-400"
                                     : "hover:bg-rose-50 dark:hover:bg-rose-950 text-slate-400 hover:text-rose-600 cursor-pointer"
-                                }`}
+                                  }`}
                                 title={
                                   prod.resalesCount <= 0
                                     ? "No Resale recorded to remove"
@@ -2528,8 +2521,8 @@ export default function CommissionsPage() {
                             )}
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-black ${prod.resalesCount > 0
-                                  ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
-                                  : "bg-slate-100 dark:bg-slate-800 text-slate-400"
+                                ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-400"
                                 }`}
                             >
                               {prod.resalesCount}
@@ -2539,11 +2532,10 @@ export default function CommissionsPage() {
                                 type="button"
                                 onClick={() => handleAdjustSaleCount(prod, "RESALE", 1)}
                                 disabled={isRowUnassigned || adjustingProductId === prod.id}
-                                className={`p-1 rounded-lg transition ${
-                                  isRowUnassigned || adjustingProductId === prod.id
+                                className={`p-1 rounded-lg transition ${isRowUnassigned || adjustingProductId === prod.id
                                     ? "opacity-30 cursor-not-allowed text-slate-400"
                                     : "hover:bg-blue-50 dark:hover:bg-blue-950 text-slate-400 hover:text-blue-600 cursor-pointer"
-                                }`}
+                                  }`}
                                 title={
                                   isRowUnassigned
                                     ? "Assign this article to a user before recording commission"
@@ -2573,13 +2565,12 @@ export default function CommissionsPage() {
                                   ? "Click to change all sales back to Pending/Unpaid"
                                   : "Click to mark all sales Paid"
                               }
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer disabled:opacity-50 ${
-                                prod.overallPaymentStatus === "PAID"
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer disabled:opacity-50 ${prod.overallPaymentStatus === "PAID"
                                   ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-300"
                                   : prod.overallPaymentStatus === "PARTIAL"
-                                  ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 hover:bg-emerald-100 hover:text-emerald-700"
-                                  : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/40 hover:bg-emerald-100 hover:text-emerald-700"
-                              }`}
+                                    ? "bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/40 hover:bg-emerald-100 hover:text-emerald-700"
+                                    : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/40 hover:bg-emerald-100 hover:text-emerald-700"
+                                }`}
                             >
                               {prod.overallPaymentStatus === "PAID" ? (
                                 <>
@@ -2639,16 +2630,16 @@ export default function CommissionsPage() {
                               <div className="flex items-center justify-end gap-1.5">
                                 <span
                                   className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold ${prod.paidCommissionAmount > 0
-                                      ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40"
-                                      : "bg-slate-100 dark:bg-slate-800 text-slate-400"
+                                    ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-400"
                                     }`}
                                 >
                                   Paid: Rs. {prod.paidCommissionAmount.toFixed(2)}
                                 </span>
                                 <span
                                   className={`inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold ${prod.pendingCommissionAmount > 0
-                                      ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/40"
-                                      : "bg-slate-100 dark:bg-slate-800 text-slate-400"
+                                    ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/40"
+                                    : "bg-slate-100 dark:bg-slate-800 text-slate-400"
                                     }`}
                                 >
                                   Unpaid: Rs. {prod.pendingCommissionAmount.toFixed(2)}
@@ -2662,7 +2653,7 @@ export default function CommissionsPage() {
                             <div className="text-[10px] mt-0.5">
                               {isRowUnassigned ? (
                                 <span className="text-amber-600 dark:text-amber-400 font-medium">
-                                  Unassigned — Commission blocked
+                                  Unassigned - Commission blocked
                                 </span>
                               ) : (
                                 <span className="text-slate-400">
@@ -2680,11 +2671,10 @@ export default function CommissionsPage() {
                               <button
                                 onClick={() => handleOpenRecordSale(prod)}
                                 disabled={isRowUnassigned}
-                                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold shadow-2xs transition flex items-center gap-1 ${
-                                  isRowUnassigned
+                                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold shadow-2xs transition flex items-center gap-1 ${isRowUnassigned
                                     ? "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60"
                                     : "bg-[#6D8196] hover:bg-[#5A6D81] text-white cursor-pointer"
-                                }`}
+                                  }`}
                                 title={
                                   isRowUnassigned
                                     ? "Assign this article to a user before recording commission"
@@ -2874,13 +2864,12 @@ export default function CommissionsPage() {
                     type="button"
                     disabled={!isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1}
                     onClick={() => setModalSaleType("FIRST_SALE")}
-                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition ${
-                      !isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1
+                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition ${!isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1
                         ? "opacity-40 cursor-not-allowed bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
                         : modalSaleType === "FIRST_SALE"
-                        ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs cursor-pointer font-extrabold"
-                        : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 cursor-pointer"
-                    }`}
+                          ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs cursor-pointer font-extrabold"
+                          : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 cursor-pointer"
+                      }`}
                   >
                     <span className="w-2 h-2 rounded-full bg-blue-500" />
                     <span>1st Sale</span>
@@ -2889,11 +2878,10 @@ export default function CommissionsPage() {
                   <button
                     type="button"
                     onClick={() => setModalSaleType("RESALE")}
-                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
-                      modalSaleType === "RESALE"
+                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${modalSaleType === "RESALE"
                         ? "bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-700 dark:text-purple-300 shadow-2xs font-extrabold"
                         : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
-                    }`}
+                      }`}
                   >
                     <span className="w-2 h-2 rounded-full bg-purple-500" />
                     <span>Resale</span>
@@ -2902,11 +2890,10 @@ export default function CommissionsPage() {
                   <button
                     type="button"
                     onClick={() => setModalSaleType("REDIRECT")}
-                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
-                      modalSaleType === "REDIRECT"
+                    className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer ${modalSaleType === "REDIRECT"
                         ? "bg-amber-50 dark:bg-amber-950/60 border-amber-500 text-amber-700 dark:text-amber-300 shadow-2xs font-extrabold"
                         : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
-                    }`}
+                      }`}
                   >
                     <Share2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                     <span>Redirect Sale</span>
@@ -2924,13 +2911,12 @@ export default function CommissionsPage() {
                           type="button"
                           disabled={!isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1}
                           onClick={() => setModalRedirectBaseType("FIRST_SALE")}
-                          className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition ${
-                            !isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1
+                          className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition ${!isSuperAdmin && (selectedProductForSale?.firstSalesCount || 0) >= 1
                               ? "opacity-40 cursor-not-allowed bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400"
                               : modalRedirectBaseType === "FIRST_SALE"
-                              ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs cursor-pointer font-extrabold"
-                              : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 cursor-pointer"
-                          }`}
+                                ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs cursor-pointer font-extrabold"
+                                : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 cursor-pointer"
+                            }`}
                         >
                           <span className="w-2 h-2 rounded-full bg-blue-500" />
                           <span>Redirect · 1st Sale</span>
@@ -2939,11 +2925,10 @@ export default function CommissionsPage() {
                         <button
                           type="button"
                           onClick={() => setModalRedirectBaseType("RESALE")}
-                          className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition cursor-pointer ${
-                            modalRedirectBaseType === "RESALE"
+                          className={`py-2 px-3 rounded-xl font-bold flex items-center justify-center gap-1.5 border text-xs transition cursor-pointer ${modalRedirectBaseType === "RESALE"
                               ? "bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-700 dark:text-purple-300 shadow-2xs font-extrabold"
                               : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
-                          }`}
+                            }`}
                         >
                           <span className="w-2 h-2 rounded-full bg-purple-500" />
                           <span>Redirect · Resale</span>
@@ -3034,11 +3019,10 @@ export default function CommissionsPage() {
 
                       {/* Writer Box */}
                       <div
-                        className={`p-2.5 rounded-xl border space-y-1.5 transition-all ${
-                          modalWriterLeftCompany
+                        className={`p-2.5 rounded-xl border space-y-1.5 transition-all ${modalWriterLeftCompany
                             ? "bg-rose-50/70 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/60"
                             : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -3078,11 +3062,10 @@ export default function CommissionsPage() {
 
                       {/* Linker Box */}
                       <div
-                        className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
-                          isRedirect
+                        className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${isRedirect
                             ? "bg-amber-50/70 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 shadow-2xs"
                             : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className="text-[10px] font-bold text-slate-400 uppercase">Linker:</span>
@@ -3168,22 +3151,20 @@ export default function CommissionsPage() {
                   <button
                     type="button"
                     onClick={() => setModalPaymentStatus("PENDING")}
-                    className={`flex-1 py-1.5 px-3 rounded-xl font-bold border transition cursor-pointer ${
-                      modalPaymentStatus === "PENDING"
+                    className={`flex-1 py-1.5 px-3 rounded-xl font-bold border transition cursor-pointer ${modalPaymentStatus === "PENDING"
                         ? "bg-amber-50 dark:bg-amber-950/60 border-amber-400 text-amber-700 dark:text-amber-300 shadow-2xs font-extrabold"
                         : "border-slate-200 dark:border-slate-800 text-slate-500"
-                    }`}
+                      }`}
                   >
                     Pending
                   </button>
                   <button
                     type="button"
                     onClick={() => setModalPaymentStatus("PAID")}
-                    className={`flex-1 py-1.5 px-3 rounded-xl font-bold border transition cursor-pointer ${
-                      modalPaymentStatus === "PAID"
+                    className={`flex-1 py-1.5 px-3 rounded-xl font-bold border transition cursor-pointer ${modalPaymentStatus === "PAID"
                         ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 shadow-2xs font-extrabold"
                         : "border-slate-200 dark:border-slate-800 text-slate-500"
-                    }`}
+                      }`}
                   >
                     Paid
                   </button>
@@ -3219,34 +3200,33 @@ export default function CommissionsPage() {
                     submittingSale ||
                     (modalSaleType === "REDIRECT"
                       ? Boolean(
-                          selectedProductForSale &&
-                            (!selectedProductForSale.linkerName ||
-                              selectedProductForSale.linkerName.trim().toLowerCase() === "unassigned")
-                        )
-                      : Boolean(
-                          selectedProductForSale &&
-                            (selectedProductForSale.isUnassigned ||
-                              !selectedProductForSale.writerId ||
-                              selectedProductForSale.writerName?.trim().toLowerCase() === "unassigned" ||
-                              selectedProductForSale.writerName?.trim().toLowerCase() === "n/a")
-                        ))
-                  }
-                  className={`px-5 py-2.5 rounded-xl font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer ${
-                    submittingSale ||
-                    (modalSaleType === "REDIRECT"
-                      ? selectedProductForSale &&
+                        selectedProductForSale &&
                         (!selectedProductForSale.linkerName ||
                           selectedProductForSale.linkerName.trim().toLowerCase() === "unassigned")
-                      : selectedProductForSale &&
+                      )
+                      : Boolean(
+                        selectedProductForSale &&
+                        (selectedProductForSale.isUnassigned ||
+                          !selectedProductForSale.writerId ||
+                          selectedProductForSale.writerName?.trim().toLowerCase() === "unassigned" ||
+                          selectedProductForSale.writerName?.trim().toLowerCase() === "n/a")
+                      ))
+                  }
+                  className={`px-5 py-2.5 rounded-xl font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer ${submittingSale ||
+                      (modalSaleType === "REDIRECT"
+                        ? selectedProductForSale &&
+                        (!selectedProductForSale.linkerName ||
+                          selectedProductForSale.linkerName.trim().toLowerCase() === "unassigned")
+                        : selectedProductForSale &&
                         (selectedProductForSale.isUnassigned ||
                           !selectedProductForSale.writerId ||
                           selectedProductForSale.writerName?.trim().toLowerCase() === "unassigned" ||
                           selectedProductForSale.writerName?.trim().toLowerCase() === "n/a"))
                       ? "bg-slate-300 dark:bg-slate-700 text-slate-500 cursor-not-allowed"
                       : modalSaleType === "REDIRECT"
-                      ? "bg-amber-600 hover:bg-amber-500 text-white"
-                      : "bg-[#6D8196] hover:bg-[#5A6D81] text-white"
-                  }`}
+                        ? "bg-amber-600 hover:bg-amber-500 text-white"
+                        : "bg-[#6D8196] hover:bg-[#5A6D81] text-white"
+                    }`}
                 >
                   {submittingSale ? (
                     <>
@@ -3306,8 +3286,8 @@ export default function CommissionsPage() {
                     handleTogglePaymentStatus(detailsSale.id, detailsSale.paymentStatus)
                   }
                   className={`mt-1 px-3 py-1 rounded-xl text-xs font-black border transition cursor-pointer ${detailsSale.paymentStatus === "PAID"
-                      ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
-                      : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
+                    ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                    : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
                     }`}
                 >
                   {detailsSale.paymentStatus === "PAID" ? (
@@ -3338,11 +3318,10 @@ export default function CommissionsPage() {
                         type="button"
                         disabled={updatingSaleId === detailsSale.id}
                         onClick={() => handleToggleRolePaid(detailsSale, "WRITER")}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
-                          detailsSale.writerPaid
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${detailsSale.writerPaid
                             ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
                             : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
-                        }`}
+                          }`}
                         title="Click to toggle Writer Paid / Pending"
                       >
                         {detailsSale.writerPaid ? "Paid" : "Pending"}
@@ -3363,11 +3342,10 @@ export default function CommissionsPage() {
                         type="button"
                         disabled={updatingSaleId === detailsSale.id}
                         onClick={() => handleToggleRolePaid(detailsSale, "LINKER")}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
-                          detailsSale.linkerPaid
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${detailsSale.linkerPaid
                             ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
                             : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
-                        }`}
+                          }`}
                         title="Click to toggle Linker Paid / Pending"
                       >
                         {detailsSale.linkerPaid ? "Paid" : "Pending"}
@@ -3389,11 +3367,10 @@ export default function CommissionsPage() {
                           type="button"
                           disabled={updatingSaleId === detailsSale.id}
                           onClick={() => handleToggleRolePaid(detailsSale, "TEAM_LEAD")}
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
-                            detailsSale.tlPaid
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${detailsSale.tlPaid
                               ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
                               : "bg-amber-50 dark:bg-amber-950/60 border-amber-300 text-amber-700 dark:text-amber-300"
-                          }`}
+                            }`}
                           title="Click to toggle Team Lead Paid / Pending"
                         >
                           {detailsSale.tlPaid ? "Paid" : "Pending"}
@@ -3545,11 +3522,10 @@ export default function CommissionsPage() {
                       key={opt.value}
                       type="button"
                       onClick={() => setEditSaleType(opt.value)}
-                      className={`py-2 px-2.5 rounded-xl font-bold border text-[11px] transition cursor-pointer ${
-                        editSaleType === opt.value
+                      className={`py-2 px-2.5 rounded-xl font-bold border text-[11px] transition cursor-pointer ${editSaleType === opt.value
                           ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-700 dark:text-blue-300 shadow-2xs"
                           : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
-                      }`}
+                        }`}
                     >
                       {opt.label}
                     </button>
@@ -3572,11 +3548,10 @@ export default function CommissionsPage() {
                         setEditLinkerPaid(false);
                         setEditTlPaid(false);
                       }}
-                      className={`py-2 px-3 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        editPaymentStatus === "PENDING"
+                      className={`py-2 px-3 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition cursor-pointer ${editPaymentStatus === "PENDING"
                           ? "bg-amber-50 dark:bg-amber-950/60 border-amber-400 text-amber-700 dark:text-amber-300 shadow-2xs"
                           : "border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
-                      }`}
+                        }`}
                     >
                       <Clock className="w-3.5 h-3.5" />
                       <span>Pending / Unpaid</span>
@@ -3589,11 +3564,10 @@ export default function CommissionsPage() {
                         if ((Number(editLinkerAmount) || 0) > 0 && editingSale.linkerId) setEditLinkerPaid(true);
                         if ((Number(editTlAmount) || 0) > 0 && editingSale.teamLeadId) setEditTlPaid(true);
                       }}
-                      className={`py-2 px-3 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                        editPaymentStatus === "PAID"
+                      className={`py-2 px-3 rounded-xl font-bold border flex items-center justify-center gap-1.5 transition cursor-pointer ${editPaymentStatus === "PAID"
                           ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 shadow-2xs"
                           : "border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
-                      }`}
+                        }`}
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>Paid / Settled</span>
@@ -3894,8 +3868,8 @@ export default function CommissionsPage() {
                         onClick={() => handleTogglePaymentStatus(sale.id, sale.paymentStatus)}
                         disabled={updatingSaleId === sale.id}
                         className={`px-2.5 py-1 rounded-xl text-[10px] font-extrabold border transition cursor-pointer ${sale.paymentStatus === "PAID"
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-700 dark:text-emerald-300 hover:bg-amber-50 hover:text-amber-700"
-                            : "bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-emerald-50 hover:text-emerald-700"
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 text-emerald-700 dark:text-emerald-300 hover:bg-amber-50 hover:text-amber-700"
+                          : "bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-emerald-50 hover:text-emerald-700"
                           }`}
                         title="Click to toggle Paid/Pending"
                       >
@@ -3999,11 +3973,10 @@ export default function CommissionsPage() {
               {/* Roles Breakdown */}
               <div className="space-y-2 pt-1">
                 {/* Writer Option */}
-                <label className={`p-3 rounded-2xl border flex items-center justify-between transition cursor-pointer ${
-                  payoutRoles.includes("WRITER")
+                <label className={`p-3 rounded-2xl border flex items-center justify-between transition cursor-pointer ${payoutRoles.includes("WRITER")
                     ? "bg-indigo-50/60 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-800"
                     : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800"
-                }`}>
+                  }`}>
                   <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
@@ -4029,11 +4002,10 @@ export default function CommissionsPage() {
                 </label>
 
                 {/* Linker Option */}
-                <label className={`p-3 rounded-2xl border flex items-center justify-between transition cursor-pointer ${
-                  payoutRoles.includes("LINKER")
+                <label className={`p-3 rounded-2xl border flex items-center justify-between transition cursor-pointer ${payoutRoles.includes("LINKER")
                     ? "bg-sky-50/60 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800"
                     : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800"
-                }`}>
+                  }`}>
                   <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
@@ -4059,11 +4031,10 @@ export default function CommissionsPage() {
                 </label>
 
                 {/* Team Lead Option */}
-                <label className={`p-3 rounded-2xl border flex items-center justify-between transition cursor-pointer ${
-                  payoutRoles.includes("TEAM_LEAD")
+                <label className={`p-3 rounded-2xl border flex items-center justify-between transition cursor-pointer ${payoutRoles.includes("TEAM_LEAD")
                     ? "bg-purple-50/60 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800"
                     : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800"
-                }`}>
+                  }`}>
                   <div className="flex items-center gap-2.5">
                     <input
                       type="checkbox"
@@ -4159,11 +4130,10 @@ export default function CommissionsPage() {
                       key={period}
                       type="button"
                       onClick={() => setBulkTimePeriod(period)}
-                      className={`py-1.5 rounded-lg transition capitalize cursor-pointer ${
-                        bulkTimePeriod === period
+                      className={`py-1.5 rounded-lg transition capitalize cursor-pointer ${bulkTimePeriod === period
                           ? "bg-white dark:bg-slate-700 text-[#4A4A4A] dark:text-white shadow-2xs font-black"
                           : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                      }`}
+                        }`}
                     >
                       {period}
                     </button>
@@ -4183,9 +4153,8 @@ export default function CommissionsPage() {
                         type="date"
                         value={bulkCustomStart}
                         onChange={(e) => setBulkCustomStart(e.target.value)}
-                        className={`w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border ${
-                          !bulkCustomStart.trim() ? "border-amber-300 dark:border-amber-700" : "border-slate-200 dark:border-slate-700"
-                        } rounded-xl text-xs font-semibold text-slate-800 dark:text-white`}
+                        className={`w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border ${!bulkCustomStart.trim() ? "border-amber-300 dark:border-amber-700" : "border-slate-200 dark:border-slate-700"
+                          } rounded-xl text-xs font-semibold text-slate-800 dark:text-white`}
                       />
                     </div>
                     <div>
@@ -4196,9 +4165,8 @@ export default function CommissionsPage() {
                         type="date"
                         value={bulkCustomEnd}
                         onChange={(e) => setBulkCustomEnd(e.target.value)}
-                        className={`w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border ${
-                          !bulkCustomEnd.trim() ? "border-amber-300 dark:border-amber-700" : "border-slate-200 dark:border-slate-700"
-                        } rounded-xl text-xs font-semibold text-slate-800 dark:text-white`}
+                        className={`w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border ${!bulkCustomEnd.trim() ? "border-amber-300 dark:border-amber-700" : "border-slate-200 dark:border-slate-700"
+                          } rounded-xl text-xs font-semibold text-slate-800 dark:text-white`}
                       />
                     </div>
                   </div>
@@ -4224,11 +4192,10 @@ export default function CommissionsPage() {
                   ].map((role) => (
                     <label
                       key={role.key}
-                      className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer transition ${
-                        bulkRoles.includes(role.key)
+                      className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer transition ${bulkRoles.includes(role.key)
                           ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-bold"
                           : "bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400"
-                      }`}
+                        }`}
                     >
                       <input
                         type="checkbox"
@@ -4269,8 +4236,8 @@ export default function CommissionsPage() {
                       bulkRoles.length === 0
                         ? "Please select at least one role to settle"
                         : isCustomInvalid
-                        ? "Please select both start date and end date"
-                        : undefined
+                          ? "Please select both start date and end date"
+                          : undefined
                     }
                     className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-xs font-bold text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:cursor-not-allowed"
                   >

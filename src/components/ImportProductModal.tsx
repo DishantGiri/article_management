@@ -417,14 +417,14 @@ export default function ImportProductModal({ isOpen, onClose, onSuccess, userId 
               <Upload className="w-12 h-12 text-slate-400 group-hover:text-indigo-500 transition-colors mb-4" />
               <p className="text-sm font-semibold text-slate-700">Drag & drop your Excel or CSV file here, or click to upload</p>
               <p className="text-xs text-slate-400 mt-1">Accepts .xlsx, .xls, .csv, or .tsv files (supports multi-GEO columns like US Link, UK Link)</p>
-              
+
               <input
                 type="file"
                 accept=".xlsx,.xls,.csv,.tsv,.txt"
                 onChange={handleFileChange}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
-              
+
               <button
                 onClick={downloadTemplate}
                 className="mt-6 text-xs text-indigo-600 hover:text-indigo-700 font-bold hover:underline"
@@ -520,7 +520,7 @@ export default function ImportProductModal({ isOpen, onClose, onSuccess, userId 
                                   const writeStr = formatNoonUtcYmd(d.writeDate);
                                   const pubStr = formatNoonUtcYmd(d.publishDate);
                                   if (!addStr && !writeStr && !pubStr) {
-                                    return <span className="text-slate-300">—</span>;
+                                    return <span className="text-slate-300">-</span>;
                                   }
                                   return (
                                     <div className="flex flex-col gap-0.5">
@@ -548,7 +548,7 @@ export default function ImportProductModal({ isOpen, onClose, onSuccess, userId 
                                     ))}
                                   </div>
                                 ) : (
-                                  <span className="text-slate-300">—</span>
+                                  <span className="text-slate-300">-</span>
                                 )}
                               </td>
                             </tr>
@@ -568,13 +568,12 @@ export default function ImportProductModal({ isOpen, onClose, onSuccess, userId 
           {results && (
             <div className="space-y-4">
               <div
-                className={`p-4 rounded-xl flex items-start gap-3 ${
-                  results.importedCount > 0
+                className={`p-4 rounded-xl flex items-start gap-3 ${results.importedCount > 0
                     ? "bg-emerald-50/70 border border-emerald-100 dark:bg-emerald-950/30 dark:border-emerald-900/40"
                     : results.skippedCount && results.skippedCount > 0 && results.errors.length === 0
-                    ? "bg-amber-50/70 border border-amber-100 dark:bg-amber-950/30 dark:border-amber-900/40"
-                    : "bg-rose-50/70 border border-rose-100 dark:bg-rose-950/30 dark:border-rose-900/40"
-                }`}
+                      ? "bg-amber-50/70 border border-amber-100 dark:bg-amber-950/30 dark:border-amber-900/40"
+                      : "bg-rose-50/70 border border-rose-100 dark:bg-rose-950/30 dark:border-rose-900/40"
+                  }`}
               >
                 {results.importedCount > 0 ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -585,28 +584,26 @@ export default function ImportProductModal({ isOpen, onClose, onSuccess, userId 
                 )}
                 <div>
                   <h3
-                    className={`text-sm font-bold ${
-                      results.importedCount > 0
+                    className={`text-sm font-bold ${results.importedCount > 0
                         ? "text-emerald-950 dark:text-emerald-200"
                         : results.skippedCount && results.skippedCount > 0 && results.errors.length === 0
-                        ? "text-amber-950 dark:text-amber-200"
-                        : "text-rose-950 dark:text-rose-200"
-                    }`}
+                          ? "text-amber-950 dark:text-amber-200"
+                          : "text-rose-950 dark:text-rose-200"
+                      }`}
                   >
                     {results.importedCount > 0
                       ? "Import Completed"
                       : results.skippedCount && results.skippedCount > 0 && results.errors.length === 0
-                      ? "Import Finished (All Existing)"
-                      : "Import Incomplete"}
+                        ? "Import Finished (All Existing)"
+                        : "Import Incomplete"}
                   </h3>
                   <p
-                    className={`text-xs mt-0.5 ${
-                      results.importedCount > 0
+                    className={`text-xs mt-0.5 ${results.importedCount > 0
                         ? "text-emerald-800 dark:text-emerald-300"
                         : results.skippedCount && results.skippedCount > 0 && results.errors.length === 0
-                        ? "text-amber-800 dark:text-amber-300"
-                        : "text-rose-800 dark:text-rose-300"
-                    }`}
+                          ? "text-amber-800 dark:text-amber-300"
+                          : "text-rose-800 dark:text-rose-300"
+                      }`}
                   >
                     Successfully imported <span className="font-bold">{results.importedCount}</span> new product{results.importedCount !== 1 ? "s" : ""}.
                     {Boolean(results.importedLinksCount && results.importedLinksCount > 0) && (

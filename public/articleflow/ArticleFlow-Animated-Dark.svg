@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ArticleFlow" viewBox="-8 130 2274 464">
+<title>ArticleFlow</title>
+<style>
+@media (prefers-reduced-motion: no-preference) {
+  .plume{transform-origin:165px 350px;animation:af-flick 6.4s ease-in-out infinite}
+  .ink{animation:af-write 900ms cubic-bezier(.35,.08,.18,1) both}
+  .glint{animation:af-glide 6.4s ease-in-out infinite}
+  .dot{transform-origin:1068.5px 273px;animation:af-dot 6.4s ease-in-out infinite}
+}
+@keyframes af-write{0%{stroke-dashoffset:620}100%{stroke-dashoffset:0}}
+@keyframes af-flick{
+  0%{transform:rotate(9deg) scale(.93)}
+  10%{transform:rotate(-5deg) scale(1.02)}
+  18%,88%{transform:rotate(0) scale(1)}
+  96%{transform:rotate(4deg) scale(.98)}
+  100%{transform:rotate(9deg) scale(.93)}
+}
+@keyframes af-glide{0%,4%{transform:translateX(0)}20%,100%{transform:translateX(820px)}}
+@keyframes af-dot{
+  0%,10%,23%,100%{transform:translateY(0)}
+  15%{transform:translateY(-38px)}
+  19%{transform:translateY(2px)}
+  21%{transform:translateY(-6px)}
+}
+</style>
+<defs><linearGradient id="back" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ADB8C6"/><stop offset=".55" stop-color="#8998AB"/><stop offset="1" stop-color="#EDF2F7"/></linearGradient><linearGradient id="front" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".55" stop-color="#F6FAFF"/><stop offset="1" stop-color="#CED7E2"/></linearGradient><linearGradient id="sheet" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#079B72"/><stop offset=".55" stop-color="#1BCC92"/><stop offset="1" stop-color="#65F6C7"/></linearGradient>
+<mask id="write" maskUnits="userSpaceOnUse" x="0" y="100" width="650" height="500">
+<path class="ink" fill="none" stroke="#fff" stroke-width="216" stroke-dasharray="620 620" d="M65 540Q185 457 315 437T571 221"/>
+</mask>
+<clipPath id="plume"><path d="M110 522C190 370 310 423 403 359L386 386Q420 370 437 345L466 332L452 359Q480 340 493 310L538 266Q535 355 480 414L450 420L459 432C399 491 300 469 188 503Q328 439 403 401C295 437 225 425 110 522Z"/></clipPath>
+<linearGradient id="flash"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<path fill="url(#back)" d="M249 259L295 161Q341 155 363 198L533 531Q548 566 510 566H422Q401 566 392 548Z"/>
+<path fill="#6A778A" d="M260 286L309 179Q338 159 355 188L270 305Z"/>
+<g class="plume">
+<g mask="url(#write)">
+<path fill="url(#sheet)" d="M110 522C190 370 310 423 403 359L386 386Q420 370 437 345L466 332L452 359Q480 340 493 310L538 266Q535 355 480 414L450 420L459 432C399 491 300 469 188 503Q328 439 403 401C295 437 225 425 110 522Z"/>
+<g clip-path="url(#plume)"><path class="glint" fill="url(#flash)" d="M-110 100H12L-130 560H-252Z"/></g>
+</g></g>
+<path fill="url(#front)" d="M9 530L178 196Q197 158 237 158H299Q344 158 363 198C350 171 325 167 313 191L137 548Q128 566 108 566H32Q-5 566 9 530Z"/>
+<g transform="translate(68 0)"><g fill-rule="evenodd" stroke-linejoin="round" stroke-width="5">
+<g fill="#F4F6F8" stroke="#F4F6F8">
+<path d="M568 482L652 260H718L800 482H744L729 441H640L625 482ZM654 397H715L685 312Z"/>
+<path d="M811 482V322H858V351Q873 314 908 319V368Q859 363 859 416V482Z"/>
+<path transform="translate(4 0)" d="M940 363H919V322H940V283H989V322H1025V363H989V419Q989 451 1027 439V480C976 498 940 479 940 431Z"/>
+<g transform="translate(6 0)"><path d="M1044 322H1093V482H1044Z"/><circle class="dot" cx="1068.5" cy="273" r="27.5"/>
+<path d="M1263 355L1224 378C1205 346 1156 357 1156 402C1156 447 1205 458 1224 425L1264 448C1224 518 1107 491 1107 402C1107 312 1223 286 1263 355Z"/>
+<path d="M1278 260H1327V482H1278Z"/>
+<path d="M1506 416H1390C1395 448 1434 456 1458 430L1498 451C1457 515 1342 492 1342 402C1342 289 1520 288 1506 416ZM1390 384H1460C1455 347 1396 347 1390 384Z"/>
+</g></g>
+<g transform="translate(6 0)" fill="#37D5A0" stroke="#37D5A0">
+<path d="M1525 482V260H1672V307H1576V354H1664V401H1576V482Z"/>
+<path d="M1689 260H1738V482H1689Z"/>
+<path d="M1752 402a86 84 0 1 0 172 0a86 84 0 1 0-172 0ZM1801 402a37 39 0 1 0 74 0a37 39 0 1 0-74 0Z"/>
+<path transform="translate(6 0)" d="M1920 322H1970L1995 415L2023 322H2064L2092 415L2117 322H2166L2115 482H2070L2043 393L2016 482H1971Z"/>
+</g></g></g>
+</svg>

@@ -266,15 +266,15 @@ export async function POST(req: NextRequest) {
     const tlUsers =
       tlIdSet.size > 0
         ? await prisma.user.findMany({
-            where: { id: { in: Array.from(tlIdSet) } },
-            select: {
-              id: true,
-              name: true,
-              commissionToPartyFund: true,
-              hasLeftCompany: true,
-              approved: true,
-            },
-          })
+          where: { id: { in: Array.from(tlIdSet) } },
+          select: {
+            id: true,
+            name: true,
+            commissionToPartyFund: true,
+            hasLeftCompany: true,
+            approved: true,
+          },
+        })
         : [];
     const tlMap = new Map(tlUsers.map((u) => [u.id, u]));
 
@@ -467,8 +467,8 @@ export async function POST(req: NextRequest) {
         fallbackTier?.total && fallbackTier.total > 0
           ? fallbackTier.total
           : setting?.total && setting.total > 100
-          ? setting.total
-          : 320;
+            ? setting.total
+            : 320;
 
       const rawLinkerRate = setting?.linker ?? fallbackTier?.linker ?? 0;
       const baseLinkerAmount = isPercentage
@@ -517,10 +517,10 @@ export async function POST(req: NextRequest) {
       const writerStatus: PersonAgg["status"] = !writer
         ? "UNASSIGNED"
         : isWriterLeft
-        ? "LEFT_COMPANY"
-        : isWriterPartyFlag
-        ? "PARTY_FUND"
-        : "ACTIVE";
+          ? "LEFT_COMPANY"
+          : isWriterPartyFlag
+            ? "PARTY_FUND"
+            : "ACTIVE";
 
       let linkerTransferred = 0;
       let linkerAmount = effectiveLinkerRate;
@@ -534,10 +534,10 @@ export async function POST(req: NextRequest) {
         !linker || linker.role === "PRODUCT_RESEARCHER"
           ? "UNASSIGNED"
           : isLinkerLeft
-          ? "LEFT_COMPANY"
-          : isLinkerPartyFlag
-          ? "PARTY_FUND"
-          : "ACTIVE";
+            ? "LEFT_COMPANY"
+            : isLinkerPartyFlag
+              ? "PARTY_FUND"
+              : "ACTIVE";
 
       let teamLeadId: string | null = null;
       let teamLeadName: string | null = null;
@@ -578,7 +578,7 @@ export async function POST(req: NextRequest) {
           tlStatus = "ACTIVE";
         }
       } else {
-        // No TL linked — route TL share to Party Fund? Keep consistent with main POST route (stays unassigned amount)
+        // No TL linked - route TL share to Party Fund? Keep consistent with main POST route (stays unassigned amount)
         tlStatus = "UNASSIGNED";
       }
 

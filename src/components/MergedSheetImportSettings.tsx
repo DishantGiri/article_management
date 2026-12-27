@@ -574,8 +574,8 @@ export default function MergedSheetImportSettings() {
   const scopedRows = useMemo(() => {
     return importScope === "ACTIVE" && activeSheetTab !== "ALL"
       ? allParsedRows.filter(
-          (r) => r.__sheetName === activeSheetTab || r["Site Name"] === activeSheetTab
-        )
+        (r) => r.__sheetName === activeSheetTab || r["Site Name"] === activeSheetTab
+      )
       : allParsedRows;
   }, [allParsedRows, importScope, activeSheetTab]);
 
@@ -760,148 +760,146 @@ export default function MergedSheetImportSettings() {
               </div>
             </div>
 
-              {/* KPI Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Total Rows
-                  </span>
-                  <span className="text-xl font-black text-slate-900 dark:text-white mt-0.5 block">
-                    {allParsedRows.length}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40">
-                  <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">
-                    Already Imported
-                  </span>
-                  <span className="text-xl font-black text-amber-700 dark:text-amber-300 mt-0.5 block">
-                    {isCheckingDb ? "..." : scopedImportedCount}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/40">
-                  <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">
-                    Remaining New
-                  </span>
-                  <span className="text-xl font-black text-emerald-700 dark:text-emerald-300 mt-0.5 block">
-                    {isCheckingDb ? "..." : scopedRemainingCount}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40">
-                  <span className="text-[10px] font-bold text-blue-500 uppercase tracking-wider block">
-                    Unique Products
-                  </span>
-                  <span className="text-xl font-black text-blue-700 dark:text-blue-300 mt-0.5 block">
-                    {uniqueProductsCount}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-900/40">
-                  <span className="text-[10px] font-bold text-purple-500 uppercase tracking-wider block">
-                    Target Sites
-                  </span>
-                  <span className="text-xl font-black text-purple-700 dark:text-purple-300 mt-0.5 block">
-                    {uniqueSitesCount}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Writers / Linkers
-                  </span>
-                  <span className="text-xl font-black text-slate-800 dark:text-slate-200 mt-0.5 block">
-                    {uniqueWritersCount} / {uniqueLinkersCount}
-                  </span>
-                </div>
+            {/* KPI Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Total Rows
+                </span>
+                <span className="text-xl font-black text-slate-900 dark:text-white mt-0.5 block">
+                  {allParsedRows.length}
+                </span>
               </div>
+              <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40">
+                <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">
+                  Already Imported
+                </span>
+                <span className="text-xl font-black text-amber-700 dark:text-amber-300 mt-0.5 block">
+                  {isCheckingDb ? "..." : scopedImportedCount}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/40">
+                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">
+                  Remaining New
+                </span>
+                <span className="text-xl font-black text-emerald-700 dark:text-emerald-300 mt-0.5 block">
+                  {isCheckingDb ? "..." : scopedRemainingCount}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/40">
+                <span className="text-[10px] font-bold text-blue-500 uppercase tracking-wider block">
+                  Unique Products
+                </span>
+                <span className="text-xl font-black text-blue-700 dark:text-blue-300 mt-0.5 block">
+                  {uniqueProductsCount}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/60 dark:border-purple-900/40">
+                <span className="text-[10px] font-bold text-purple-500 uppercase tracking-wider block">
+                  Target Sites
+                </span>
+                <span className="text-xl font-black text-purple-700 dark:text-purple-300 mt-0.5 block">
+                  {uniqueSitesCount}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Writers / Linkers
+                </span>
+                <span className="text-xl font-black text-slate-800 dark:text-slate-200 mt-0.5 block">
+                  {uniqueWritersCount} / {uniqueLinkersCount}
+                </span>
+              </div>
+            </div>
 
-              {/* Import Configuration Options */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
+            {/* Import Configuration Options */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSkipAlreadyImported(true);
+                  setUpdateExisting(false);
+                }}
+                className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 cursor-pointer transition ${skipAlreadyImported
+                    ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 shadow-2xs"
+                    : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850"
+                  }`}
+              >
+                <input
+                  type="radio"
+                  name="mergedImportMode"
+                  checked={skipAlreadyImported}
+                  onChange={() => {
                     setSkipAlreadyImported(true);
                     setUpdateExisting(false);
                   }}
-                  className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 cursor-pointer transition ${
-                    skipAlreadyImported
-                      ? "border-emerald-500 bg-emerald-50/60 dark:bg-emerald-950/30 shadow-2xs"
-                      : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="mergedImportMode"
-                    checked={skipAlreadyImported}
-                    onChange={() => {
-                      setSkipAlreadyImported(true);
-                      setUpdateExisting(false);
-                    }}
-                    className="w-4 h-4 text-emerald-600 mt-0.5 cursor-pointer"
-                  />
-                  <div className="text-xs">
-                    <span className="font-bold text-slate-900 dark:text-white block">
-                      Skip Already Imported (Remaining Only)
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                      Skips {scopedImportedCount} existing rows and imports only the {scopedRemainingCount} remaining rows.
-                    </span>
-                  </div>
-                </button>
+                  className="w-4 h-4 text-emerald-600 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-slate-900 dark:text-white block">
+                    Skip Already Imported (Remaining Only)
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+                    Skips {scopedImportedCount} existing rows and imports only the {scopedRemainingCount} remaining rows.
+                  </span>
+                </div>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
+              <button
+                type="button"
+                onClick={() => {
+                  setSkipAlreadyImported(false);
+                  setUpdateExisting(true);
+                }}
+                className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 cursor-pointer transition ${!skipAlreadyImported
+                    ? "border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/30 shadow-2xs"
+                    : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850"
+                  }`}
+              >
+                <input
+                  type="radio"
+                  name="mergedImportMode"
+                  checked={!skipAlreadyImported}
+                  onChange={() => {
                     setSkipAlreadyImported(false);
                     setUpdateExisting(true);
                   }}
-                  className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 cursor-pointer transition ${
-                    !skipAlreadyImported
-                      ? "border-indigo-500 bg-indigo-50/60 dark:bg-indigo-950/30 shadow-2xs"
-                      : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="mergedImportMode"
-                    checked={!skipAlreadyImported}
-                    onChange={() => {
-                      setSkipAlreadyImported(false);
-                      setUpdateExisting(true);
-                    }}
-                    className="w-4 h-4 text-indigo-600 mt-0.5 cursor-pointer"
-                  />
+                  className="w-4 h-4 text-indigo-600 mt-0.5 cursor-pointer"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-slate-900 dark:text-white block">
+                    Update Existing + Import New
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+                    Updates existing products/articles/links and adds new ones across all {scopedRows.length} rows.
+                  </span>
+                </div>
+              </button>
+
+              <div className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5">
+                  <Users className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                   <div className="text-xs">
-                    <span className="font-bold text-slate-900 dark:text-white block">
-                      Update Existing + Import New
+                    <span className="font-bold text-slate-700 dark:text-slate-300 block">
+                      User & Affiliate Matching
                     </span>
                     <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                      Updates existing products/articles/links and adds new ones across all {scopedRows.length} rows.
+                      Matches existing registered users & affiliates only.
                     </span>
                   </div>
-                </button>
-
-                <div className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5">
-                    <Users className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
-                    <div className="text-xs">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 block">
-                        User & Affiliate Matching
-                      </span>
-                      <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                        Matches existing registered users & affiliates only.
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isCheckingDb || isImporting}
-                    onClick={() => checkExistingRows(allParsedRows)}
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer shrink-0 flex items-center gap-1"
-                    title="Re-check database to refresh Already Imported vs Remaining counts"
-                  >
-                    <RefreshCw className={`w-3 h-3 ${isCheckingDb ? "animate-spin" : ""}`} />
-                    <span>Sync DB</span>
-                  </button>
                 </div>
+                <button
+                  type="button"
+                  disabled={isCheckingDb || isImporting}
+                  onClick={() => checkExistingRows(allParsedRows)}
+                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer shrink-0 flex items-center gap-1"
+                  title="Re-check database to refresh Already Imported vs Remaining counts"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isCheckingDb ? "animate-spin" : ""}`} />
+                  <span>Sync DB</span>
+                </button>
               </div>
+            </div>
           </div>
 
           {/* Sheet Tabs Bar (Matching Image 2) */}
@@ -921,33 +919,30 @@ export default function MergedSheetImportSettings() {
                   <button
                     type="button"
                     onClick={() => setRowFilter("ALL")}
-                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                      rowFilter === "ALL"
+                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${rowFilter === "ALL"
                         ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
                         : "text-slate-500 dark:text-slate-400"
-                    }`}
+                      }`}
                   >
                     All ({tabAndSearchRows.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setRowFilter("REMAINING")}
-                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                      rowFilter === "REMAINING"
+                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${rowFilter === "REMAINING"
                         ? "bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-2xs"
                         : "text-slate-500 dark:text-slate-400"
-                    }`}
+                      }`}
                   >
                     Remaining ({tabRemainingCount})
                   </button>
                   <button
                     type="button"
                     onClick={() => setRowFilter("IMPORTED")}
-                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                      rowFilter === "IMPORTED"
+                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${rowFilter === "IMPORTED"
                         ? "bg-white dark:bg-slate-700 text-amber-700 dark:text-amber-300 shadow-2xs"
                         : "text-slate-500 dark:text-slate-400"
-                    }`}
+                      }`}
                   >
                     Already Imported ({tabImportedCount})
                   </button>
@@ -967,11 +962,10 @@ export default function MergedSheetImportSettings() {
               <button
                 type="button"
                 onClick={() => setActiveSheetTab("ALL")}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
-                  activeSheetTab === "ALL"
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${activeSheetTab === "ALL"
                     ? "bg-[#6D8196] text-white shadow-2xs font-extrabold"
                     : "bg-[#FAF9F5] text-slate-600 hover:text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-                }`}
+                  }`}
               >
                 All Sheets (Merged) ({allParsedRows.length})
               </button>
@@ -986,11 +980,10 @@ export default function MergedSheetImportSettings() {
                     key={tab}
                     type="button"
                     onClick={() => setActiveSheetTab(tab)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${
-                      isActive
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer shrink-0 ${isActive
                         ? "bg-[#6D8196] text-white shadow-2xs font-extrabold"
                         : "bg-[#FAF9F5] text-slate-600 hover:text-slate-900 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-                    }`}
+                      }`}
                   >
                     <span>{tab}</span>
                     <span className="ml-1.5 opacity-60 text-[10px]">({count})</span>
@@ -1022,152 +1015,152 @@ export default function MergedSheetImportSettings() {
                   {displayedRows.slice(0, 25).map((row, idx) => {
                     const isAlreadyInDb = existingKeySet.has(getRowCheckKey(row));
                     return (
-                    <tr key={idx} className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/40 ${isAlreadyInDb && skipAlreadyImported ? "opacity-65" : ""}`}>
-                      <td className="py-2.5 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        {isCheckingDb ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-400">
-                            Checking
+                      <tr key={idx} className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/40 ${isAlreadyInDb && skipAlreadyImported ? "opacity-65" : ""}`}>
+                        <td className="py-2.5 px-3 text-slate-400 font-mono text-[11px]">{idx + 1}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          {isCheckingDb ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-400">
+                              Checking
+                            </span>
+                          ) : isAlreadyInDb ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
+                              {skipAlreadyImported ? "Imported (Skip)" : "Imported (Update)"}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
+                              Remaining
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                          {row["Product Name"]}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
+                            {row["Site Name"]}
                           </span>
-                        ) : isAlreadyInDb ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
-                            {skipAlreadyImported ? "Imported (Skip)" : "Imported (Update)"}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          {String(findRowVal(row, "Linker Name", "Linker", "Researched By", "Researcher") || "-")}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                          {String(findRowVal(row, "Writer Name", "Writer", "Author") || "Unassigned")}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 dark:text-slate-400">
+                          {resolveAffiliateName(
+                            String(findRowVal(row, "Affiliate Network", "Network", "Affiliate") || "")
+                          ) || "-"}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                            {String(findRowVal(row, "Article Status", "Status") || "PENDING")}
                           </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50">
-                            Remaining
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40">
+                            {String(findRowVal(row, "Link Status") || "REQUESTED")}
                           </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                        {row["Product Name"]}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
-                          {row["Site Name"]}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                        {String(findRowVal(row, "Linker Name", "Linker", "Researched By", "Researcher") || "—")}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
-                        {String(findRowVal(row, "Writer Name", "Writer", "Author") || "Unassigned")}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-slate-600 dark:text-slate-400">
-                        {resolveAffiliateName(
-                          String(findRowVal(row, "Affiliate Network", "Network", "Affiliate") || "")
-                        ) || "—"}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
-                          {String(findRowVal(row, "Article Status", "Status") || "PENDING")}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40">
-                          {String(findRowVal(row, "Link Status") || "REQUESTED")}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-[10px]">
-                        {(() => {
-                          const d = extractThreeDatesFromRow(row);
-                          const addStr = formatNoonUtcYmd(d.addedDate);
-                          const writeStr = formatNoonUtcYmd(d.writeDate);
-                          const pubStr = formatNoonUtcYmd(d.publishDate);
-                          if (!addStr && !writeStr && !pubStr) {
-                            return <span className="text-slate-300 dark:text-slate-600 font-mono">—</span>;
-                          }
-                          return (
-                            <div className="flex flex-col gap-0.5 font-mono">
-                              {addStr && <span className="text-slate-600 dark:text-slate-300">Add: {addStr}</span>}
-                              {writeStr && <span className="text-indigo-600 dark:text-indigo-400">Wrt: {writeStr}</span>}
-                              {pubStr && <span className="text-emerald-600 dark:text-emerald-400">Pub: {pubStr}</span>}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap text-slate-500 text-[11px]">
-                        {(() => {
-                          const artUrl = cleanUrl(
-                            findRowVal(
-                              row,
-                              "Article Link",
-                              "Article URL",
-                              "Article Link EN",
-                              "Article Link DE",
-                              "Article Link FR",
-                              "Article Link ES",
-                              "Article Link IT",
-                              "Article Link NL",
-                              "Article Link SV",
-                              "Article Link FI"
-                            )
-                          );
-                          const buyUrl = cleanUrl(
-                            findRowVal(row, "Buy Link", "Buy Now Link", "Buy Now", "Direct Buy Link", "Landing Link", "Bridge Page Link", "Bridgepage Link", "Bridge Link", "Bridge URL", "Bridge")
-                          );
-                          const affUrl = cleanUrl(
-                            findRowVal(row, "Affiliate Link", "Affiliate URL", "Offer Link", "Affiliate Link 2", "Affiliate Link 3", "Link 3", "Link 4")
-                          );
-                          const prevUrl = cleanUrl(findRowVal(row, "Preview Link", "Preview URL", "Preview"));
-                          if (!artUrl && !buyUrl && !affUrl && !prevUrl) {
-                            return <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">—</span>;
-                          }
-                          return (
-                            <div className="flex items-center gap-2">
-                              {artUrl && (
-                                <span title={`Article: ${artUrl}`} className="text-blue-600 dark:text-blue-400 flex items-center gap-0.5">
-                                  <FileText className="w-3 h-3" />
-                                  <span>Article</span>
-                                </span>
-                              )}
-                              {buyUrl && (
-                                <span
-                                  title={`Buy Now: ${buyUrl}`}
-                                  className="text-purple-600 dark:text-purple-400 flex items-center gap-0.5 font-bold"
-                                >
-                                  <Link2 className="w-3 h-3" />
-                                  <span>Buy Now</span>
-                                </span>
-                              )}
-                              {affUrl && (
-                                <span title={`Affiliate: ${affUrl}`} className="text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
-                                  <ExternalLink className="w-3 h-3" />
-                                  <span>Affiliate</span>
-                                </span>
-                              )}
-                              {prevUrl && (
-                                <span title={`Preview: ${prevUrl}`} className="text-indigo-600 dark:text-indigo-400 flex items-center gap-0.5">
-                                  <ExternalLink className="w-3 h-3" />
-                                  <span>Preview</span>
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        {(() => {
-                          const previewGeos = extractPreviewGeos(row);
-                          if (previewGeos.length === 0) {
-                            return <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">—</span>;
-                          }
-                          return (
-                            <div className="flex flex-wrap gap-1 items-center max-w-[160px]">
-                              {previewGeos.map((g) => (
-                                <span
-                                  key={g.geo}
-                                  title={`${g.geo}: ${g.affiliateLink}`}
-                                  className="px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold"
-                                >
-                                  {g.geo}
-                                </span>
-                              ))}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                    </tr>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap text-[10px]">
+                          {(() => {
+                            const d = extractThreeDatesFromRow(row);
+                            const addStr = formatNoonUtcYmd(d.addedDate);
+                            const writeStr = formatNoonUtcYmd(d.writeDate);
+                            const pubStr = formatNoonUtcYmd(d.publishDate);
+                            if (!addStr && !writeStr && !pubStr) {
+                              return <span className="text-slate-300 dark:text-slate-600 font-mono">-</span>;
+                            }
+                            return (
+                              <div className="flex flex-col gap-0.5 font-mono">
+                                {addStr && <span className="text-slate-600 dark:text-slate-300">Add: {addStr}</span>}
+                                {writeStr && <span className="text-indigo-600 dark:text-indigo-400">Wrt: {writeStr}</span>}
+                                {pubStr && <span className="text-emerald-600 dark:text-emerald-400">Pub: {pubStr}</span>}
+                              </div>
+                            );
+                          })()}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap text-slate-500 text-[11px]">
+                          {(() => {
+                            const artUrl = cleanUrl(
+                              findRowVal(
+                                row,
+                                "Article Link",
+                                "Article URL",
+                                "Article Link EN",
+                                "Article Link DE",
+                                "Article Link FR",
+                                "Article Link ES",
+                                "Article Link IT",
+                                "Article Link NL",
+                                "Article Link SV",
+                                "Article Link FI"
+                              )
+                            );
+                            const buyUrl = cleanUrl(
+                              findRowVal(row, "Buy Link", "Buy Now Link", "Buy Now", "Direct Buy Link", "Landing Link", "Bridge Page Link", "Bridgepage Link", "Bridge Link", "Bridge URL", "Bridge")
+                            );
+                            const affUrl = cleanUrl(
+                              findRowVal(row, "Affiliate Link", "Affiliate URL", "Offer Link", "Affiliate Link 2", "Affiliate Link 3", "Link 3", "Link 4")
+                            );
+                            const prevUrl = cleanUrl(findRowVal(row, "Preview Link", "Preview URL", "Preview"));
+                            if (!artUrl && !buyUrl && !affUrl && !prevUrl) {
+                              return <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">-</span>;
+                            }
+                            return (
+                              <div className="flex items-center gap-2">
+                                {artUrl && (
+                                  <span title={`Article: ${artUrl}`} className="text-blue-600 dark:text-blue-400 flex items-center gap-0.5">
+                                    <FileText className="w-3 h-3" />
+                                    <span>Article</span>
+                                  </span>
+                                )}
+                                {buyUrl && (
+                                  <span
+                                    title={`Buy Now: ${buyUrl}`}
+                                    className="text-purple-600 dark:text-purple-400 flex items-center gap-0.5 font-bold"
+                                  >
+                                    <Link2 className="w-3 h-3" />
+                                    <span>Buy Now</span>
+                                  </span>
+                                )}
+                                {affUrl && (
+                                  <span title={`Affiliate: ${affUrl}`} className="text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+                                    <ExternalLink className="w-3 h-3" />
+                                    <span>Affiliate</span>
+                                  </span>
+                                )}
+                                {prevUrl && (
+                                  <span title={`Preview: ${prevUrl}`} className="text-indigo-600 dark:text-indigo-400 flex items-center gap-0.5">
+                                    <ExternalLink className="w-3 h-3" />
+                                    <span>Preview</span>
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          {(() => {
+                            const previewGeos = extractPreviewGeos(row);
+                            if (previewGeos.length === 0) {
+                              return <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">-</span>;
+                            }
+                            return (
+                              <div className="flex flex-wrap gap-1 items-center max-w-[160px]">
+                                {previewGeos.map((g) => (
+                                  <span
+                                    key={g.geo}
+                                    title={`${g.geo}: ${g.affiliateLink}`}
+                                    className="px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold"
+                                  >
+                                    {g.geo}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
+                        </td>
+                      </tr>
                     );
                   })}
                 </tbody>

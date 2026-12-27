@@ -324,7 +324,7 @@ export default function DashboardPage() {
     }
   }, [session?.user, activeRoleView]);
 
-  const fetchDashboardRef = useRef<(showLoading?: boolean, roleOverride?: string, force?: boolean) => void>(() => {});
+  const fetchDashboardRef = useRef<(showLoading?: boolean, roleOverride?: string, force?: boolean) => void>(() => { });
 
   useEffect(() => {
     const handleWorkspaceChanged = (e: any) => {
@@ -581,10 +581,10 @@ export default function DashboardPage() {
           effectiveRole === "PRODUCT_RESEARCHER"
             ? "Search products across sites..."
             : effectiveRole === "LINKER"
-            ? "Search pending links, products..."
-            : effectiveRole === "WRITER"
-            ? "Search article assignments..."
-            : "Search products, articles, links..."
+              ? "Search pending links, products..."
+              : effectiveRole === "WRITER"
+                ? "Search article assignments..."
+                : "Search products, articles, links..."
         }
         extraActions={
           <>
@@ -661,11 +661,10 @@ export default function DashboardPage() {
                   if (effectiveRole === "TEAM_LEAD") return;
                   setActiveWorkspace("TEAM_LEAD", availableRoles);
                 }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  effectiveRole === "TEAM_LEAD"
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${effectiveRole === "TEAM_LEAD"
                     ? "bg-[#6D8196] text-white shadow-xs"
                     : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <ClipboardList className="w-4 h-4" />
                 <span>Team Lead Hub</span>
@@ -683,11 +682,10 @@ export default function DashboardPage() {
                   if (effectiveRole === "WRITER") return;
                   setActiveWorkspace("WRITER", availableRoles);
                 }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  effectiveRole === "WRITER"
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${effectiveRole === "WRITER"
                     ? "bg-[#6D8196] text-white shadow-xs"
                     : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <FileText className="w-4 h-4" />
                 <span>Writer Studio</span>
@@ -705,11 +703,10 @@ export default function DashboardPage() {
                   if (effectiveRole === "LINKER") return;
                   setActiveWorkspace("LINKER", availableRoles);
                 }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  effectiveRole === "LINKER"
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${effectiveRole === "LINKER"
                     ? "bg-[#6D8196] text-white shadow-xs"
                     : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <LinkIcon className="w-4 h-4" />
                 <span>Linker Operations</span>
@@ -727,11 +724,10 @@ export default function DashboardPage() {
                   if (effectiveRole === "PRODUCT_RESEARCHER") return;
                   setActiveWorkspace("PRODUCT_RESEARCHER", availableRoles);
                 }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  effectiveRole === "PRODUCT_RESEARCHER"
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${effectiveRole === "PRODUCT_RESEARCHER"
                     ? "bg-[#00A389] text-white shadow-xs"
                     : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <Package className="w-4 h-4" />
                 <span>Product Research Hub</span>
@@ -763,8 +759,8 @@ export default function DashboardPage() {
               <button
                 onClick={() => setTlTab("check")}
                 className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2.5 cursor-pointer ${tlTab === "check"
-                    ? "bg-[#6D8196] text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                  ? "bg-[#6D8196] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                   }`}
               >
                 <ClipboardList className="w-4 h-4" />
@@ -772,8 +768,8 @@ export default function DashboardPage() {
                 {(data?.teamLead?.reviewQueue?.length ?? 0) > 0 && (
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tlTab === "check"
-                        ? "bg-white text-[#6D8196]"
-                        : "bg-amber-100 text-amber-800"
+                      ? "bg-white text-[#6D8196]"
+                      : "bg-amber-100 text-amber-800"
                       }`}
                   >
                     {data?.teamLead?.reviewQueue?.length}
@@ -784,8 +780,8 @@ export default function DashboardPage() {
               <button
                 onClick={() => setTlTab("write")}
                 className={`px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2.5 cursor-pointer ${tlTab === "write"
-                    ? "bg-[#6D8196] text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                  ? "bg-[#6D8196] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                   }`}
               >
                 <FileText className="w-4 h-4" />
@@ -798,8 +794,8 @@ export default function DashboardPage() {
                 ) : (data?.writerPendingArticles?.length ?? 0) > 0 ? (
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${tlTab === "write"
-                        ? "bg-white text-[#6D8196]"
-                        : "bg-slate-100 text-slate-600"
+                      ? "bg-white text-[#6D8196]"
+                      : "bg-slate-100 text-slate-600"
                       }`}
                   >
                     {data?.writerPendingArticles?.length} pool
@@ -1423,11 +1419,10 @@ function TeamLeadMissionControl({
                       <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{req.product}</span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
-                            isPauseRequest
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${isPauseRequest
                               ? "bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800/60"
                               : "bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800/60"
-                          }`}
+                            }`}
                         >
                           {isPauseRequest ? "Pause to Pending" : "Edit Approved"}
                         </span>
@@ -1613,11 +1608,11 @@ function LinkerOperationsStudio({
   const rawPending =
     data.unlinkedProducts && data.unlinkedProducts.length > 0
       ? data.unlinkedProducts.map((p: any, idx: number) => ({
-          id: p.id,
-          name: p.name,
-          site: p.site || { name: "TBR" },
-          rank: p.rank || [39, 24, 24, 24, 56][idx % 5] || p.id,
-        }))
+        id: p.id,
+        name: p.name,
+        site: p.site || { name: "TBR" },
+        rank: p.rank || [39, 24, 24, 24, 56][idx % 5] || p.id,
+      }))
       : fallbackPendingProducts;
 
   const sites = useMemo(() => {
@@ -1656,10 +1651,10 @@ function LinkerOperationsStudio({
       p.article?.status === "IN_PROGRESS"
         ? "IN_PROGRESS"
         : p.article?.status === "APPROVED" || p.article?.status === "COMPLETED"
-        ? "APPROVED"
-        : p.article?.status === "REDO"
-        ? "DISAPPROVED"
-        : "PENDING",
+          ? "APPROVED"
+          : p.article?.status === "REDO"
+            ? "DISAPPROVED"
+            : "PENDING",
   }));
   const displayAddedProducts = [
     ...realAdded,
@@ -1682,12 +1677,12 @@ function LinkerOperationsStudio({
       l.status === "REQUESTED"
         ? "IN_PROGRESS"
         : l.status === "ACCEPTED"
-        ? "ACCEPTED"
-        : l.status === "ISSUE" || l.status === "CANCELED"
-        ? "REJECTED"
-        : l.status === "APPROVED"
-        ? "APPROVED"
-        : "ACCEPTED",
+          ? "ACCEPTED"
+          : l.status === "ISSUE" || l.status === "CANCELED"
+            ? "REJECTED"
+            : l.status === "APPROVED"
+              ? "APPROVED"
+              : "ACCEPTED",
   }));
   const displayConfiguredLinks = [
     ...realLinks,
@@ -2492,22 +2487,20 @@ function ProductResearcherHubStudio({
                   <button
                     type="button"
                     onClick={() => setActiveTab("all")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      activeTab === "all"
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${activeTab === "all"
                         ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
                         : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    }`}
+                      }`}
                   >
                     All Recent ({allRecent.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("my")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      activeTab === "my"
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${activeTab === "my"
                         ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
                         : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    }`}
+                      }`}
                   >
                     Researched By You ({myRecent.length})
                   </button>
@@ -2619,7 +2612,7 @@ function ProductResearcherHubStudio({
                         </td>
                         <td className="py-3 px-4">
                           <span className="text-slate-600 dark:text-slate-300 truncate block max-w-[120px]">
-                            {p.productCategory || p.category?.name || "—"}
+                            {p.productCategory || p.category?.name || "-"}
                           </span>
                         </td>
                         <td className="py-3 px-4">
@@ -2738,11 +2731,11 @@ function ProductResearcherHubStudio({
               {(data.productResearcher?.categoryDistribution && data.productResearcher.categoryDistribution.length > 0
                 ? data.productResearcher.categoryDistribution
                 : [
-                    { categoryName: "Supplement", count: 18 },
-                    { categoryName: "Ecomm", count: 14 },
-                    { categoryName: "Software", count: 8 },
-                    { categoryName: "Health", count: 6 },
-                  ]
+                  { categoryName: "Supplement", count: 18 },
+                  { categoryName: "Ecomm", count: 14 },
+                  { categoryName: "Software", count: 8 },
+                  { categoryName: "Health", count: 6 },
+                ]
               ).map((cat: any, idx: number) => (
                 <div
                   key={idx}
@@ -3006,11 +2999,10 @@ function WriterFocusStudio({
                     key={art.id}
                     type="button"
                     onClick={() => setSelectedArticleId(art.id)}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      isSelected
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${isSelected
                         ? "bg-rose-600 text-white shadow-xs"
                         : "bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100/60"
-                    }`}
+                      }`}
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>{art.product?.name}</span>
@@ -3044,13 +3036,12 @@ function WriterFocusStudio({
                   key={art.id}
                   type="button"
                   onClick={() => setSelectedArticleId(art.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                    isSelected
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${isSelected
                       ? isRedo
                         ? "bg-rose-600 text-white shadow-xs"
                         : "bg-[#6D8196] text-white shadow-xs"
                       : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100/70 dark:hover:bg-slate-800"
-                  }`}
+                    }`}
                 >
                   <span className={`w-2 h-2 rounded-full ${isRedo ? "bg-rose-400" : "bg-emerald-400"} animate-pulse`} />
                   <span>{art.product?.name}</span>
@@ -3468,8 +3459,8 @@ function WriterActiveFocusWorkspace({
                   {/* Trend Velocity if present */}
                   {article.product.trendLevel && (
                     <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${article.product.trendLevel === "HIGH"
-                        ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/60"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/60 dark:border-slate-700"
+                      ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/60"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/60 dark:border-slate-700"
                       }`}>
                       <TrendingUp className="w-3 h-3" />
                       {article.product.trendLevel} Velocity
@@ -3552,274 +3543,274 @@ function WriterActiveFocusWorkspace({
               return consolidatedLogs.length > 0 ? (
                 <div className="space-y-4">
                   {consolidatedLogs.map((log: any) => {
-                  const hasGeos = log.geos && log.geos.length > 0;
-                  return (
-                    <div
-                      key={log.id}
-                      className="p-4 sm:p-5 bg-slate-50/80 dark:bg-slate-800/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-4 hover:border-slate-300 dark:hover:border-slate-600 transition-all shadow-2xs"
-                    >
-                      {/* Card Header: Network Name, Geos, Status, and Flag Issue */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/60 dark:border-slate-700/60">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                            <p className="font-black text-slate-900 dark:text-white text-sm">
-                              {log.affiliateName || "Affiliate Network"}
-                            </p>
+                    const hasGeos = log.geos && log.geos.length > 0;
+                    return (
+                      <div
+                        key={log.id}
+                        className="p-4 sm:p-5 bg-slate-50/80 dark:bg-slate-800/50 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-4 hover:border-slate-300 dark:hover:border-slate-600 transition-all shadow-2xs"
+                      >
+                        {/* Card Header: Network Name, Geos, Status, and Flag Issue */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/60 dark:border-slate-700/60">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                              <p className="font-black text-slate-900 dark:text-white text-sm">
+                                {log.affiliateName || "Affiliate Network"}
+                              </p>
+                            </div>
+
+                            {/* Target GEOs if available */}
+                            {hasGeos && (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {log.geos.map((g: any) => (
+                                  <span
+                                    key={g.id || g.geo}
+                                    className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-850 border border-slate-200/80 dark:border-slate-700 text-[10px] font-extrabold text-slate-700 dark:text-slate-200 shadow-2xs"
+                                    title={`Target country: ${g.geo}`}
+                                  >
+                                    {g.geo}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
 
-                          {/* Target GEOs if available */}
-                          {hasGeos && (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {log.geos.map((g: any) => (
-                                <span
-                                  key={g.id || g.geo}
-                                  className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-850 border border-slate-200/80 dark:border-slate-700 text-[10px] font-extrabold text-slate-700 dark:text-slate-200 shadow-2xs"
-                                  title={`Target country: ${g.geo}`}
-                                >
-                                  {g.geo}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {/* Status Pill */}
-                          <span
-                            className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${log.status === "ISSUE"
+                          <div className="flex items-center gap-2">
+                            {/* Status Pill */}
+                            <span
+                              className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${log.status === "ISSUE"
                                 ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60"
                                 : log.status === "APPROVED"
                                   ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
                                   : "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60"
-                              }`}
-                          >
-                            {log.status === "ISSUE" ? "Issue Reported" : log.status === "APPROVED" ? "Verified Active" : "Requested"}
-                          </span>
-
-                          {/* Flag Issue Button */}
-                          {log.status !== "ISSUE" && (
-                            <button
-                              onClick={() => {
-                                setReportingLink(log);
-                                setIssueMessage("");
-                              }}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/50 transition cursor-pointer shadow-2xs"
+                                }`}
                             >
-                              <AlertTriangle className="w-3 h-3" />
-                              <span>Flag Issue</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
+                              {log.status === "ISSUE" ? "Issue Reported" : log.status === "APPROVED" ? "Verified Active" : "Requested"}
+                            </span>
 
-                      {/* Links Section */}
-                      <div className="space-y-3">
-                        {/* Buy Now Link */}
-                        {log.buyLink && (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wide">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                Buy Now Link
-                              </span>
-                              <span className="text-[10px] text-slate-400">Primary CTA / Purchase URL</span>
-                            </div>
-                            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-xl p-1.5 pl-3 transition-all hover:border-slate-300 dark:hover:border-slate-600 focus-within:border-indigo-500">
-                              <span className="text-[10px] font-black font-mono text-slate-400 uppercase select-none">
-                                URL:
-                              </span>
-                              <a
-                                href={log.buyLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex-1 text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline truncate"
-                                title={log.buyLink}
+                            {/* Flag Issue Button */}
+                            {log.status !== "ISSUE" && (
+                              <button
+                                onClick={() => {
+                                  setReportingLink(log);
+                                  setIssueMessage("");
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/50 transition cursor-pointer shadow-2xs"
                               >
-                                {log.buyLink}
-                              </a>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  onClick={() => handleCopyLink(log.buyLink, `buy-${log.id}`, "Buy now link")}
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${copiedId === `buy-${log.id}`
-                                      ? "bg-emerald-600 text-white shadow-xs"
-                                      : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-                                    }`}
-                                  title="Copy Buy Now Link"
-                                >
-                                  {copiedId === `buy-${log.id}` ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Copied!</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-3.5 h-3.5" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
+                                <AlertTriangle className="w-3 h-3" />
+                                <span>Flag Issue</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Links Section */}
+                        <div className="space-y-3">
+                          {/* Buy Now Link */}
+                          {log.buyLink && (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wide">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                  Buy Now Link
+                                </span>
+                                <span className="text-[10px] text-slate-400">Primary CTA / Purchase URL</span>
+                              </div>
+                              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-xl p-1.5 pl-3 transition-all hover:border-slate-300 dark:hover:border-slate-600 focus-within:border-indigo-500">
+                                <span className="text-[10px] font-black font-mono text-slate-400 uppercase select-none">
+                                  URL:
+                                </span>
                                 <a
                                   href={log.buyLink}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                                  title="Open in new tab"
+                                  className="flex-1 text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline truncate"
+                                  title={log.buyLink}
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  {log.buyLink}
                                 </a>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Bridge Page Link */}
-                        {log.bridgePageLink && (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wide">
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                                Bridge Page Link
-                              </span>
-                              <span className="text-[10px] text-slate-400">Presell / Bridge Page URL</span>
-                            </div>
-                            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-xl p-1.5 pl-3 transition-all hover:border-slate-300 dark:hover:border-slate-600 focus-within:border-indigo-500">
-                              <span className="text-[10px] font-black font-mono text-slate-400 uppercase select-none">
-                                URL:
-                              </span>
-                              <a
-                                href={log.bridgePageLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex-1 text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline truncate"
-                                title={log.bridgePageLink}
-                              >
-                                {log.bridgePageLink}
-                              </a>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  onClick={() => handleCopyLink(log.bridgePageLink, `bridge-${log.id}`, "Bridge link")}
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${copiedId === `bridge-${log.id}`
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    onClick={() => handleCopyLink(log.buyLink, `buy-${log.id}`, "Buy now link")}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${copiedId === `buy-${log.id}`
                                       ? "bg-emerald-600 text-white shadow-xs"
                                       : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-                                    }`}
-                                  title="Copy Bridge Link"
-                                >
-                                  {copiedId === `bridge-${log.id}` ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Copied!</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-3.5 h-3.5" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
+                                      }`}
+                                    title="Copy Buy Now Link"
+                                  >
+                                    {copiedId === `buy-${log.id}` ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Copied!</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3.5 h-3.5" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  <a
+                                    href={log.buyLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    title="Open in new tab"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                  </a>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Bridge Page Link */}
+                          {log.bridgePageLink && (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wide">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                                  Bridge Page Link
+                                </span>
+                                <span className="text-[10px] text-slate-400">Presell / Bridge Page URL</span>
+                              </div>
+                              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-xl p-1.5 pl-3 transition-all hover:border-slate-300 dark:hover:border-slate-600 focus-within:border-indigo-500">
+                                <span className="text-[10px] font-black font-mono text-slate-400 uppercase select-none">
+                                  URL:
+                                </span>
                                 <a
                                   href={log.bridgePageLink}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                                  title="Open in new tab"
+                                  className="flex-1 text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline truncate"
+                                  title={log.bridgePageLink}
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  {log.bridgePageLink}
                                 </a>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Affiliate Link */}
-                        {log.affiliateLink && (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wide">
-                                <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
-                                Affiliate Link
-                              </span>
-                              <span className="text-[10px] text-slate-400">Tracking Destination URL</span>
-                            </div>
-                            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-xl p-1.5 pl-3 transition-all hover:border-slate-300 dark:hover:border-slate-600 focus-within:border-indigo-500">
-                              <span className="text-[10px] font-black font-mono text-slate-400 uppercase select-none">
-                                URL:
-                              </span>
-                              <a
-                                href={log.affiliateLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex-1 text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline truncate"
-                                title={log.affiliateLink}
-                              >
-                                {log.affiliateLink}
-                              </a>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  onClick={() => handleCopyLink(log.affiliateLink, `aff-${log.id}`, "Affiliate link")}
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${copiedId === `aff-${log.id}`
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    onClick={() => handleCopyLink(log.bridgePageLink, `bridge-${log.id}`, "Bridge link")}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${copiedId === `bridge-${log.id}`
                                       ? "bg-emerald-600 text-white shadow-xs"
                                       : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-                                    }`}
-                                  title="Copy Affiliate Link"
-                                >
-                                  {copiedId === `aff-${log.id}` ? (
-                                    <>
-                                      <Check className="w-3.5 h-3.5" />
-                                      <span>Copied!</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="w-3.5 h-3.5" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
+                                      }`}
+                                    title="Copy Bridge Link"
+                                  >
+                                    {copiedId === `bridge-${log.id}` ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Copied!</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3.5 h-3.5" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  <a
+                                    href={log.bridgePageLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    title="Open in new tab"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                  </a>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Affiliate Link */}
+                          {log.affiliateLink && (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 uppercase tracking-wide">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+                                  Affiliate Link
+                                </span>
+                                <span className="text-[10px] text-slate-400">Tracking Destination URL</span>
+                              </div>
+                              <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-xl p-1.5 pl-3 transition-all hover:border-slate-300 dark:hover:border-slate-600 focus-within:border-indigo-500">
+                                <span className="text-[10px] font-black font-mono text-slate-400 uppercase select-none">
+                                  URL:
+                                </span>
                                 <a
                                   href={log.affiliateLink}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                                  title="Open in new tab"
+                                  className="flex-1 text-xs font-mono text-indigo-600 dark:text-indigo-400 hover:underline truncate"
+                                  title={log.affiliateLink}
                                 >
-                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  {log.affiliateLink}
                                 </a>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    onClick={() => handleCopyLink(log.affiliateLink, `aff-${log.id}`, "Affiliate link")}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${copiedId === `aff-${log.id}`
+                                      ? "bg-emerald-600 text-white shadow-xs"
+                                      : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+                                      }`}
+                                    title="Copy Affiliate Link"
+                                  >
+                                    {copiedId === `aff-${log.id}` ? (
+                                      <>
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Copied!</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="w-3.5 h-3.5" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+                                  <a
+                                    href={log.affiliateLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    title="Open in new tab"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                  </a>
+                                </div>
                               </div>
                             </div>
+                          )}
+
+                          {/* Fallback if no specific links are entered yet */}
+                          {!log.buyLink && !log.bridgePageLink && !log.affiliateLink && (
+                            <p className="text-xs text-slate-400 italic">No specific URLs entered yet for this network.</p>
+                          )}
+                        </div>
+
+                        {/* Linker Remarks */}
+                        {log.linkerRemarks && (
+                          <div className="p-3 bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/50 rounded-xl space-y-1 text-xs">
+                            <p className="font-bold text-amber-900 dark:text-amber-200 text-[11px] uppercase tracking-wider">
+                              Linker Instructions:
+                            </p>
+                            <FormattedRemarks remarks={log.linkerRemarks} date={log.addedAt} textClass="text-xs text-amber-900/90 dark:text-amber-200/90" />
                           </div>
                         )}
-
-                        {/* Fallback if no specific links are entered yet */}
-                        {!log.buyLink && !log.bridgePageLink && !log.affiliateLink && (
-                          <p className="text-xs text-slate-400 italic">No specific URLs entered yet for this network.</p>
-                        )}
                       </div>
-
-                      {/* Linker Remarks */}
-                      {log.linkerRemarks && (
-                        <div className="p-3 bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/50 rounded-xl space-y-1 text-xs">
-                          <p className="font-bold text-amber-900 dark:text-amber-200 text-[11px] uppercase tracking-wider">
-                            Linker Instructions:
-                          </p>
-                          <FormattedRemarks remarks={log.linkerRemarks} date={log.addedAt} textClass="text-xs text-amber-900/90 dark:text-amber-200/90" />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-8 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-900/40 text-center space-y-2">
-                <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
-                  <LinkIcon className="w-5 h-5" />
+                    );
+                  })}
                 </div>
-                <p className="text-xs font-bold text-slate-700 dark:text-slate-300">No Affiliate Links Configured Yet</p>
-                <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                  The linking team is preparing the tracking links for this product. You can continue writing your article in the meantime.
-                </p>
-              </div>
-            );
-          })()}
+              ) : (
+                <div className="p-8 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-900/40 text-center space-y-2">
+                  <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+                    <LinkIcon className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-700 dark:text-slate-300">No Affiliate Links Configured Yet</p>
+                  <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                    The linking team is preparing the tracking links for this product. You can continue writing your article in the meantime.
+                  </p>
+                </div>
+              );
+            })()}
 
 
           </div>
@@ -4251,7 +4242,7 @@ function WriterAvailableAssignments({
                   Your Paused Pending Articles ({myPausedArticles.length})
                 </h3>
                 <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 font-medium">
-                  Approved to remain Pending — continue writing any of these anytime
+                  Approved to remain Pending - continue writing any of these anytime
                 </p>
               </div>
             </div>
@@ -4337,11 +4328,10 @@ function WriterAvailableAssignments({
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
-                  className={`p-1.5 rounded-lg transition cursor-pointer ${
-                    viewMode === "grid"
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${viewMode === "grid"
                       ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-bold"
                       : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                  }`}
+                    }`}
                   title="Grid View"
                 >
                   <LayoutGrid className="w-4 h-4" />
@@ -4349,11 +4339,10 @@ function WriterAvailableAssignments({
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
-                  className={`p-1.5 rounded-lg transition cursor-pointer ${
-                    viewMode === "list"
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${viewMode === "list"
                       ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-bold"
                       : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                  }`}
+                    }`}
                   title="List View"
                 >
                   <List className="w-4 h-4" />
@@ -4385,11 +4374,10 @@ function WriterAvailableAssignments({
               <button
                 type="button"
                 onClick={() => setQuickFilter("ALL")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                  quickFilter === "ALL"
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${quickFilter === "ALL"
                     ? "bg-[#6D8196] text-white shadow-xs"
                     : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700"
-                }`}
+                  }`}
               >
                 <span>All Products</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${quickFilter === "ALL" ? "bg-white/20 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"}`}>
@@ -4400,11 +4388,10 @@ function WriterAvailableAssignments({
               <button
                 type="button"
                 onClick={() => setQuickFilter("WITH_LINKS")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                  quickFilter === "WITH_LINKS"
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${quickFilter === "WITH_LINKS"
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 hover:bg-emerald-100/60"
-                }`}
+                  }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Links Ready</span>
@@ -4417,11 +4404,10 @@ function WriterAvailableAssignments({
                 <button
                   type="button"
                   onClick={() => setQuickFilter("HIGH_PRIORITY")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    quickFilter === "HIGH_PRIORITY"
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${quickFilter === "HIGH_PRIORITY"
                       ? "bg-amber-500 text-white shadow-xs"
                       : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 hover:bg-amber-100/60"
-                  }`}
+                    }`}
                 >
                   <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
                   <span>High Priority</span>
@@ -4435,11 +4421,10 @@ function WriterAvailableAssignments({
                 <button
                   type="button"
                   onClick={() => setQuickFilter("NEEDS_LINKS")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                    quickFilter === "NEEDS_LINKS"
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${quickFilter === "NEEDS_LINKS"
                       ? "bg-slate-700 text-white shadow-xs"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200/80 dark:hover:bg-slate-700"
-                  }`}
+                    }`}
                 >
                   <span>In Queue</span>
                   <span className="text-[10px] px-1.5 py-0.2 rounded-full font-extrabold bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">

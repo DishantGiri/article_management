@@ -315,7 +315,7 @@ export default function CommissionTestModal({
         return;
       }
       setParsedRows(mapped);
-      toast.success(`Loaded ${mapped.length} row${mapped.length === 1 ? "" : "s"} — Redirect & Left-Company will be read from DB`);
+      toast.success(`Loaded ${mapped.length} row${mapped.length === 1 ? "" : "s"} - Redirect & Left-Company will be read from DB`);
     } catch {
       setBulkError("Could not read file. Upload a valid .xlsx, .xls, or .csv sheet.");
     }
@@ -364,11 +364,11 @@ export default function CommissionTestModal({
       { Metric: "Total Writer Commission (Rs.)", Value: bulkSummary.writerTotal },
       { Metric: "Total Linker Commission (Rs.)", Value: bulkSummary.linkerTotal },
       { Metric: "Total Team Lead (TL) Commission (Rs.)", Value: bulkSummary.tlTotal },
-      { Metric: "Party Fund — Base (Rs.)", Value: bulkReports.partyFund.basePartyTotal },
-      { Metric: "Party Fund — From Writers (Rs.)", Value: bulkReports.partyFund.fromWriters },
-      { Metric: "Party Fund — From Linkers (Rs.)", Value: bulkReports.partyFund.fromLinkers },
-      { Metric: "Party Fund — From TLs (Rs.)", Value: bulkReports.partyFund.fromTeamLeads },
-      { Metric: "Party Fund — Grand Total (Rs.)", Value: bulkReports.partyFund.grandPartyTotal },
+      { Metric: "Party Fund - Base (Rs.)", Value: bulkReports.partyFund.basePartyTotal },
+      { Metric: "Party Fund - From Writers (Rs.)", Value: bulkReports.partyFund.fromWriters },
+      { Metric: "Party Fund - From Linkers (Rs.)", Value: bulkReports.partyFund.fromLinkers },
+      { Metric: "Party Fund - From TLs (Rs.)", Value: bulkReports.partyFund.fromTeamLeads },
+      { Metric: "Party Fund - Grand Total (Rs.)", Value: bulkReports.partyFund.grandPartyTotal },
       { Metric: "SEO Pool Total (Rs.)", Value: bulkSummary.seoTotal },
       { Metric: "Bonus Pool Total (Rs.)", Value: bulkSummary.bonusTotal },
       { Metric: "Grand Total Commission (Rs.)", Value: bulkSummary.grandTotal },
@@ -482,7 +482,7 @@ export default function CommissionTestModal({
                 <td className="px-3.5 py-2 text-right tabular-nums">{p.productCount}</td>
                 <td className="px-3.5 py-2 text-right tabular-nums">{p.salesCount}</td>
                 <td className="px-3.5 py-2 text-right tabular-nums text-amber-600 dark:text-[#F4B740]">
-                  {p.transferredToParty > 0 ? fmt(p.transferredToParty) : "—"}
+                  {p.transferredToParty > 0 ? fmt(p.transferredToParty) : "-"}
                 </td>
                 <td className="px-3.5 py-2 text-right tabular-nums font-black text-slate-900 dark:text-[#F3F5F7]">
                   {fmt(p.amount)}
@@ -509,9 +509,8 @@ export default function CommissionTestModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs">
       <div
-        className={`bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] rounded-3xl p-5 sm:p-6 w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto text-xs ${
-          tab === "bulk" ? "max-w-5xl" : "max-w-xl"
-        }`}
+        className={`bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] rounded-3xl p-5 sm:p-6 w-full shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto text-xs ${tab === "bulk" ? "max-w-5xl" : "max-w-xl"
+          }`}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[#2A313B]">
@@ -524,7 +523,7 @@ export default function CommissionTestModal({
                 Commission Test Calculator
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-[#A3ACB8]">
-                Reads Redirect, Left Company &amp; Party Fund directly from the database — 0 records saved
+                Reads Redirect, Left Company &amp; Party Fund directly from the database - 0 records saved
               </p>
             </div>
           </div>
@@ -543,11 +542,10 @@ export default function CommissionTestModal({
           <button
             type="button"
             onClick={() => setTab("single")}
-            className={`py-2 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === "single"
+            className={`py-2 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${tab === "single"
                 ? "bg-white dark:bg-[#1C222B] text-slate-900 dark:text-[#F3F5F7] shadow-xs"
                 : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
-            }`}
+              }`}
           >
             <Calculator className="w-3.5 h-3.5" />
             <span>Single Product Test</span>
@@ -555,11 +553,10 @@ export default function CommissionTestModal({
           <button
             type="button"
             onClick={() => setTab("bulk")}
-            className={`py-2 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === "bulk"
+            className={`py-2 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${tab === "bulk"
                 ? "bg-white dark:bg-[#1C222B] text-slate-900 dark:text-[#F3F5F7] shadow-xs"
                 : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
-            }`}
+              }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Bulk Sheet Test &amp; Report</span>
@@ -569,7 +566,7 @@ export default function CommissionTestModal({
         {/* Simulation Only Banner */}
         <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex items-center gap-2 text-amber-800 dark:text-[#F4B740] text-[11px] font-semibold">
           <FlaskConical className="w-4 h-4 shrink-0" />
-          <span>Simulation only — 0 records written. Left-company, party-fund &amp; redirect status come straight from DB.</span>
+          <span>Simulation only - 0 records written. Left-company, party-fund &amp; redirect status come straight from DB.</span>
         </div>
 
         {tab === "single" ? (
@@ -619,11 +616,10 @@ export default function CommissionTestModal({
                           setSaleMode(next);
                           runSimulation(productId, next);
                         }}
-                        className={`py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                          active
+                        className={`py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${active
                             ? opt.color
                             : "border-slate-200 dark:border-[#2A313B] bg-slate-50 dark:bg-[#101318] text-slate-600 dark:text-[#A3ACB8]"
-                        }`}
+                          }`}
                       >
                         {Icon && <Icon className="w-3.5 h-3.5" />}
                         <span>{opt.label}</span>
@@ -701,7 +697,7 @@ export default function CommissionTestModal({
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A3ACB8]">Total Commission {mult > 1 ? `(${mult} sales)` : "(1 sale)"}</p>
                     <p className="text-[10px] text-emerald-600 dark:text-[#35C98A] inline-flex items-center gap-1 font-semibold mt-0.5">
-                      <CheckCircle2 className="w-3 h-3" /> Not saved — database untouched
+                      <CheckCircle2 className="w-3 h-3" /> Not saved - database untouched
                     </p>
                   </div>
                   <p className="text-xl font-black text-slate-900 dark:text-[#F3F5F7] tabular-nums">{fmt(preview.amount * mult)}</p>
@@ -748,7 +744,7 @@ export default function CommissionTestModal({
                 </p>
                 <p className="text-[10.5px] text-slate-500 dark:text-[#77818E]">
                   {parsedRows.length > 0
-                    ? `${parsedRows.length} rows ready — Redirect & Left-Company come straight from DB`
+                    ? `${parsedRows.length} rows ready - Redirect & Left-Company come straight from DB`
                     : "Only needs: Product Name, Site (optional), Sale Type (1st Sale / Resale), Quantity"}
                 </p>
               </div>
@@ -818,11 +814,10 @@ export default function CommissionTestModal({
                         key={v.id}
                         type="button"
                         onClick={() => setBulkView(v.id as typeof bulkView)}
-                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                          bulkView === v.id
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${bulkView === v.id
                             ? "bg-white dark:bg-[#1C222B] text-slate-900 dark:text-[#F3F5F7] shadow-xs"
                             : "text-slate-500 dark:text-[#A3ACB8]"
-                        }`}
+                          }`}
                       >
                         {v.label}
                       </button>
@@ -853,11 +848,10 @@ export default function CommissionTestModal({
                     ].map((c) => (
                       <div
                         key={c.label}
-                        className={`p-3.5 rounded-2xl border ${
-                          c.highlight
+                        className={`p-3.5 rounded-2xl border ${c.highlight
                             ? "bg-[#8B7CFF]/12 border-[#8B7CFF]/40"
                             : "bg-slate-50 dark:bg-[#101318] border-slate-200 dark:border-[#2A313B]"
-                        }`}
+                          }`}
                       >
                         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A3ACB8]">{c.label}</p>
                         <p className="text-base font-black text-slate-900 dark:text-[#F3F5F7] tabular-nums mt-1">{fmt(c.val)}</p>
@@ -879,11 +873,10 @@ export default function CommissionTestModal({
                           key={f.id}
                           type="button"
                           onClick={() => setBulkRowFilter(f.id as typeof bulkRowFilter)}
-                          className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer ${
-                            bulkRowFilter === f.id
+                          className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer ${bulkRowFilter === f.id
                               ? "bg-white dark:bg-[#1C222B] text-slate-900 dark:text-[#F3F5F7]"
                               : "text-slate-500 dark:text-[#A3ACB8]"
-                          }`}
+                            }`}
                         >
                           {f.label}
                         </button>
@@ -926,7 +919,7 @@ export default function CommissionTestModal({
                                 )}
                               </td>
                               <td className="px-3 py-2">
-                                <p className="truncate text-slate-700 dark:text-[#F3F5F7]">{r.matchedSite || r.inputSite || "—"}</p>
+                                <p className="truncate text-slate-700 dark:text-[#F3F5F7]">{r.matchedSite || r.inputSite || "-"}</p>
                                 <p className="text-[10px] text-slate-400">
                                   {r.categoryKey ? `${r.categoryKey}${r.enforcedBySite ? " (site)" : ""} · ` : ""}
                                   {formatSaleTypeLabel(r.saleType || r.inputSaleType)}
@@ -939,7 +932,7 @@ export default function CommissionTestModal({
                                     <p className="font-semibold">{fmt(r.writerAmount || 0)}</p>
                                     <p className="text-[9.5px] text-slate-400 truncate max-w-[95px] ml-auto">{r.writerName}</p>
                                   </>
-                                ) : "—"}
+                                ) : "-"}
                               </td>
                               <td className="px-3 py-2 text-right tabular-nums">
                                 {r.status === "MATCHED" ? (
@@ -947,7 +940,7 @@ export default function CommissionTestModal({
                                     <p className="font-semibold">{fmt(r.linkerAmount || 0)}</p>
                                     <p className="text-[9.5px] text-slate-400 truncate max-w-[95px] ml-auto">{r.linkerName}</p>
                                   </>
-                                ) : "—"}
+                                ) : "-"}
                               </td>
                               <td className="px-3 py-2 text-right tabular-nums">
                                 {r.status === "MATCHED" ? (
@@ -955,10 +948,10 @@ export default function CommissionTestModal({
                                     <p className="font-semibold">{fmt(r.tlAmount || 0)}</p>
                                     <p className="text-[9.5px] text-slate-400 truncate max-w-[95px] ml-auto">{r.teamLeadName}</p>
                                   </>
-                                ) : "—"}
+                                ) : "-"}
                               </td>
-                              <td className="px-3 py-2 text-right tabular-nums">{r.status === "MATCHED" ? fmt(r.partyAmount || 0) : "—"}</td>
-                              <td className="px-3 py-2 text-right tabular-nums font-black text-slate-900 dark:text-[#F3F5F7]">{r.status === "MATCHED" ? fmt(r.lineTotal || 0) : "—"}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{r.status === "MATCHED" ? fmt(r.partyAmount || 0) : "-"}</td>
+                              <td className="px-3 py-2 text-right tabular-nums font-black text-slate-900 dark:text-[#F3F5F7]">{r.status === "MATCHED" ? fmt(r.lineTotal || 0) : "-"}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -971,7 +964,7 @@ export default function CommissionTestModal({
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-[#2A313B]">
               <span className="text-[10.5px] text-emerald-600 dark:text-[#35C98A] font-semibold inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Read-only report — zero database changes
+                <CheckCircle2 className="w-3.5 h-3.5" /> Read-only report - zero database changes
               </span>
               <button
                 type="button"

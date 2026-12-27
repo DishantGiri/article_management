@@ -14,7 +14,7 @@ import { useChatNotifications } from "./useChatNotifications";
 
 /**
  * Coordinates the isolated Zustand floating chat store with the single shared
- * ChatContext / WebSocket connection — zero duplicate sockets, zero full-app rerenders.
+ * ChatContext / WebSocket connection - zero duplicate sockets, zero full-app rerenders.
  */
 export function useFloatingChat() {
   const { data: session, status } = useSession();

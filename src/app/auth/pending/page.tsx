@@ -13,6 +13,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import ArticleFlowLogo from "@/components/ArticleFlowLogo";
 
 export default function PendingApprovalPage() {
   const { data: session } = useSession();
@@ -32,13 +33,16 @@ export default function PendingApprovalPage() {
     `Account Approval Request - ${session?.user?.name || "New Team Member"}`
   );
   const mailtoBody = encodeURIComponent(
-    `Hello Admin Team,\n\nI have registered an account on Article Flow with email: ${session?.user?.email || ""}.\nPlease review and approve my account so I can access the system.\n\nThank you,\n${session?.user?.name || "Team Member"}`
+    `Hello Admin Team,\n\nI have registered an account on ArticleFlow with email: ${session?.user?.email || ""}.\nPlease review and approve my account so I can access the system.\n\nThank you,\n${session?.user?.name || "Team Member"}`
   );
   const mailtoUrl = `mailto:${adminEmail}?subject=${mailtoSubject}&body=${mailtoBody}`;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-amber-50/20 to-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white/80 dark:bg-slate-900/90 backdrop-blur-md rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 p-7 sm:p-8 space-y-6 text-center transition-all duration-300">
+        <div className="flex justify-center">
+          <ArticleFlowLogo variant="full" size="md" />
+        </div>
         
         {/* Pending Icon */}
         <div className="w-16 h-16 bg-gradient-to-br from-amber-100 to-amber-200/60 dark:from-amber-950/60 dark:to-amber-900/40 border border-amber-300/60 dark:border-amber-700/60 rounded-2xl flex items-center justify-center shadow-md mx-auto transform transition duration-500 hover:scale-105">

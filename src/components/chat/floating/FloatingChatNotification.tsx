@@ -49,7 +49,7 @@ export default function FloatingChatNotification({ onOpenConversation }: Floatin
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/icon-192.png"
-              alt="Article Flow"
+              alt="ArticleFlow"
               className="w-3.5 h-3.5 rounded-full object-cover ring-1 ring-white dark:ring-[#15191F] absolute -bottom-0.5 -right-0.5 bg-black"
             />
           </div>

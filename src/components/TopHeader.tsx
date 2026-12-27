@@ -100,10 +100,10 @@ export default function TopHeader({
   const rawUser = session?.user;
   const currentUser = rawUser
     ? {
-        ...rawUser,
-        name: profileOverride.name ?? rawUser.name,
-        image: profileOverride.image !== undefined ? profileOverride.image : rawUser.image,
-      }
+      ...rawUser,
+      name: profileOverride.name ?? rawUser.name,
+      image: profileOverride.image !== undefined ? profileOverride.image : rawUser.image,
+    }
     : undefined;
   const userRole = (currentUser?.role || "").toUpperCase();
   const unreadCount = notifications.filter((n) => !n.isRead).length;
@@ -122,9 +122,9 @@ export default function TopHeader({
       case "WRITER":
         return "Focused Writing Station & Assignment Delivery.";
       case "PRODUCT_RESEARCHER":
-        return "Research Hub — Browse and analyze products across all sites.";
+        return "Research Hub - Browse and analyze products across all sites.";
       case "GUEST":
-        return "Guest Portal — Browse products and commission list while awaiting admin activation.";
+        return "Guest Portal - Browse products and commission list while awaiting admin activation.";
       default:
         return "Article Flow Operations.";
     }
@@ -352,11 +352,10 @@ export default function TopHeader({
                             if (onNotificationClick) onNotificationClick(n);
                             setShowBellMenu(false);
                           }}
-                          className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 transition-all block cursor-pointer ${
-                            !n.isRead
+                          className={`p-3 rounded-xl border text-xs flex flex-col gap-1.5 transition-all block cursor-pointer ${!n.isRead
                               ? "bg-zinc-100 dark:bg-zinc-900 border-zinc-300 dark:border-zinc-700 font-semibold"
                               : "bg-white dark:bg-zinc-950 border-zinc-100 dark:border-zinc-800/80 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-zinc-900 dark:text-zinc-100">
@@ -532,14 +531,12 @@ export default function TopHeader({
                       role="switch"
                       aria-checked={isDarkMode}
                       onClick={(e) => triggerThemeTransition(e, e.currentTarget)}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        isDarkMode ? "bg-white" : "bg-zinc-300 dark:bg-zinc-700"
-                      }`}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isDarkMode ? "bg-white" : "bg-zinc-300 dark:bg-zinc-700"
+                        }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full ${
-                          isDarkMode ? "translate-x-4 bg-black" : "translate-x-0 bg-white"
-                        } shadow-xs ring-0 transition duration-200 ease-in-out`}
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full ${isDarkMode ? "translate-x-4 bg-black" : "translate-x-0 bg-white"
+                          } shadow-xs ring-0 transition duration-200 ease-in-out`}
                       />
                     </button>
                   </div>
@@ -713,7 +710,7 @@ export default function TopHeader({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-zinc-900 dark:text-zinc-100">
-                    v1.3 — Modern Navigation & Monochrome Theme
+                    v1.3 - Modern Navigation & Monochrome Theme
                   </span>
                   <span className="text-[10px] text-zinc-900 dark:text-zinc-100 font-bold bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 rounded-full border border-zinc-300 dark:border-zinc-700">
                     Latest
@@ -726,7 +723,7 @@ export default function TopHeader({
 
               <div className="space-y-1.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
                 <span className="font-extrabold text-zinc-900 dark:text-zinc-100">
-                  v1.2 — Team Analytics & Dark Mode Optimization
+                  v1.2 - Team Analytics & Dark Mode Optimization
                 </span>
                 <p className="text-zinc-500 dark:text-zinc-400 leading-relaxed">
                   Enhanced contrast on Team Members performance cards, refined borders, and optimized save validation in settings.
@@ -735,7 +732,7 @@ export default function TopHeader({
 
               <div className="space-y-1.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
                 <span className="font-extrabold text-zinc-900 dark:text-zinc-100">
-                  v1.1 — Notification Architecture & Permissions
+                  v1.1 - Notification Architecture & Permissions
                 </span>
                 <p className="text-zinc-500 dark:text-zinc-400 leading-relaxed">
                   Fixed article notification navigation and cross-site assignment completion authorization for specialized writing workflows.
