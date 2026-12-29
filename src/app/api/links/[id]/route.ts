@@ -21,6 +21,10 @@ export async function PATCH(
 
     const activeUserId = String(session.user.id);
     const activeUserRole = session.user.role;
+    const isSuperAdmin =
+      activeUserRole === "SUPER_ADMIN" ||
+      (Array.isArray((session.user as any).roles) &&
+        (session.user as any).roles.includes("SUPER_ADMIN"));
 
     const { id } = await params;
     const body = await req.json();
@@ -36,6 +40,7 @@ export async function PATCH(
       countryLinks,
       issueMessage,
       applyToAllSites,
+      assignedLinkerId,
     } = body;
 
     const isReportingIssue = Boolean(
@@ -200,6 +205,16 @@ export async function PATCH(
       formattedRemarks = `[Flagged by ${callerLabel} • ${dateStr}]: ${issueText}${currentRemarks ? `\n${currentRemarks}` : ""}`;
     }
 
+    const resolvedAssignedLinkerId: string | null | undefined =
+      isSuperAdmin && assignedLinkerId !== undefined
+        ? assignedLinkerId && String(assignedLinkerId).trim() !== "" && String(assignedLinkerId).trim() !== "none"
+          ? String(assignedLinkerId).trim()
+          : null
+        : undefined;
+    const linkerChanged =
+      resolvedAssignedLinkerId !== undefined &&
+      resolvedAssignedLinkerId !== (existing.addedById || null);
+
     const hasChanges =
       (updatedBridge !== undefined && (updatedBridge || "") !== (existing.bridgePageLink || "")) ||
       (updatedBuy !== undefined && (updatedBuy || "") !== (existing.buyLink || "")) ||
@@ -209,6 +224,7 @@ export async function PATCH(
       (formattedRemarks !== undefined && (formattedRemarks || "").trim() !== (existing.linkerRemarks || "").trim()) ||
       (productId !== undefined && String(productId) !== existing.productId) ||
       geosChanged ||
+      linkerChanged ||
       isRaisingIssue;
 
     if (!hasChanges) {
@@ -238,6 +254,7 @@ export async function PATCH(
       where: { id },
       data: {
         ...(activeUserId && !isReportingIssue ? { updatedById: activeUserId } : {}),
+        ...(linkerChanged ? { addedById: resolvedAssignedLinkerId } : {}),
         ...(targetStatus !== undefined ? { status: targetStatus as any } : isRaisingIssue ? { status: "ISSUE" } : {}),
         ...(bridgePageLink !== undefined ? { bridgePageLink: updatedBridge } : {}),
         ...(buyLink !== undefined ? { buyLink: updatedBuy } : {}),
@@ -352,6 +369,7 @@ export async function PATCH(
               where: { id: sibLink.id },
               data: {
                 ...(activeUserId && !isReportingIssue ? { updatedById: activeUserId } : {}),
+                ...(linkerChanged ? { addedById: resolvedAssignedLinkerId } : {}),
                 ...(targetStatus !== undefined ? { status: targetStatus as any } : {}),
                 bridgePageLink: sibBridgeLink,
                 buyLink: sibBuyLink,
@@ -394,7 +412,7 @@ export async function PATCH(
             const createdSib = await prisma.linkLog.create({
               data: {
                 productId: sib.id,
-                addedById: activeUserId,
+                addedById: linkerChanged ? resolvedAssignedLinkerId : activeUserId,
                 status: (targetStatus as any) || updated.status,
                 bridgePageLink: sibBridgeLink,
                 buyLink: sibBuyLink,
@@ -632,7 +650,7 @@ export async function GET(
     where: { id },
     include: {
       geos: true,
-      addedBy: { select: { name: true } },
+      addedBy: { select: { id: true, name: true } },
       product: {
         select: {
           name: true,

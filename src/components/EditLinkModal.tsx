@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Plus,
   Lock,
+  UserCheck,
 } from "lucide-react";
 import {
   LATAM_CODES,
@@ -46,6 +47,8 @@ interface EditLinkModalProps {
   link: {
     id: string;
     productId: string;
+    addedById?: string | null;
+    addedBy?: { id?: string; name: string } | null;
     affiliateName: string;
     affiliateLink: string;
     bridgePageLink?: string | null;
@@ -100,8 +103,14 @@ const isValidUrl = (url: string) => {
 
 export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: EditLinkModalProps) {
   const { data: session } = useSession();
+  const isSuperAdmin =
+    session?.user?.role === "SUPER_ADMIN" ||
+    (Array.isArray((session?.user as any)?.roles) &&
+      (session?.user as any).roles.includes("SUPER_ADMIN"));
   const [dbAffiliates, setDbAffiliates] = useState<{ id: string; name: string }[]>([]);
   const [dbGeos, setDbGeos] = useState<string[]>([]);
+  const [linkerUsers, setLinkerUsers] = useState<Array<{ id: string; name: string; role: string }>>([]);
+  const [assignedLinkerId, setAssignedLinkerId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -352,6 +361,7 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
     if (isOpen && link) {
       isInitializingRef.current = true;
       setProductId(link.productId?.toString() || "");
+      setAssignedLinkerId(link.addedBy?.id || link.addedById || "");
       setBridgePageLink(link.bridgePageLink || "");
       setBuyLink(link.buyLink || "");
       setStatus(link.status || "REQUESTED");
@@ -412,6 +422,29 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
           if (Array.isArray(data)) setAllProducts(data);
         })
         .catch((e) => console.error("Failed to load products", e));
+
+      if (isSuperAdmin) {
+        fetch("/api/users")
+          .then((r) => (r.ok ? r.json() : []))
+          .then((data) => {
+            if (!Array.isArray(data)) return;
+            const list = data
+              .filter((u: any) => !u.hasLeftCompany && u.approved !== false && u.role !== "GUEST")
+              .map((u: any) => ({
+                id: String(u.id),
+                name: String(u.name || u.email || "User"),
+                role: String(u.role || "USER"),
+              }))
+              .sort((a: { role: string; name: string }, b: { role: string; name: string }) => {
+                const aScore = a.role === "LINKER" ? 0 : 1;
+                const bScore = b.role === "LINKER" ? 0 : 1;
+                if (aScore !== bScore) return aScore - bScore;
+                return a.name.localeCompare(b.name);
+              });
+            setLinkerUsers(list);
+          })
+          .catch(() => {});
+      }
 
       setApplyToAllSites(false);
       setError("");
@@ -624,6 +657,9 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
       }
     }
 
+    const originalLinkerId = link.addedBy?.id || link.addedById || "";
+    const linkerChanged = isSuperAdmin && assignedLinkerId !== originalLinkerId;
+
     return (
       productChanged ||
       statusChanged ||
@@ -632,7 +668,8 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
       affNameChanged ||
       affLinkChanged ||
       remarksChanged ||
-      geosChanged
+      geosChanged ||
+      linkerChanged
     );
   }, [
     link,
@@ -647,6 +684,8 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
     defaultAffiliateName,
     allAffiliates,
     geos,
+    isSuperAdmin,
+    assignedLinkerId,
   ]);
 
   const handleSubmit = async (overrideApplyAll?: boolean) => {
@@ -760,6 +799,7 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
         status,
         linkerRemarks: linkerRemarks ? linkerRemarks.trim() : null,
         applyToAllSites: willApplyAll,
+        ...(isSuperAdmin ? { assignedLinkerId: assignedLinkerId || null } : {}),
       };
 
       const res = await fetch(`/api/links/${link.id}`, {
@@ -1643,6 +1683,40 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
               />
             </div>
+
+            {isSuperAdmin && (
+              <div className="md:col-span-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between flex-wrap gap-2 mb-1.5">
+                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <UserCheck className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Assigned Linker (Super Admin)</span>
+                  </label>
+                  {!assignedLinkerId ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      Unassigned — No Linker
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                      Assigned: {linkerUsers.find((u) => u.id === assignedLinkerId)?.name || link.addedBy?.name || "Linker"}
+                    </span>
+                  )}
+                </div>
+                <CustomSelect
+                  value={assignedLinkerId}
+                  onChange={(val) => setAssignedLinkerId(val)}
+                  searchable={true}
+                  searchPlaceholder="Search linker by name..."
+                  placeholder="Select Linker or leave Unassigned..."
+                  options={[
+                    { value: "", label: "No Linker (Unassigned)" },
+                    ...linkerUsers.map((u) => ({
+                      value: u.id,
+                      label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                    })),
+                  ]}
+                />
+              </div>
+            )}
           </div>
         </div>
 
