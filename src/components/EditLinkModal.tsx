@@ -855,10 +855,10 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
   if (!isOpen || !link || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-2 sm:p-4 animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[88vh] border border-slate-200 dark:border-slate-800 overflow-hidden transition-all duration-200">
+    <div className="fixed inset-0 z-[120] flex flex-col bg-white dark:bg-slate-900 animate-fadeIn">
+      <div className="w-full h-[100dvh] flex flex-col bg-white dark:bg-slate-900 overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-[#4A4A4A] dark:bg-slate-800 text-white flex items-center justify-between shrink-0">
+        <div className="px-4 sm:px-6 py-3 bg-[#4A4A4A] dark:bg-slate-800 text-white flex items-center justify-between shrink-0 border-b border-white/10">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white shadow-inner">
               <Link2 className="w-5 h-5" />
@@ -892,22 +892,26 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 bg-[#FAF9F5]/60 dark:bg-slate-950">
+        <div className="p-3 sm:p-5 overflow-y-auto flex-1 bg-[#FAF9F5]/60 dark:bg-slate-950">
+          <div className="max-w-[1600px] mx-auto space-y-3.5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
               <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
               <span>{error}</span>
             </div>
           )}
 
           {link.linkerRemarks && link.linkerRemarks.includes("[Flagged by") && (
-            <div className="mb-2">
+            <div>
               <FormattedRemarks remarks={link.linkerRemarks} date={link.addedAt} />
             </div>
           )}
 
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+          {/* Left Column: Product & Target GEOs */}
+          <div className="lg:col-span-5 space-y-3.5">
           {/* Section 1: Associated Product (Locked) */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -980,7 +984,7 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
           </div>
 
           {/* Section 2: Target GEOs (Placed directly after Product Name) */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
@@ -1088,9 +1092,12 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
               </div>
             )}
           </div>
+          </div>
 
+          {/* Right Column: Country Links & Site Bridge/Buy Links */}
+          <div className="lg:col-span-7 space-y-3.5">
           {/* Section 3: Country-Specific Links (Different Links per Country) */}
-          <div className="space-y-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+          <div className="space-y-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
               <div>
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
@@ -1641,7 +1648,7 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
           )}
 
           {/* Section 5: Link Status & Remarks (Dropdowns) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
             <div>
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-1.5">
                 Link Status
@@ -1717,6 +1724,9 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
                 />
               </div>
             )}
+          </div>
+          </div>
+          </div>
           </div>
         </div>
 

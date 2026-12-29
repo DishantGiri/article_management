@@ -13,6 +13,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import LoadingScreen from "@/components/LoadingScreen";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
+import SiteShortBadge from "@/components/SiteShortBadge";
 
 const SiteProductComparison = dynamic(() => import("@/components/SiteProductComparison"), { ssr: false });
 const UserLinksView = dynamic(() => import("@/components/UserLinksView"), { ssr: false });
@@ -904,22 +905,282 @@ function LinksPageContent() {
             <p className="text-slate-500 dark:text-slate-400 font-medium">No links found</p>
           </div>
         ) : (
-          <div className="overflow-x-auto p-4">
-            <table className="w-full text-left min-w-[950px]">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Product</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Site</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Article Link</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Bridge Page</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Affiliate</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Geo</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Status</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Added By</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Modified By</th>
-                  <th className="px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Date</th>
-                </tr>
-              </thead>
+          <>
+            {/* Mobile & Tablet Card View (< 1024px) */}
+            <div className="lg:hidden divide-y divide-slate-100 dark:divide-slate-800">
+              {paginated.map((l) => {
+                const statusStyle = STATUS_STYLES[l.status] || STATUS_STYLES.REQUESTED;
+                const statusLabel = STATUS_LABELS[l.status] || l.status;
+                const isNotificationMatch = Boolean(
+                  search &&
+                    (l.product?.name?.toLowerCase().trim() === search.toLowerCase().trim() ||
+                      l.product?.slug?.toLowerCase().trim() === search.toLowerCase().trim() ||
+                      l.affiliateName?.toLowerCase().trim() === search.toLowerCase().trim())
+                );
+                const linkedArts = (l.product.articles || []).filter((a) => Boolean(a.articleLink));
+                const singleArticleUrl = linkedArts[0]?.articleLink || l.product.article?.articleLink;
+                const selectedGeo = selectedRowGeos[l.productId] || "";
+                const selectedGeoItem = (l.geos || []).find((g: any) => g.geo === selectedGeo);
+                const activeAffiliateName = selectedGeoItem
+                  ? selectedGeoItem.affiliateName || l.affiliateName || "-"
+                  : l.affiliateName || l.geos?.[0]?.affiliateName || "-";
+                const activeAffiliateLink = selectedGeoItem
+                  ? selectedGeoItem.affiliateLink || l.affiliateLink || ""
+                  : l.affiliateLink || l.geos?.[0]?.affiliateLink || "";
+                const geos = l.geos || [];
+
+                return (
+                  <div
+                    key={l.id}
+                    className={`p-4 space-y-3 ${
+                      isNotificationMatch ? "bg-amber-50/30 dark:bg-amber-950/30" : ""
+                    }`}
+                  >
+                    {/* Header: Product, Site Short Badge, Status */}
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[14px] font-semibold text-slate-800 dark:text-slate-100 break-words">
+                            {l.product.name}
+                          </span>
+                          <SiteShortBadge siteName={l.product.site?.name} />
+                          {l.status === "ISSUE" && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingLink(l)}
+                              className="inline-flex items-center text-rose-500 hover:text-rose-700 cursor-pointer animate-pulse"
+                              title="Flagged Link Issue - Click to resolve"
+                            >
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 block truncate mt-0.5">
+                          /{l.product.slug || l.product.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}
+                        </span>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${statusStyle}`}>
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    {/* Links & Affiliate Row */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs bg-slate-50/80 dark:bg-slate-800/40 rounded-xl p-2.5 border border-slate-100 dark:border-slate-800">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Article
+                        </span>
+                        {linkedArts.length > 1 ? (
+                          <div className="flex flex-wrap gap-1.5 mt-0.5">
+                            {linkedArts.map((a) => (
+                              <a
+                                key={a.id}
+                                href={ensureExternalUrl(a.articleLink!)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6D8196] dark:text-sky-400"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                {a.country ? a.country.toUpperCase() : "Article"}
+                              </a>
+                            ))}
+                          </div>
+                        ) : singleArticleUrl ? (
+                          <a
+                            href={ensureExternalUrl(singleArticleUrl)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#6D8196] dark:text-sky-400 mt-0.5"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            Article
+                          </a>
+                        ) : (
+                          <span className="text-[12px] text-slate-400 mt-0.5 block">--</span>
+                        )}
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Bridge Page
+                        </span>
+                        {l.bridgePageLink ? (
+                          <a
+                            href={ensureExternalUrl(l.bridgePageLink)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#6D8196] dark:text-sky-400 mt-0.5"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            Link
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-rose-500 mt-0.5">
+                            <AlertTriangle className="w-3 h-3" />
+                            Missing
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="col-span-2 sm:col-span-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                          Affiliate
+                        </span>
+                        <span className="text-[12px] font-semibold text-slate-700 dark:text-slate-200 mt-0.5 block truncate">
+                          {activeAffiliateName}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Geo Badges & URL */}
+                    {geos.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap gap-1 items-center">
+                          {geos.map((g: any) => {
+                            const isSelected = selectedGeo === g.geo;
+                            const flag = getCountryFlag(g.geo);
+                            return (
+                              <button
+                                key={g.geo}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedRowGeos((prev) => ({
+                                    ...prev,
+                                    [l.productId]: prev[l.productId] === g.geo ? "" : g.geo,
+                                  }))
+                                }
+                                className={`px-2 py-1 rounded text-[10px] font-bold uppercase transition-all flex items-center gap-1 cursor-pointer border ${
+                                  isSelected
+                                    ? "bg-[#3D4F61] dark:bg-sky-600 text-white border-[#3D4F61] dark:border-sky-500 font-extrabold"
+                                    : "bg-[#FAF9F5] dark:bg-slate-800 text-[#4A4A4A] dark:text-slate-200 border-[#CBCBCB] dark:border-slate-700"
+                                }`}
+                              >
+                                <span className="text-[11px] leading-none">{flag}</span>
+                                <span>{g.geo}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {activeAffiliateLink && (
+                          <div className="flex items-center gap-1.5 bg-[#FAF9F5] dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                            <a
+                              href={ensureExternalUrl(activeAffiliateLink)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-mono text-[#6D8196] dark:text-sky-400 hover:underline truncate flex-1"
+                            >
+                              {activeAffiliateLink.replace(/^https?:\/\/(www\.)?/, "")}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopy(
+                                  activeAffiliateLink,
+                                  `aff-mob-${l.id}-${selectedGeo || "all"}`,
+                                  `${selectedGeo ? `${selectedGeo} ` : ""}affiliate link`
+                                )
+                              }
+                              className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 cursor-pointer shrink-0"
+                              title="Copy affiliate link"
+                            >
+                              {copiedKey === `aff-mob-${l.id}-${selectedGeo || "all"}` ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Meta & Actions */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span>
+                          Added: <strong className="text-slate-700 dark:text-slate-200">{l.addedBy?.name || "No Linker"}</strong>
+                        </span>
+                        {l.updatedBy?.name && (
+                          <span>
+                            · Mod: <strong className="text-slate-700 dark:text-slate-200">{l.updatedBy.name}</strong>
+                          </span>
+                        )}
+                        <span>
+                          · {new Date(l.addedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setHistoryLinkLog(l)}
+                          className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          <Clock className="w-3.5 h-3.5 text-slate-500" />
+                          Details
+                        </button>
+                        {l.linkerRemarks && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewingRemarks({
+                                remarks: l.linkerRemarks || "",
+                                date: l.addedAt,
+                                productName: l.product?.name,
+                              })
+                            }
+                            className="min-h-[36px] px-2.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
+                          >
+                            <Info className="w-3.5 h-3.5" />
+                            Remarks
+                          </button>
+                        )}
+                        {(currentUserRole === "SUPER_ADMIN" || currentUserRole === "ADMIN" || currentUserRole === "LINKER") && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setEditingLink(l)}
+                              className="min-h-[36px] px-2.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 cursor-pointer"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                              {l.status === "ISSUE" ? "Resolve" : "Edit"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLink(l.id, l.allLinkIds)}
+                              className="min-h-[36px] px-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-300 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="px-4 pb-4">{renderPagination()}</div>
+            </div>
+
+            {/* Desktop Table View (1024px+) */}
+            <div className="hidden lg:block overflow-x-auto p-3 xl:p-4">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Product</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Site</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Article Link</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Bridge Page</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Affiliate</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Geo</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Status</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Added By</th>
+                    <th className="hidden xl:table-cell px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">Modified By</th>
+                    <th className="px-2.5 xl:px-3.5 py-3 text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider text-right">Date</th>
+                  </tr>
+                </thead>
               <tbody className="divide-y divide-slate-50 dark:divide-slate-800/60">
                 {paginated.map((l) => {
                   const statusStyle = STATUS_STYLES[l.status] || STATUS_STYLES.REQUESTED;
@@ -937,7 +1198,7 @@ function LinksPageContent() {
                       className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/70 transition-colors group relative ${isNotificationMatch ? "bg-amber-50/30 dark:bg-amber-950/30 ring-1 ring-amber-400/40" : ""
                         }`}
                     >
-                      <td className="px-3 py-3.5 max-w-[240px]">
+                      <td className="px-2.5 xl:px-3 py-3.5 max-w-[190px] xl:max-w-[230px]">
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1.5">
                             <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 break-words block">{l.product.name}</span>
@@ -959,11 +1220,9 @@ function LinksPageContent() {
                           </span>
                         </div>
                       </td>
-                      {/* Fix 2: Site Name column */}
-                      <td className="px-3 py-3.5">
-                        <span className="text-[11px] font-bold text-[#3D4F61] dark:text-sky-200 bg-[#6D8196]/15 dark:bg-[#6D8196]/30 border border-[#6D8196]/30 dark:border-[#6D8196]/50 px-2 py-0.5 rounded-full">
-                          {l.product.site?.name || "-"}
-                        </span>
+                      {/* Site Short Badge (Full name on hover) */}
+                      <td className="px-2.5 xl:px-3 py-3.5 whitespace-nowrap">
+                        <SiteShortBadge siteName={l.product.site?.name} />
                       </td>
                       <td className="px-3 py-3.5">
                         {(() => {
@@ -1082,7 +1341,7 @@ function LinksPageContent() {
                             </td>
 
                             {/* GEO COLUMN */}
-                            <td className="px-3 py-3.5 min-w-[230px] max-w-[340px]">
+                            <td className="px-2.5 xl:px-3 py-3.5 min-w-[180px] max-w-[260px]">
                               {(() => {
                                 const geos = l.geos || [];
                                 if (geos.length === 0) {
@@ -1199,8 +1458,8 @@ function LinksPageContent() {
                         <span className={`text-[13px] font-medium ${l.addedBy?.name ? "text-slate-600 dark:text-slate-300" : "text-slate-400 dark:text-slate-500 italic"}`}>{l.addedBy?.name || "No Linker"}</span>
                       </td>
 
-                      {/* Modified By (fades on hover) */}
-                      <td className="px-3.5 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
+                      {/* Modified By (fades on hover, xl+) */}
+                      <td className="hidden xl:table-cell px-3.5 py-3.5 transition-opacity duration-200 lg:group-hover:opacity-0">
                         {l.updatedBy?.name ? (
                           <span className="text-[11px] font-semibold text-[#3D4F61] dark:text-sky-200 bg-[#6D8196]/10 dark:bg-[#6D8196]/25 px-2 py-0.5 rounded-md border border-[#6D8196]/20 dark:border-[#6D8196]/40">
                             {l.updatedBy.name}
@@ -1211,8 +1470,8 @@ function LinksPageContent() {
                       </td>
 
                       {/* Date & Hover Action Slider Pill (matching product table) */}
-                      <td className="px-3.5 py-3.5 relative whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 transition-opacity duration-200 lg:group-hover:opacity-0">
+                      <td className="px-2.5 xl:px-3.5 py-3.5 relative whitespace-nowrap text-right">
+                        <div className="flex items-center justify-end gap-1.5 transition-opacity duration-200 lg:group-hover:opacity-0">
                           <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
                             {new Date(l.addedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                           </span>
@@ -1308,7 +1567,8 @@ function LinksPageContent() {
               </tbody>
             </table>
             {renderPagination()}
-          </div>
+            </div>
+          </>
         )}
       </div>
       </>

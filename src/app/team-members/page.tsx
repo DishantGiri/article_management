@@ -1,167 +1,193 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
-  Users,
-  FileText,
-  Clock,
-  Calendar,
-  ChevronRight,
-  Mail,
-  Search,
+  AlertCircle,
   LayoutGrid,
-  List,
-  Award,
-  Zap,
-  TrendingUp,
-  ExternalLink,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  BarChart3,
+  PenLine,
+  RefreshCw,
+  SlidersHorizontal,
+  Table as TableIcon,
+  Users,
   X,
 } from "lucide-react";
 import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
 import SearchInput from "@/components/SearchInput";
 import SearchFilterBar, { FilterResetButton } from "@/components/SearchFilterBar";
-import { fuzzyMatchAny } from "@/lib/fuzzy";
+import {
+  TeamMemberCards,
+  TeamMemberTable,
+} from "@/components/team-members/TeamMemberViews";
+import {
+  computeTeamAnalyticsSummary,
+  filterAndSortTeamMembers,
+  formatTurnaroundTime,
+  getMemberTeamLeads,
+  type TeamMemberRecord,
+} from "@/lib/team-members-helpers";
 
-interface TeamMember {
-  id: string;
-  name: string;
-  email: string;
-  createdAt: string;
-  teamLead?: {
-    id: string;
-    name: string;
-  } | null;
-  teamLeads?: {
-    id: string;
-    name: string;
-  }[];
-  activeArticle?: {
-    id: string;
-    productName: string;
-    status: string;
-    startedAt: string | null;
-  } | null;
-  stats: {
-    totalArticles: number;
-    avgWritingTimeMin: number;
-    avgArticlesPerDay: number;
-    avgArticlesPerWeek: number;
+type ViewMode = "grid" | "list";
+
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+
+function getStorageKey(userId?: string | null) {
+  return `ams_team_members_view_mode_${userId || "default"}`;
+}
+
+function readViewMode(userId?: string | null): ViewMode {
+  if (typeof window === "undefined") return "grid";
+  try {
+    const val = window.localStorage.getItem(getStorageKey(userId));
+    if (val === "list" || val === "grid") return val;
+  } catch {
+    // Ignore storage errors
+  }
+  return "grid";
+}
+
+function writeViewMode(userId: string | null | undefined, mode: ViewMode) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(getStorageKey(userId), mode);
+    window.dispatchEvent(new Event("team-members-view-mode-change"));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function subscribeViewMode(cb: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", cb);
+  window.addEventListener("team-members-view-mode-change", cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener("team-members-view-mode-change", cb);
   };
-  recentArticles: Array<{
-    id: string;
-    productName: string;
-    completedAt: string;
-    writingTimeMin: number | null;
-  }>;
 }
 
 export default function TeamMembersPage() {
   const { data: session } = useSession();
   const router = useRouter();
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
-  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [members, setMembers] = useState<TeamMemberRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState<string>("articles_desc");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [teamLeads, setTeamLeads] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedTlId, setSelectedTlId] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
+  const viewMode = useSyncExternalStore(
+    subscribeViewMode,
+    () => readViewMode(session?.user?.id),
+    () => "grid" as ViewMode
+  );
+
+  const handleViewModeChange = useCallback(
+    (next: ViewMode) => {
+      writeViewMode(session?.user?.id, next);
+    },
+    [session?.user?.id]
+  );
+
+  const sessionUserId = session?.user?.id;
+  const sessionUserRole = session?.user?.role;
   const isAdminOrSuperAdmin =
-    session?.user?.role === "ADMIN" || session?.user?.role === "SUPER_ADMIN";
+    sessionUserRole === "ADMIN" || sessionUserRole === "SUPER_ADMIN";
 
-  const fetchTeamData = useCallback(() => {
-    if (!session?.user?.id) return;
+  const fetchTeamData = useCallback(
+    (signal?: AbortSignal) => {
+      if (!sessionUserId) return;
 
-    const uId = session.user.id;
-    const uRole = session.user.role;
+      if (
+        sessionUserRole !== "TEAM_LEAD" &&
+        sessionUserRole !== "ADMIN" &&
+        sessionUserRole !== "SUPER_ADMIN"
+      ) {
+        router.push("/");
+        return;
+      }
 
-    if (uRole !== "TEAM_LEAD" && uRole !== "ADMIN" && uRole !== "SUPER_ADMIN") {
-      router.push("/");
-      return;
-    }
+      const endpoint =
+        sessionUserRole === "ADMIN" || sessionUserRole === "SUPER_ADMIN"
+          ? "/api/team-members"
+          : `/api/team-members?userId=${sessionUserId}`;
 
+      fetch(endpoint, { signal, cache: "no-store" })
+        .then(async (r) => {
+          const data = await r.json();
+          if (!r.ok || data.error) {
+            throw new Error(data.error || "Failed to fetch team member statistics");
+          }
+          setError("");
+          setMembers(Array.isArray(data) ? data : []);
+        })
+        .catch((err) => {
+          if (err?.name === "AbortError") return;
+          setError(err?.message || "Failed to fetch team member statistics");
+        })
+        .finally(() => {
+          if (!signal?.aborted) setLoading(false);
+        });
+
+      if (sessionUserRole === "ADMIN" || sessionUserRole === "SUPER_ADMIN") {
+        fetch("/api/users", { signal, cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : []))
+          .then((data) => {
+            if (Array.isArray(data)) {
+              const tls = data
+                .filter((u: { role?: string }) => u.role === "TEAM_LEAD")
+                .map((u: { id: string; name: string }) => ({ id: u.id, name: u.name }));
+              setTeamLeads(tls);
+            }
+          })
+          .catch(() => {});
+      }
+    },
+    [sessionUserId, sessionUserRole, router]
+  );
+
+  const handleRetry = useCallback(() => {
     setLoading(true);
     setError("");
-
-    // For Admin / Super Admin, fetch all writers across all team leads; for TL, fetch assigned squad
-    const endpoint =
-      uRole === "ADMIN" || uRole === "SUPER_ADMIN"
-        ? "/api/team-members"
-        : `/api/team-members?userId=${uId}`;
-
-    fetch(endpoint)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.error) {
-          setError(data.error);
-        } else {
-          setMembers(data);
-        }
-      })
-      .catch(() => setError("Failed to fetch team member statistics"))
-      .finally(() => setLoading(false));
-
-    // If Admin/Super Admin, fetch list of team leads for filtering
-    if (uRole === "ADMIN" || uRole === "SUPER_ADMIN") {
-      fetch("/api/users")
-        .then((r) => r.json())
-        .then((data) => {
-          if (Array.isArray(data)) {
-            const tls = data
-              .filter((u: any) => u.role === "TEAM_LEAD")
-              .map((u: any) => ({ id: u.id, name: u.name }));
-            setTeamLeads(tls);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [session?.user?.id, session?.user?.role, router]);
-
-  useEffect(() => {
     fetchTeamData();
   }, [fetchTeamData]);
 
-  const formatWritingTime = (mins: number) => {
-    if (!mins || mins <= 0) return "N/A";
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return h > 0 ? `${h}h ${m > 0 ? `${m}m` : ""}` : `${m}m`;
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchTeamData(controller.signal);
+    return () => controller.abort();
+  }, [fetchTeamData]);
 
-  const getMemberTeamLeads = (m: TeamMember) => {
-    if (Array.isArray(m.teamLeads) && m.teamLeads.length > 0) return m.teamLeads;
-    return m.teamLead ? [m.teamLead] : [];
-  };
-
-  // List of all discoverable team leads
   const availableTeamLeads = useMemo(() => {
     const map = new Map<string, string>();
     teamLeads.forEach((tl) => map.set(tl.id, tl.name));
     members.forEach((m) => {
-      getMemberTeamLeads(m).forEach((tl) => {
-        map.set(tl.id, tl.name);
-      });
+      getMemberTeamLeads(m).forEach((tl) => map.set(tl.id, tl.name));
     });
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [teamLeads, members]);
 
-  // Selected Team Lead name if filtered
   const selectedTlName = useMemo(() => {
     if (selectedTlId === "all") return null;
-    const found = availableTeamLeads.find((tl) => String(tl.id) === selectedTlId);
-    return found ? found.name : null;
+    return availableTeamLeads.find((tl) => String(tl.id) === selectedTlId)?.name ?? null;
   }, [selectedTlId, availableTeamLeads]);
 
-  // Subset of members for aggregate KPI cards (scoped by Team Lead if selected)
+  // Cohort scoped by Team Lead (never paginated, never narrowed by directory search)
   const membersForMetrics = useMemo(() => {
     if (selectedTlId === "all") return members;
     return members.filter((m) =>
@@ -169,656 +195,536 @@ export default function TeamMembersPage() {
     );
   }, [members, selectedTlId]);
 
-  // Aggregate Metrics for Top Summary Bar
-  const aggregateMetrics = useMemo(() => {
-    if (membersForMetrics.length === 0) return { totalArticles: 0, avgSpeed: 0, topWriter: null, activeCount: 0 };
-    
-    const totalArticles = membersForMetrics.reduce((sum, m) => sum + m.stats.totalArticles, 0);
-    const writersWithSpeed = membersForMetrics.filter((m) => m.stats.avgWritingTimeMin > 0);
-    const totalSpeedSum = writersWithSpeed.reduce((sum, m) => sum + m.stats.avgWritingTimeMin, 0);
-    const avgSpeed = writersWithSpeed.length > 0 ? Math.round(totalSpeedSum / writersWithSpeed.length) : 0;
-    
-    const topWriter = [...membersForMetrics].sort((a, b) => b.stats.totalArticles - a.stats.totalArticles)[0] || null;
-    const activeCount = membersForMetrics.filter((m) => m.activeArticle).length;
+  const summary = useMemo(
+    () => computeTeamAnalyticsSummary(membersForMetrics),
+    [membersForMetrics]
+  );
 
-    return { totalArticles, avgSpeed, topWriter, activeCount };
-  }, [membersForMetrics]);
+  const filteredAndSortedMembers = useMemo(
+    () => filterAndSortTeamMembers(members, { searchTerm, selectedTlId, sortBy }),
+    [members, searchTerm, selectedTlId, sortBy]
+  );
 
-  // Filter and Sort Team Members
-  const filteredAndSortedMembers = useMemo(() => {
-    return members
-      .filter((m) => {
-        const memberTls = getMemberTeamLeads(m);
-        const matchesSearch =
-          !searchTerm.trim() ||
-          fuzzyMatchAny([m.name, m.email, ...memberTls.map((tl) => tl.name)], searchTerm);
+  const itemsPerPage = viewMode === "grid" ? 12 : 10;
+  const totalPages = Math.max(1, Math.ceil(filteredAndSortedMembers.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedMembers = useMemo(() => {
+    const start = (safePage - 1) * itemsPerPage;
+    return filteredAndSortedMembers.slice(start, start + itemsPerPage);
+  }, [filteredAndSortedMembers, safePage, itemsPerPage]);
 
-        const matchesTl =
-          selectedTlId === "all" ||
-          memberTls.some((tl) => String(tl.id) === selectedTlId);
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (selectedTlId !== "all") count++;
+    if (sortBy !== "articles_desc") count++;
+    return count;
+  }, [selectedTlId, sortBy]);
 
-        return matchesSearch && matchesTl;
-      })
-      .sort((a, b) => {
-        if (sortBy === "articles_desc") return b.stats.totalArticles - a.stats.totalArticles;
-        if (sortBy === "articles_asc") return a.stats.totalArticles - b.stats.totalArticles;
-        if (sortBy === "speed_fastest") {
-          const speedA = a.stats.avgWritingTimeMin || 9999;
-          const speedB = b.stats.avgWritingTimeMin || 9999;
-          return speedA - speedB;
-        }
-        if (sortBy === "daily_pace") return b.stats.avgArticlesPerDay - a.stats.avgArticlesPerDay;
-        if (sortBy === "name_asc") return a.name.localeCompare(b.name);
-        return 0;
-      });
-  }, [members, searchTerm, selectedTlId, sortBy]);
+  const hasSearchOrFilter = Boolean(searchTerm.trim()) || selectedTlId !== "all";
 
-  // Get Initials for Avatar
-  const getInitials = (name: string) => {
-    const parts = name.trim().split(" ");
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
-  };
+  const handleToggleExpand = useCallback((memberId: string) => {
+    setExpandedIds((prev) => ({ ...prev, [memberId]: !prev[memberId] }));
+  }, []);
 
-  // Avatar color generator based on name
-  const getAvatarGradient = (name: string) => {
-    const gradients = [
-      "from-indigo-600 to-violet-600",
-      "from-blue-600 to-cyan-600",
-      "from-emerald-600 to-teal-600",
-      "from-amber-600 to-orange-600",
-      "from-rose-600 to-pink-600",
-      "from-purple-600 to-indigo-600",
-    ];
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    return gradients[Math.abs(hash) % gradients.length];
-  };
+  const handleResetFilters = useCallback(() => {
+    setSearchTerm("");
+    setSelectedTlId("all");
+    setSortBy("articles_desc");
+    setCurrentPage(1);
+  }, []);
 
-  if (loading) {
+  const scopeLabel = isAdminOrSuperAdmin
+    ? selectedTlName
+      ? `Team Lead: ${selectedTlName}`
+      : "Company-wide"
+    : "Your squad";
+
+  if (loading && members.length === 0) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F5]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] dark:bg-slate-950">
         <LoadingScreen
-          message="Loading team performance dashboard..."
-          subtext="Aggregating writer analytics, writing speeds & article throughput"
+          message="Loading writer performance..."
+          subtext="Aggregating writer analytics, turnaround times & recent work"
           size="md"
         />
       </div>
     );
   }
 
-  if (error) {
+  if (error && members.length === 0) {
     return (
-      <div className="p-5 sm:p-8 max-w-lg mx-3 sm:mx-auto my-8 sm:my-20 text-center bg-white rounded-2xl border border-rose-200 shadow-sm">
-        <Users className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900">Unable to Load Team Analytics</h2>
-        <p className="text-xs text-slate-500 mt-1 mb-6">{error}</p>
+      <div className="p-5 sm:p-8 max-w-lg mx-3 sm:mx-auto my-8 sm:my-20 text-center bg-white dark:bg-slate-900 rounded-2xl border border-rose-200 dark:border-rose-900/60 shadow-sm space-y-3">
+        <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+        <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          Unable to load team analytics
+        </h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{error}</p>
         <button
-          onClick={() => fetchTeamData()}
-          className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition"
+          type="button"
+          onClick={handleRetry}
+          className="min-h-[40px] px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
         >
-          Retry Connection
+          <RefreshCw className="w-3.5 h-3.5" />
+          Retry
         </button>
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950/50 space-y-6 font-sans">
-      
-      {/* ─── HEADER SECTION ─── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#6D8196]/15 dark:bg-sky-500/15 border border-[#6D8196]/30 dark:border-sky-500/30 flex items-center justify-center text-[#3D4F61] dark:text-sky-300">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">Writer Performance & Team Analytics</h1>
-              <p className="text-xs text-[#737373] dark:text-slate-400 mt-0.5">
-                {isAdminOrSuperAdmin
-                  ? selectedTlName
-                    ? `Showing writing squad under Team Lead ${selectedTlName}.`
-                    : "Company-wide writing staff performance benchmarks, velocity, and article throughput."
-                  : "Analyze productivity metrics, track speed benchmarks, and monitor your writing team."}
-              </p>
-            </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto min-h-screen bg-[#F5F7FA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 space-y-5 pb-24 sm:pb-10">
+      {/* ─── Header ─────────────────────────────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+            <PenLine className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Writer performance
+            </h1>
+            <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+              Team analytics · {scopeLabel} · All time
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-850 border border-[#CBCBCB] dark:border-slate-700 shadow-2xs flex items-center gap-2 text-xs font-semibold text-[#4A4A4A] dark:text-slate-200">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{aggregateMetrics.activeCount} Currently Drafting</span>
-            <span className="text-slate-300 dark:text-slate-600">|</span>
-            <span>
-              {membersForMetrics.length}{" "}
-              {isAdminOrSuperAdmin && selectedTlId === "all" ? "Company Writers" : "Writers"}
+        <div className="inline-flex items-center gap-2 self-start sm:self-center px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+          <span>{summary.currentlyDraftingCount} Currently Drafting</span>
+        </div>
+      </div>
+
+      {/* ─── Summary Strip (One Bordered Surface, 4 Aligned Cells) ─ */}
+      <section
+        aria-label={`Team analytics summary (${scopeLabel}, All time)`}
+        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden"
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800 tabular-nums">
+          {/* Cell 1: Active writers */}
+          <div className="p-4 sm:p-5 border-r lg:border-r-0 border-slate-100 dark:border-slate-800">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              Active writers
+            </span>
+            <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+              {summary.activeWritersCount}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {scopeLabel} active roster
+            </p>
+          </div>
+
+          {/* Cell 2: Completed articles */}
+          <div className="p-4 sm:p-5">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              Completed articles
+            </span>
+            <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+              {summary.completedArticlesCount}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Completed &amp; approved (All time)
+            </p>
+          </div>
+
+          {/* Cell 3: Avg. turnaround */}
+          <div className="p-4 sm:p-5 border-r lg:border-r-0 border-slate-100 dark:border-slate-800">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              Avg. turnaround
+            </span>
+            <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+              {formatTurnaroundTime(summary.avgTurnaroundMin)}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {summary.completedArticlesCount === 0
+                ? "Unavailable until an article is completed"
+                : summary.avgTurnaroundMin === null
+                  ? "No timed articles yet"
+                  : `Across ${summary.timedArticlesCount} timed articles`}
+            </p>
+          </div>
+
+          {/* Cell 4: Top producer */}
+          <div className="p-4 sm:p-5">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              Top producer
+            </span>
+            {summary.topProducer.kind === "none" ? (
+              <>
+                <p className="text-lg font-bold text-slate-700 dark:text-slate-200 mt-1.5">
+                  None yet
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  No completions recorded
+                </p>
+              </>
+            ) : summary.topProducer.kind === "single" ? (
+              <>
+                <p
+                  title={summary.topProducer.member.name}
+                  className="text-lg font-bold text-slate-900 dark:text-white truncate mt-1.5"
+                >
+                  {summary.topProducer.member.name}
+                </p>
+                <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">
+                  {summary.topProducer.count} completed articles
+                </p>
+              </>
+            ) : (
+              <>
+                <p
+                  title={summary.topProducer.members.map((m) => m.name).join(", ")}
+                  className="text-lg font-bold text-slate-900 dark:text-white mt-1.5"
+                >
+                  {summary.topProducer.members.length} writers tied
+                </p>
+                <p
+                  className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold truncate mt-0.5"
+                  title={summary.topProducer.members.map((m) => m.name).join(", ")}
+                >
+                  {summary.topProducer.count} each:{" "}
+                  {summary.topProducer.members.map((m) => m.name).join(", ")}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+
+        {summary.completedArticlesCount === 0 && (
+          <div className="px-4 sm:px-5 py-2.5 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+            No articles have been completed in this reporting period yet. Active writers remain available for assignment below.
+          </div>
+        )}
+      </section>
+
+      {/* ─── Directory Toolbar ──────────────────────────────────── */}
+      <SearchFilterBar>
+        <div className="flex items-center justify-between gap-3 w-full lg:w-auto">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Writers
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+              {filteredAndSortedMembers.length}
             </span>
           </div>
-        </div>
-      </div>
 
-      {/* ─── AGGREGATE KPI CARDS ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Writers */}
-        <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 p-5 shadow-xs flex items-center justify-between transition-all hover:border-[#6D8196] dark:hover:border-sky-500/50 hover:shadow-sm">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#737373] dark:text-slate-400 uppercase tracking-wider block">Writing Staff</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{membersForMetrics.length}</span>
-              <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Active</span>
-            </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-400 font-medium">
-              {isAdminOrSuperAdmin
-                ? selectedTlName
-                  ? `Squad under ${selectedTlName}`
-                  : "Company-wide writing staff"
-                : "Assigned under your lead"}
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-800/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-            <Users className="w-5 h-5" />
+          {/* Cards / Table Segmented Switch */}
+          <div
+            role="group"
+            aria-label="Writer directory view"
+            className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+          >
+            {(["grid", "list"] as const).map((mode) => {
+              const active = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleViewModeChange(mode)}
+                  className={`relative min-h-[34px] px-3 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    active
+                      ? "text-white"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="team-members-view-pill"
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.16,
+                        ease: EASE_OUT,
+                      }}
+                      className="absolute inset-0 rounded-lg bg-indigo-600 shadow-2xs"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    {mode === "grid" ? (
+                      <>
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span>Cards</span>
+                      </>
+                    ) : (
+                      <>
+                        <TableIcon className="w-3.5 h-3.5" />
+                        <span>Table</span>
+                      </>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Total Completed Articles */}
-        <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 p-5 shadow-xs flex items-center justify-between transition-all hover:border-[#6D8196] dark:hover:border-sky-500/50 hover:shadow-sm">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#737373] dark:text-slate-400 uppercase tracking-wider block">Total Articles</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{aggregateMetrics.totalArticles}</span>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Completed</span>
-            </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-400 font-medium">Delivered to editorial review</p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-800/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-        </div>
+        {/* Search + Mobile Filters Button */}
+        <div className="flex items-center gap-2 w-full lg:flex-1 lg:max-w-md">
+          <SearchInput
+            value={searchTerm}
+            onChange={(val) => {
+              setSearchTerm(val);
+              setCurrentPage(1);
+            }}
+            placeholder="Search by writer, email or team lead..."
+            className="flex-1"
+            inputClassName="w-full h-11 sm:h-9 pl-9 pr-8 text-[16px] sm:text-xs font-medium bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 rounded-xl text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition"
+          />
 
-        {/* Average Writing Speed */}
-        <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 p-5 shadow-xs flex items-center justify-between transition-all hover:border-[#6D8196] dark:hover:border-sky-500/50 hover:shadow-sm">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#737373] dark:text-slate-400 uppercase tracking-wider block">Team Avg Speed</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-                {formatWritingTime(aggregateMetrics.avgSpeed)}
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen(true)}
+            className="sm:hidden min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Filters</span>
+            {activeFiltersCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                {activeFiltersCount}
               </span>
-              <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">Per Article</span>
-            </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-400 font-medium">
-              {isAdminOrSuperAdmin && selectedTlId === "all"
-                ? "Company benchmark pace"
-                : "Stopwatch benchmark pace"}
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-800/50 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-            <Clock className="w-5 h-5" />
-          </div>
+            )}
+          </button>
         </div>
 
-        {/* Top Performer */}
-        <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 p-5 shadow-xs flex items-center justify-between transition-all hover:border-[#6D8196] dark:hover:border-sky-500/50 hover:shadow-sm">
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#737373] dark:text-slate-400 uppercase tracking-wider block">Top Producer</span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100 truncate max-w-[130px]" title={aggregateMetrics.topWriter?.name}>
-                {aggregateMetrics.topWriter?.name || "N/A"}
-              </span>
-              <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                {aggregateMetrics.topWriter ? `${aggregateMetrics.topWriter.stats.totalArticles} Arts` : ""}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-400 font-medium">
-              {isAdminOrSuperAdmin && selectedTlId === "all"
-                ? "Company #1 top volume"
-                : "Highest completed volume"}
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/50 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-            <Award className="w-5 h-5" />
-          </div>
-        </div>
-      </div>
-
-      {/* ─── SEARCH & FILTER TOOLBAR ─── */}
-      <SearchFilterBar>
-        {/* Search */}
-        <SearchInput
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder={
-            isAdminOrSuperAdmin
-              ? "Search writers, team leads, emails..."
-              : "Search writers by name or email..."
-          }
-          className="w-full lg:flex-1 lg:max-w-sm"
-        />
-
-        {/* Filters, Sort & View Mode */}
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-between lg:justify-end">
-          {/* Team Lead Filter (for Admin / Super Admin) */}
+        {/* Desktop & Tablet Filters */}
+        <div className="hidden sm:flex flex-wrap items-center gap-2">
           {isAdminOrSuperAdmin && (
             <CustomSelect
               value={selectedTlId}
-              onChange={(val) => setSelectedTlId(val)}
+              onChange={(val) => {
+                setSelectedTlId(val);
+                setCurrentPage(1);
+              }}
               options={[
-                { value: "all", label: "All Team Leads" },
+                { value: "all", label: "All team leads" },
                 ...availableTeamLeads.map((tl) => ({
                   value: String(tl.id),
-                  label: `TL: ${tl.name}`,
+                  label: tl.name,
                 })),
               ]}
-              className="w-full min-[420px]:w-44 shrink-0"
+              searchable={availableTeamLeads.length > 5}
+              searchPlaceholder="Search team lead..."
+              className="w-44 shrink-0"
               portal={true}
             />
           )}
 
-          {/* Sort */}
           <CustomSelect
             value={sortBy}
-            onChange={(val) => setSortBy(val)}
+            onChange={(val) => {
+              setSortBy(val);
+              setCurrentPage(1);
+            }}
             highlightActive={false}
             options={[
-              { value: "articles_desc", label: "Sort: Most Articles" },
-              { value: "speed_fastest", label: "Sort: Fastest Speed" },
-              { value: "daily_pace", label: "Sort: Daily Velocity" },
-              { value: "name_asc", label: "Sort: Name (A-Z)" },
+              { value: "articles_desc", label: "Most articles" },
+              { value: "articles_asc", label: "Fewest articles" },
+              { value: "speed_fastest", label: "Fastest turnaround" },
+              { value: "daily_pace", label: "Per active day" },
+              { value: "weekly_pace", label: "Per week" },
+              { value: "name_asc", label: "Name (A–Z)" },
+              { value: "joined_desc", label: "Newest joined" },
             ]}
-            className="w-full min-[420px]:w-44 shrink-0"
+            className="w-44 shrink-0"
             portal={true}
           />
 
-          {(searchTerm || selectedTlId !== "all") && (
-            <FilterResetButton
-              onClick={() => {
-                setSearchTerm("");
-                setSelectedTlId("all");
-              }}
-            />
-          )}
-
-          {/* View Mode Toggle */}
-          <div className="h-9 flex items-center bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70 shrink-0">
-            <button
-              onClick={() => setViewMode("grid")}
-              className={`h-7 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
-                viewMode === "grid"
-                  ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
-                  : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-              }`}
-              title="Grid Cards"
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className={`h-7 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
-                viewMode === "list"
-                  ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs"
-                  : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-              }`}
-              title="Table View"
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
+          {hasSearchOrFilter && <FilterResetButton onClick={handleResetFilters} />}
         </div>
       </SearchFilterBar>
 
-      {/* ─── CONTENT (GRID or LIST) ─── */}
-      {filteredAndSortedMembers.length === 0 ? (
-        <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 p-12 text-center shadow-xs">
-          <Users className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">No team members found</h3>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-sm mx-auto">
-            {searchTerm || selectedTlId !== "all"
-              ? "Try adjusting your search criteria or team lead filter."
-              : "No writers have been assigned to your team yet."}
-          </p>
-          {(searchTerm || selectedTlId !== "all") && (
-            <button
-              onClick={() => {
-                setSearchTerm("");
-                setSelectedTlId("all");
-              }}
-              className="mt-4 px-4 py-2 bg-slate-900 dark:bg-slate-700 text-white rounded-xl text-xs font-bold hover:bg-slate-800 dark:hover:bg-slate-600 transition cursor-pointer"
+      {/* Mobile Filters Bottom Sheet */}
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <div className="sm:hidden fixed inset-0 z-[105] flex flex-col justify-end">
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+              onClick={() => setMobileFiltersOpen(false)}
+              className="fixed inset-0 bg-slate-950/50"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filter and sort writers"
+              initial={prefersReducedMotion ? false : { y: "100%" }}
+              animate={{ y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: EASE_OUT }}
+              className="relative z-10 bg-white dark:bg-slate-900 rounded-t-2xl border-t border-slate-200 dark:border-slate-800 p-4 space-y-3 pb-[calc(1rem+env(safe-area-inset-bottom))]"
             >
-              Reset Filters
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                  Filters &amp; Sort
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  aria-label="Close filters"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {isAdminOrSuperAdmin && (
+                  <CustomSelect
+                    value={selectedTlId}
+                    onChange={(val) => {
+                      setSelectedTlId(val);
+                      setCurrentPage(1);
+                    }}
+                    options={[
+                      { value: "all", label: "All team leads" },
+                      ...availableTeamLeads.map((tl) => ({
+                        value: String(tl.id),
+                        label: tl.name,
+                      })),
+                    ]}
+                    className="w-full"
+                  />
+                )}
+                <CustomSelect
+                  value={sortBy}
+                  onChange={(val) => {
+                    setSortBy(val);
+                    setCurrentPage(1);
+                  }}
+                  highlightActive={false}
+                  options={[
+                    { value: "articles_desc", label: "Most articles" },
+                    { value: "articles_asc", label: "Fewest articles" },
+                    { value: "speed_fastest", label: "Fastest turnaround" },
+                    { value: "daily_pace", label: "Per active day" },
+                    { value: "weekly_pace", label: "Per week" },
+                    { value: "name_asc", label: "Name (A–Z)" },
+                    { value: "joined_desc", label: "Newest joined" },
+                  ]}
+                  className="w-full"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="flex-1 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  className="flex-1 min-h-[44px] rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                >
+                  Apply ({filteredAndSortedMembers.length})
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ─── Directory Body (Cards or Table) ────────────────────── */}
+      {filteredAndSortedMembers.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-12 text-center shadow-2xs space-y-3">
+          <Users className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            {hasSearchOrFilter
+              ? "No writers match these filters"
+              : "No active writers in this team"}
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+            {hasSearchOrFilter
+              ? "Try clearing your search or selecting a different team lead."
+              : "No writers have been assigned to this scope yet."}
+          </p>
+          {hasSearchOrFilter && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="min-h-[38px] px-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
+            >
+              Clear filters
             </button>
           )}
         </div>
-      ) : viewMode === "grid" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {filteredAndSortedMembers.map((member, idx) => {
-            const isTopProducer = idx === 0 && sortBy === "articles_desc" && member.stats.totalArticles > 0;
-            const isFastest = member.stats.avgWritingTimeMin > 0 && member.stats.avgWritingTimeMin < 120;
+      ) : (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={viewMode}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.18,
+              ease: EASE_OUT,
+            }}
+          >
+            {viewMode === "grid" ? (
+              <TeamMemberCards
+                members={paginatedMembers}
+                cohortMaxArticles={summary.cohortMaxArticles}
+                sortBy={sortBy}
+                onSortChange={(s) => {
+                  setSortBy(s);
+                  setCurrentPage(1);
+                }}
+                expandedIds={expandedIds}
+                onToggleExpand={handleToggleExpand}
+                isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+              />
+            ) : (
+              <TeamMemberTable
+                members={paginatedMembers}
+                cohortMaxArticles={summary.cohortMaxArticles}
+                sortBy={sortBy}
+                onSortChange={(s) => {
+                  setSortBy(s);
+                  setCurrentPage(1);
+                }}
+                expandedIds={expandedIds}
+                onToggleExpand={handleToggleExpand}
+                isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+              />
+            )}
 
-            return (
-              <div
-                key={member.id}
-                className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 hover:border-[#6D8196] dark:hover:border-sky-500/50 shadow-xs hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col group"
-              >
-                {/* Member Header - with dark mode gradient and border */}
-                <div className="p-5 border-b border-slate-100 dark:border-slate-700/60 bg-linear-to-b from-slate-50/50 to-white dark:from-slate-800 dark:to-slate-850">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div
-                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${getAvatarGradient(
-                          member.name
-                        )} text-white flex items-center justify-center text-sm font-extrabold shadow-sm shrink-0 tracking-wider`}
-                      >
-                        {getInitials(member.name)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-indigo-600 dark:group-hover:text-sky-400 transition-colors">
-                            {member.name}
-                          </h3>
-                          {isTopProducer && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-zinc-950 text-white dark:bg-[#1C222B] dark:text-[#F3F5F7] dark:border dark:border-[#2A313B] shrink-0">
-                              #1 Top
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                          <a
-                            href={`mailto:${member.email}`}
-                            className="text-xs text-slate-400 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium truncate flex items-center gap-1 transition-colors"
-                          >
-                            <Mail className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{member.email}</span>
-                          </a>
-                          {getMemberTeamLeads(member).map((tl) => (
-                            <span
-                              key={tl.id}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#6D8196]/10 text-[#3D4F61] dark:bg-sky-500/15 dark:text-sky-300 border border-[#6D8196]/20 dark:border-sky-500/30 shrink-0"
-                            >
-                              <ShieldCheck className="w-3 h-3 text-[#6D8196] dark:text-sky-400" />
-                              TL: {tl.name}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Active Drafting Status Badge */}
-                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
-                    {member.activeArticle ? (
-                      <div
-                        onClick={() => router.push(`/articles/${member.activeArticle?.id}`)}
-                        className="w-full flex items-center justify-between p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 cursor-pointer hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 transition-all shadow-2xs"
-                        title="Click to inspect live drafted article"
-                      >
-                        <div className="flex items-center gap-2 min-w-0 pr-2">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
-                          <span className="text-[11px] font-bold truncate">
-                            Drafting: {member.activeArticle.productName}
-                          </span>
-                        </div>
-                        <ChevronRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      </div>
-                    ) : (
-                      <div className="w-full flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-700/60 text-slate-500 dark:text-slate-400 text-[11px] font-medium">
-                        <span className="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
-                        <span>Available for next article assignment</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 4-Stat Metric Grid */}
-                <div className="p-4 grid grid-cols-2 gap-2.5 bg-[#FAF9F5]/40 dark:bg-slate-900/40 border-b border-slate-100 dark:border-slate-700/60">
-                  {/* Total Articles */}
-                  <div className="p-3 bg-white dark:bg-slate-800/90 rounded-xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-slate-400">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Articles</span>
-                      <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    </div>
-                    <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
-                      {member.stats.totalArticles}
-                    </p>
-                    <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold block">Completed</span>
-                  </div>
-
-                  {/* Avg Speed */}
-                  <div className="p-3 bg-white dark:bg-slate-800/90 rounded-xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-slate-400">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Avg Speed</span>
-                      <Clock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <p className="text-xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight truncate">
-                      {formatWritingTime(member.stats.avgWritingTimeMin)}
-                    </p>
-                    <span
-                      className={`text-[10px] font-semibold block ${
-                        isFastest ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"
-                      }`}
-                    >
-                      {isFastest ? "Fast pace" : "Turnaround"}
-                    </span>
-                  </div>
-
-                  {/* Daily Pace */}
-                  <div className="p-3 bg-white dark:bg-slate-800/90 rounded-xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-slate-400">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Daily Pace</span>
-                      <TrendingUp className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                    </div>
-                    <p className="text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
-                      {member.stats.avgArticlesPerDay}
-                    </p>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium block">arts / active day</span>
-                  </div>
-
-                  {/* Weekly Pace */}
-                  <div className="p-3 bg-white dark:bg-slate-800/90 rounded-xl border border-slate-200/70 dark:border-slate-700/70 shadow-2xs space-y-1">
-                    <div className="flex items-center justify-between text-slate-400">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">Weekly Pace</span>
-                      <Zap className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                    </div>
-                    <p className="text-lg font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
-                      {member.stats.avgArticlesPerWeek}
-                    </p>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-400 font-medium block">arts / week</span>
-                  </div>
-                </div>
-
-                {/* Recent Articles Activity */}
-                <div className="p-5 flex-1 bg-white dark:bg-slate-850 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-[#6D8196] dark:text-sky-400" />
-                      Recent Completed Work ({member.recentArticles.length})
-                    </h4>
-                  </div>
-
-                  {member.recentArticles.length === 0 ? (
-                    <div className="py-8 text-center bg-slate-50/60 dark:bg-slate-900/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
-                      <p className="text-xs text-slate-400 dark:text-slate-500 italic">No completed articles yet</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {member.recentArticles.map((article) => (
-                        <div
-                          key={article.id}
-                          onClick={() => router.push(`/articles/${article.id}`)}
-                          className="group/item flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-750/70 transition-all cursor-pointer border border-transparent hover:border-slate-200/80 dark:hover:border-slate-700"
-                        >
-                          <div className="min-w-0 pr-3">
-                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 group-hover/item:text-indigo-600 dark:group-hover/item:text-sky-400 truncate transition-colors">
-                              {article.productName}
-                            </p>
-                            <p className="text-[11px] text-slate-400 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-1">
-                              <Calendar className="w-3 h-3 text-slate-400 dark:text-slate-500" />
-                              <span>{new Date(article.completedAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {article.writingTimeMin && (
-                              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-750 px-2 py-0.5 rounded-lg border border-slate-200/60 dark:border-slate-700 flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-slate-400 dark:text-slate-400" />
-                                {formatWritingTime(article.writingTimeMin)}
-                              </span>
-                            )}
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-500 group-hover/item:text-indigo-600 dark:group-hover/item:text-sky-400 group-hover/item:translate-x-0.5 transition-all" />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Card Footer */}
-                <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-900/80 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  <span>
-                    Joined {new Date(member.createdAt).toLocaleDateString([], { month: 'short', year: 'numeric' })}
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-5 py-3 px-2 border-t border-slate-200 dark:border-slate-800 text-xs">
+                <p className="font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  Showing {(safePage - 1) * itemsPerPage + 1}–
+                  {Math.min(safePage * itemsPerPage, filteredAndSortedMembers.length)} of{" "}
+                  {filteredAndSortedMembers.length} writers
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <span className="px-2 font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                    Page {safePage} of {totalPages}
                   </span>
                   <button
-                    onClick={() => router.push(`/articles?search=${encodeURIComponent(member.name)}`)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#6D8196] hover:text-[#3D4F61] dark:text-sky-400 dark:hover:text-sky-300 transition cursor-pointer"
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold disabled:opacity-40 cursor-pointer"
                   >
-                    <span>View All Articles</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    Next
                   </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      ) : (
-        /* ─── LIST / TABLE VIEW ─── */
-        <div className="bg-white dark:bg-slate-850 rounded-2xl border border-[#CBCBCB]/70 dark:border-slate-700/70 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto scroll-smooth">
-            <table className="w-full divide-y divide-slate-100 dark:divide-slate-700/60 min-w-[850px]">
-              <thead className="bg-[#FAF9F5] dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-700">
-                <tr>
-                  <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Team Member
-                  </th>
-                  {isAdminOrSuperAdmin && (
-                    <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                      Team Lead
-                    </th>
-                  )}
-                  <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Current Activity
-                  </th>
-                  <th scope="col" className="px-6 py-3.5 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Total Articles
-                  </th>
-                  <th scope="col" className="px-6 py-3.5 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Avg Speed
-                  </th>
-                  <th scope="col" className="px-6 py-3.5 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Velocity (Day / Wk)
-                  </th>
-                  <th scope="col" className="px-6 py-3.5 text-left text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Joined Date
-                  </th>
-                  <th scope="col" className="px-6 py-3.5 text-right text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white dark:bg-slate-850 divide-y divide-slate-100 dark:divide-slate-700/60">
-                {filteredAndSortedMembers.map((member) => (
-                  <tr key={member.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-750/70 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getAvatarGradient(
-                            member.name
-                          )} text-white flex items-center justify-center text-xs font-extrabold shadow-2xs shrink-0`}
-                        >
-                          {getInitials(member.name)}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{member.name}</div>
-                          <div className="text-[11px] text-slate-400 dark:text-slate-400 font-medium">{member.email}</div>
-                        </div>
-                      </div>
-                    </td>
-
-                    {isAdminOrSuperAdmin && (
-                      <td className="px-6 py-4">
-                        {getMemberTeamLeads(member).length > 0 ? (
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {getMemberTeamLeads(member).map((tl) => (
-                              <span
-                                key={tl.id}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#6D8196]/10 text-[#3D4F61] dark:bg-sky-500/15 dark:text-sky-300 border border-[#6D8196]/20 dark:border-sky-500/30 whitespace-nowrap"
-                              >
-                                <ShieldCheck className="w-3.5 h-3.5 text-[#6D8196] dark:text-sky-400" />
-                                {tl.name}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-400 dark:text-slate-500 font-medium italic">Unassigned</span>
-                        )}
-                      </td>
-                    )}
-
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {member.activeArticle ? (
-                        <span
-                          onClick={() => router.push(`/articles/${member.activeArticle?.id}`)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          <span className="truncate max-w-[140px]">{member.activeArticle.productName}</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-750 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
-                          <span>Available</span>
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold border border-emerald-200/60 dark:border-emerald-800/60">
-                        {member.stats.totalArticles}
-                      </span>
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-750 px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-slate-700">
-                        <Clock className="w-3 h-3 text-slate-400" />
-                        {formatWritingTime(member.stats.avgWritingTimeMin)}
-                      </span>
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap text-center text-xs text-slate-600 dark:text-slate-300 font-semibold">
-                      <span>{member.stats.avgArticlesPerDay} / day</span>
-                      <span className="text-slate-300 dark:text-slate-600 mx-1.5">·</span>
-                      <span className="text-slate-500 dark:text-slate-400">{member.stats.avgArticlesPerWeek} / wk</span>
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 font-medium">
-                      {new Date(member.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <button
-                        onClick={() => router.push(`/articles?search=${encodeURIComponent(member.name)}`)}
-                        className="p-1.5 text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
-                        title="View member articles"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
       )}
     </div>
   );

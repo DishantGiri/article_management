@@ -1,1226 +1,643 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
 import {
-  Download,
-  Copy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
+import {
   Calendar as CalendarIcon,
-  FileText,
-  CheckCircle2,
-  Clock,
-  TrendingUp,
-  Link2,
-  ExternalLink,
-  ShieldCheck,
-  AlertTriangle,
-  RefreshCw,
-  PlusCircle,
-  Wrench,
-  Package,
-  Layers,
   Check,
-  ChevronRight,
-  Filter,
+  Copy,
+  Download,
+  FileText,
+  PenLine,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { toast } from "react-hot-toast";
-import LoadingScreen from "@/components/LoadingScreen";
 import CustomSelect from "@/components/CustomSelect";
 import DateRangePicker from "@/components/DateRangePicker";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import ReportRichEditor, {
+  type ReportEditorStatus,
+} from "@/components/reports/ReportRichEditor";
+import WorkReportDashboard from "@/components/reports/WorkReportDashboard";
+import {
+  buildCanonicalReportDocument,
+  buildReportScopeKey,
+  buildVerifiedWorkCsv,
+  computePresetRangeNpt,
+  formatNptYMD,
+  formatPeriodLabel,
+  htmlToPlainTextWithLinks,
+  type CanonicalReportDocument,
+  type ReportPreset,
+} from "@/lib/work-report-builder";
 
-const ChartPieInteractive = dynamic(
-  () => import("@/components/ChartPieInteractive").then((m) => m.ChartPieInteractive),
-  { ssr: false, loading: () => <div className="h-[320px] rounded-2xl bg-slate-100/70 dark:bg-zinc-900 animate-pulse" /> }
-);
-const ChartLineLabelCustom = dynamic(
-  () => import("@/components/ChartLineLabelCustom").then((m) => m.ChartLineLabelCustom),
-  { ssr: false, loading: () => <div className="h-[320px] rounded-2xl bg-slate-100/70 dark:bg-zinc-900 animate-pulse" /> }
-);
+interface StoredScopeDraft {
+  reportPayload: any;
+  canonicalDoc: CanonicalReportDocument;
+  editedHtml: string;
+  isEdited: boolean;
+}
 
-export default function ReportsPage() {
-  const [reportData, setReportData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [copied, setCopied] = useState(false);
+function ReportsPageContent() {
+  const { data: session } = useSession();
+  const searchParams = useSearchParams();
 
-  // Date range filters
-  const [preset, setPreset] = useState<"today" | "yesterday" | "this_week" | "this_month" | "all">("this_month");
-  const [startDate, setStartDate] = useState<string>("");
-  const [endDate, setEndDate] = useState<string>("");
+  const viewerId = String(session?.user?.id || "");
+  const viewerRole = String(session?.user?.role || "WRITER").toUpperCase();
+  const viewerName = session?.user?.name || "User";
+  const canInspectOthers =
+    viewerRole === "SUPER_ADMIN" || viewerRole === "ADMIN";
 
-  // For Admin / Super Admin to view other users (TL/Writer/Linker cannot change target user)
-  const [selectedUserId, setSelectedUserId] = useState<string>("");
-
-  // Helper to format date YYYY-MM-DD in local time
-  const formatYMD = (d: Date) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
-
-  // Initialize date range based on preset
-  const applyPreset = useCallback((p: "today" | "yesterday" | "this_week" | "this_month" | "all") => {
-    setPreset(p);
-    const now = new Date();
-    if (p === "today") {
-      const todayStr = formatYMD(now);
-      setStartDate(todayStr);
-      setEndDate(todayStr);
-    } else if (p === "yesterday") {
-      const yesterday = new Date(now);
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yStr = formatYMD(yesterday);
-      setStartDate(yStr);
-      setEndDate(yStr);
-    } else if (p === "this_week") {
-      const day = now.getDay();
-      const diffToMonday = now.getDate() - day + (day === 0 ? -6 : 1);
-      const monday = new Date(now.setDate(diffToMonday));
-      setStartDate(formatYMD(monday));
-      setEndDate(formatYMD(new Date()));
-    } else if (p === "this_month") {
-      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      setStartDate(formatYMD(firstDay));
-      setEndDate(formatYMD(now));
-    } else if (p === "all") {
-      setStartDate("");
-      setEndDate("");
+  // Initial state: Today selected (or valid authorized deep-link)
+  const initialRange = useMemo(() => {
+    const paramStart = searchParams.get("startDate") || "";
+    const paramEnd = searchParams.get("endDate") || "";
+    if (paramStart || paramEnd) {
+      return {
+        preset: "custom" as ReportPreset,
+        startDate: paramStart,
+        endDate: paramEnd,
+      };
     }
-  }, []);
+    const todayRange = computePresetRangeNpt("today");
+    return {
+      preset: "today" as ReportPreset,
+      startDate: todayRange.startDate,
+      endDate: todayRange.endDate,
+    };
+  }, [searchParams]);
 
-  // Fetch report data
-  const fetchReport = useCallback(
-    async (start?: string, end?: string, uId?: string) => {
-      setGenerating(true);
-      try {
-        const params = new URLSearchParams();
-        if (start) params.set("startDate", start);
-        if (end) params.set("endDate", end);
-        if (uId) params.set("userId", uId);
-        if (!uId && typeof window !== "undefined") {
-          const activeRole = localStorage.getItem("active_workspace_role");
-          if (activeRole) params.set("role", activeRole);
-        }
-
-        const res = await fetch(`/api/reports?${params.toString()}`);
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.error || "Failed to load report");
-        }
-        const data = await res.json();
-        setReportData(data);
-        if (!selectedUserId && data.targetUser?.id) {
-          setSelectedUserId(String(data.targetUser.id));
-        }
-      } catch (err: any) {
-        console.error(err);
-        toast.error(err.message || "Failed to generate report");
-      } finally {
-        setLoading(false);
-        setGenerating(false);
-      }
-    },
-    [selectedUserId]
+  const [preset, setPreset] = useState<ReportPreset>(initialRange.preset);
+  const [startDate, setStartDate] = useState<string>(initialRange.startDate);
+  const [endDate, setEndDate] = useState<string>(initialRange.endDate);
+  const [customDraftStart, setCustomDraftStart] = useState<string>(
+    initialRange.startDate
+  );
+  const [customDraftEnd, setCustomDraftEnd] = useState<string>(
+    initialRange.endDate
+  );
+  const [showCustomRow, setShowCustomRow] = useState(
+    initialRange.preset === "custom"
   );
 
-  // Initial load: this month
+  const deepUser = searchParams.get("userId");
+  const [selectedUserIdOverride, setSelectedUserIdOverride] = useState<string>("");
+  const selectedUserId =
+    selectedUserIdOverride || (canInspectOthers && deepUser ? deepUser : viewerId);
+
+  const [selectableUsers, setSelectableUsers] = useState<
+    Array<{ id: string; name: string; role?: string | null }>
+  >([]);
+
+  // Activity dashboard collapsed by default
+  const [dashboardOpen, setDashboardOpen] = useState(false);
+
+  // Per-tab in-memory drafts keyed by full scopeKey
+  const draftsRef = useRef<Map<string, StoredScopeDraft>>(new Map());
+  const activeRequestIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const [editorStatus, setEditorStatus] = useState<ReportEditorStatus>("ready");
+  const [reportPayload, setReportPayload] = useState<any>(null);
+  const [canonicalDoc, setCanonicalDoc] =
+    useState<CanonicalReportDocument | null>(null);
+  const [editorHtml, setEditorHtml] = useState<string>("");
+  const [errorMessage, setErrorMessage] = useState<string>("");
+  const [copied, setCopied] = useState(false);
+  const [confirmReplaceOpen, setConfirmReplaceOpen] = useState(false);
+
+  // Load inspectable user list for Admins only (lightweight directory lookup, no auto report generation)
   useEffect(() => {
-    const now = new Date();
-    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startStr = formatYMD(firstDay);
-    const endStr = formatYMD(now);
-    setStartDate(startStr);
-    setEndDate(endStr);
-    fetchReport(startStr, endStr);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!canInspectOthers || !viewerId) return;
+    let active = true;
+    fetch("/api/users", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (!active || !Array.isArray(data)) return;
+        setSelectableUsers(
+          data
+            .filter((u: any) => !u.hasLeftCompany)
+            .map((u: any) => ({
+              id: String(u.id),
+              name: u.name,
+              role: u.role,
+            }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [canInspectOthers, viewerId]);
 
-  const handleGenerate = () => {
-    const todayStr = formatYMD(new Date());
-    let validStart = startDate;
-    let validEnd = endDate;
-    if (validStart && validStart > todayStr) {
-      validStart = todayStr;
-      setStartDate(todayStr);
+  // Clear in-tab drafts on sign-out
+  useEffect(() => {
+    if (!viewerId) {
+      draftsRef.current.clear();
     }
-    if (validEnd && validEnd > todayStr) {
-      validEnd = todayStr;
-      setEndDate(todayStr);
-    }
-    fetchReport(validStart, validEnd, selectedUserId);
-  };
+  }, [viewerId]);
 
-  if (loading || !reportData) {
-    return (
-      <div className="flex justify-center items-center min-h-[75vh]">
-        <LoadingScreen
-          message="Loading your work report..."
-          subtext="Gathering verified articles, links, and operational logs"
-          size="lg"
-        />
-      </div>
+  // Day-rollover check for "Today" preset without relabeling existing edited drafts
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      if (preset !== "today") return;
+      const latestToday = formatNptYMD(new Date());
+      if (startDate !== latestToday || endDate !== latestToday) {
+        setStartDate(latestToday);
+        setEndDate(latestToday);
+      }
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, [preset, startDate, endDate]);
+
+  const effectiveTargetUser = useMemo(() => {
+    if (!canInspectOthers || !selectedUserId || selectedUserId === viewerId) {
+      return { id: viewerId, name: viewerName, role: viewerRole };
+    }
+    const found = selectableUsers.find(
+      (u) => String(u.id) === String(selectedUserId)
     );
-  }
+    return found
+      ? { id: found.id, name: found.name, role: found.role || "WRITER" }
+      : { id: viewerId, name: viewerName, role: viewerRole };
+  }, [canInspectOthers, selectedUserId, viewerId, viewerName, viewerRole, selectableUsers]);
 
-  const caller = reportData.caller;
-  const targetUser = reportData.targetUser;
-  const reports = reportData.reportData;
-  const selectableUsers = reportData.selectableUsers || [];
+  const scopeKey = useMemo(
+    () =>
+      buildReportScopeKey({
+        viewerId,
+        targetUserId: effectiveTargetUser.id,
+        targetRole: effectiveTargetUser.role || "WRITER",
+        preset,
+        startDate,
+        endDate,
+        timezone: "Asia/Kathmandu",
+      }),
+    [viewerId, effectiveTargetUser, preset, startDate, endDate]
+  );
 
-  // Determine active view mode based on target user role
-  const targetRole = (targetUser?.role || "WRITER").toUpperCase();
-  const isWriter = targetRole === "WRITER";
-  const isTeamLead = targetRole === "TEAM_LEAD";
-  const isLinker = targetRole === "LINKER";
-  const isProductResearcher = targetRole === "PRODUCT_RESEARCHER";
-  const isAdminTarget = targetRole === "ADMIN" || targetRole === "SUPER_ADMIN";
+  const periodLabel = useMemo(
+    () => formatPeriodLabel(startDate, endDate),
+    [startDate, endDate]
+  );
 
-  // ─────────────────────────────────────────────
-  // COPY FORMATTED WORK REPORT TO CLIPBOARD
-  // ─────────────────────────────────────────────
-  const handleCopyReport = () => {
-    const periodLabel =
-      startDate && endDate
-        ? `${startDate} to ${endDate}`
-        : startDate
-          ? `From ${startDate}`
-          : endDate
-            ? `Until ${endDate}`
-            : "All Time";
+  // Warn before reload/navigation when any edited draft exists in tab memory
+  const hasAnyUnsavedEdit = editorStatus === "edited";
+  useEffect(() => {
+    if (!hasAnyUnsavedEdit) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasAnyUnsavedEdit]);
 
-    let text = `Work Report - ${targetUser?.name || "User"} (${(targetRole || "USER").replace("_", " ")})\nPeriod: ${periodLabel}\n\n`;
-
-    if (isWriter || (isAdminTarget && (reports.writer?.newArticles.length > 0 || reports.writer?.updates.length > 0 || reports.writer?.fixes.length > 0))) {
-      text += `NEW ARTICLES (${reports.writer.newArticles.length}):\n`;
-      if (reports.writer.newArticles.length === 0) {
-        text += `  (No new articles)\n`;
-      } else {
-        reports.writer.newArticles.forEach((a: any) => {
-          text += `  - ${a.productName} (${a.siteName}): ${a.articleLink || "No Link Yet"}${caller.role !== "WRITER" && a.writingTimeMin ? ` [${a.writingTimeMin} mins]` : ""
-            }\n`;
-        });
-      }
-
-      text += `\nUPDATES (${reports.writer.updates.length}):\n`;
-      if (reports.writer.updates.length === 0) {
-        text += `  (No updates)\n`;
-      } else {
-        reports.writer.updates.forEach((u: any) => {
-          text += `  - ${u.productName} (${u.siteName}): ${u.articleLink || "No Link"} - ${u.notes}\n`;
-        });
-      }
-
-      text += `\nFIXES (${reports.writer.fixes.length}):\n`;
-      if (reports.writer.fixes.length === 0) {
-        text += `  (No fixes)\n`;
-      } else {
-        reports.writer.fixes.forEach((f: any) => {
-          text += `  - ${f.productName} (${f.siteName}): ${f.articleLink || "No Link"} - ${f.notes}\n`;
-        });
-      }
-      text += `\n`;
+  // Restore existing draft or reset to ready when scope changes (never auto-generate, never replay typing)
+  useEffect(() => {
+    abortControllerRef.current?.abort();
+    const existing = draftsRef.current.get(scopeKey);
+    if (existing) {
+      setReportPayload(existing.reportPayload);
+      setCanonicalDoc(existing.canonicalDoc);
+      setEditorHtml(existing.editedHtml);
+      setEditorStatus(existing.isEdited ? "edited" : "editable");
+      setErrorMessage("");
+    } else {
+      setReportPayload(null);
+      setCanonicalDoc(null);
+      setEditorHtml("");
+      setErrorMessage("");
+      setEditorStatus("ready");
     }
+  }, [scopeKey]);
 
-    if (isTeamLead || (isAdminTarget && (reports.teamLead?.reviews.length > 0 || reports.teamLead?.specialApprovals?.length > 0))) {
-      text += `CHECKED ARTICLES (${reports.teamLead.reviews.length}):\n`;
-      if (reports.teamLead.reviews.length === 0) {
-        text += `  (No articles checked)\n`;
-      } else {
-        reports.teamLead.reviews.forEach((r: any) => {
-          text += `  - [${r.verdict}] ${r.productName} (${r.siteName}) · Writer: ${r.writerName}${r.articleLink ? ` | ${r.articleLink}` : ""} - Remarks: ${r.suggestion}\n`;
-        });
-      }
-
-      if (reports.teamLead.specialApprovals?.length > 0) {
-        text += `\nSPECIAL APPROVALS (${reports.teamLead.specialApprovals.length}):\n`;
-        reports.teamLead.specialApprovals.forEach((sa: any) => {
-          text += `  - ${sa.productName} (${sa.siteName}) · Writer: ${sa.writerName} - ${sa.reason}\n`;
-        });
-      }
-      text += `\n`;
-    }
-
-    if (isLinker || (isAdminTarget && (reports.linker?.linksAdded.length > 0 || reports.linker?.linksUpdated.length > 0 || reports.linker?.redirectedProducts.length > 0))) {
-      text += `LINKS ADDED (${reports.linker.linksAdded.length}):\n`;
-      if (reports.linker.linksAdded.length === 0) {
-        text += `  (No links added)\n`;
-      } else {
-        reports.linker.linksAdded.forEach((l: any) => {
-          text += `  - ${l.productName} (${l.siteName}): Bridge: ${l.bridgePageLink || "-"} | Buy: ${l.buyLink || "-"} | Affiliate: ${l.affiliateName} [${l.status}]\n`;
-        });
-      }
-
-      text += `\nLINKS UPDATED (${reports.linker.linksUpdated.length}):\n`;
-      if (reports.linker.linksUpdated.length === 0) {
-        text += `  (No links updated)\n`;
-      } else {
-        reports.linker.linksUpdated.forEach((u: any) => {
-          text += `  - ${u.productName} (${u.siteName}): ${u.notes}\n`;
-        });
-      }
-
-      text += `\nREDIRECTED PRODUCTS (${reports.linker.redirectedProducts.length}):\n`;
-      if (reports.linker.redirectedProducts.length === 0) {
-        text += `  (No redirected products)\n`;
-      } else {
-        reports.linker.redirectedProducts.forEach((r: any) => {
-          text += `  - ${r.productName} (${r.siteName})${r.affiliateName ? ` [${r.affiliateName}]` : ""}: ${r.notes}\n`;
-        });
-      }
-      text += `\n`;
-    }
-
-    if (isProductResearcher && reports.researcher) {
-      text += `PRODUCTS RESEARCHED (${reports.researcher.productsAdded.length}):\n`;
-      if (reports.researcher.productsAdded.length === 0) {
-        text += `  (No products researched)\n`;
-      } else {
-        reports.researcher.productsAdded.forEach((p: any) => {
-          text += `  - ${p.name} (${p.siteName} / ${p.categoryName}) [${p.trendLevel || "STANDARD"}]\n`;
-        });
-      }
-    }
-
-    navigator.clipboard.writeText(text.trim());
-    setCopied(true);
-    toast.success("Work report copied to clipboard!");
-    setTimeout(() => setCopied(false), 2500);
+  const handleSelectPreset = (nextPreset: Exclude<ReportPreset, "custom">) => {
+    const range = computePresetRangeNpt(nextPreset);
+    setPreset(nextPreset);
+    setStartDate(range.startDate);
+    setEndDate(range.endDate);
+    setShowCustomRow(false);
   };
 
-  // ─────────────────────────────────────────────
-  // EXPORT CSV
-  // ─────────────────────────────────────────────
-  const handleExportCSV = () => {
-    let headers: string[] = [];
-    let rows: string[][] = [];
+  const handleOpenCustom = () => {
+    setCustomDraftStart(startDate || formatNptYMD());
+    setCustomDraftEnd(endDate || formatNptYMD());
+    setShowCustomRow(true);
+  };
 
-    if (isWriter) {
-      const showTime = caller.role !== "WRITER";
-      headers = showTime
-        ? ["Type", "Product", "Site", "Article Link", "Date", "Status / Notes", "Writing Time (Min)"]
-        : ["Type", "Product", "Site", "Article Link", "Date", "Status / Notes"];
-      (reports.writer.newArticles || []).forEach((a: any) => {
-        const row = ["New Article", a.productName, a.siteName, a.articleLink || "", new Date(a.date).toLocaleDateString(), a.status];
-        if (showTime) row.push(a.writingTimeMin ? String(a.writingTimeMin) : "");
-        rows.push(row);
-      });
-      (reports.writer.updates || []).forEach((u: any) => {
-        const row = ["Update", u.productName, u.siteName, u.articleLink || "", new Date(u.date).toLocaleDateString(), u.notes];
-        if (showTime) row.push("");
-        rows.push(row);
-      });
-      (reports.writer.fixes || []).forEach((f: any) => {
-        const row = ["Fix", f.productName, f.siteName, f.articleLink || "", new Date(f.date).toLocaleDateString(), f.notes];
-        if (showTime) row.push("");
-        rows.push(row);
-      });
-    } else if (isTeamLead) {
-      headers = ["Type", "Product", "Site", "Writer", "Verdict", "Article Link", "Remarks / Reason", "Date"];
-      (reports.teamLead.reviews || []).forEach((r: any) => {
-        rows.push(["Checked Article", r.productName, r.siteName, r.writerName, r.verdict, r.articleLink || "", r.suggestion, new Date(r.reviewedAt).toLocaleDateString()]);
-      });
-      (reports.teamLead.specialApprovals || []).forEach((sa: any) => {
-        rows.push(["Special Approval", sa.productName, sa.siteName || "", sa.writerName, "Approved", "", sa.reason, new Date(sa.approvedAt).toLocaleDateString()]);
-      });
-    } else if (isLinker) {
-      headers = ["Type", "Product", "Site", "Affiliate", "Bridge Page Link", "Buy Link", "Status / Notes", "Date"];
-      (reports.linker.linksAdded || []).forEach((l: any) => {
-        rows.push(["Add Link", l.productName, l.siteName, l.affiliateName, l.bridgePageLink || "", l.buyLink || "", l.status, new Date(l.addedAt).toLocaleDateString()]);
-      });
-      (reports.linker.linksUpdated || []).forEach((u: any) => {
-        rows.push(["Update Link", u.productName, u.siteName, u.affiliateName || "", u.newBridgeLink || "", u.newBuyLink || "", u.notes, new Date(u.updatedAt).toLocaleDateString()]);
-      });
-      (reports.linker.redirectedProducts || []).forEach((r: any) => {
-        rows.push(["Redirect Product", r.productName, r.siteName, r.affiliateName || "", r.bridgePageLink || "", "", r.notes, new Date(r.redirectedAt).toLocaleDateString()]);
-      });
-    } else if (isProductResearcher && reports.researcher) {
-      headers = ["Type", "Product Name", "Site", "Category", "Trend Level", "Date"];
-      (reports.researcher.productsAdded || []).forEach((p: any) => {
-        rows.push(["Product Researched", p.name, p.siteName, p.categoryName, p.trendLevel || "STANDARD", new Date(p.createdAt).toLocaleDateString()]);
-      });
-    } else {
-      headers = ["Section", "Product", "Site", "Details", "Date"];
-      (reports.writer?.newArticles || []).forEach((a: any) => {
-        rows.push(["New Article", a.productName, a.siteName, `${a.status} ${a.articleLink || ""}`.trim(), new Date(a.date).toLocaleDateString()]);
-      });
-      (reports.teamLead?.reviews || []).forEach((r: any) => {
-        rows.push(["Checked Article", r.productName, r.siteName, `${r.verdict} (${r.writerName})`, new Date(r.reviewedAt).toLocaleDateString()]);
-      });
-      (reports.linker?.linksAdded || []).forEach((l: any) => {
-        rows.push(["Add Link", l.productName, l.siteName, `${l.affiliateName} [${l.status}]`, new Date(l.addedAt).toLocaleDateString()]);
-      });
-      (reports.linker?.linksUpdated || []).forEach((u: any) => {
-        rows.push(["Update Link", u.productName, u.siteName, u.notes, new Date(u.updatedAt).toLocaleDateString()]);
-      });
-      (reports.linker?.redirectedProducts || []).forEach((r: any) => {
-        rows.push(["Redirect Product", r.productName, r.siteName, r.notes, new Date(r.redirectedAt).toLocaleDateString()]);
-      });
+  const handleApplyCustom = () => {
+    const todayStr = formatNptYMD();
+    let s = customDraftStart || todayStr;
+    let e = customDraftEnd || s;
+    if (s > todayStr) s = todayStr;
+    if (e > todayStr) e = todayStr;
+    if (s > e) {
+      toast.error("Start date cannot be after end date");
+      return;
     }
+    setPreset("custom");
+    setStartDate(s);
+    setEndDate(e);
+    setShowCustomRow(false);
+  };
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.map((val) => `"${(val || "").replace(/"/g, '""')}"`).join(",")),
-    ].join("\n");
+  const executeGenerate = useCallback(async () => {
+    if (!viewerId) return;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
+    const reqId = ++activeRequestIdRef.current;
+    const targetScopeKey = scopeKey;
+
+    setEditorStatus("fetching");
+    setErrorMessage("");
+
+    try {
+      const params = new URLSearchParams();
+      if (startDate) params.set("startDate", startDate);
+      if (endDate) params.set("endDate", endDate);
+      if (canInspectOthers && effectiveTargetUser.id) {
+        params.set("userId", effectiveTargetUser.id);
+      } else if (typeof window !== "undefined") {
+        const activeRole = window.localStorage.getItem("active_workspace_role");
+        if (activeRole) params.set("role", activeRole);
+      }
+
+      const res = await fetch(`/api/reports?${params.toString()}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      const data = await res.json();
+
+      if (controller.signal.aborted || activeRequestIdRef.current !== reqId) {
+        return;
+      }
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || "Failed to generate report");
+      }
+
+      const doc = buildCanonicalReportDocument(data, startDate, endDate);
+      draftsRef.current.set(targetScopeKey, {
+        reportPayload: data,
+        canonicalDoc: doc,
+        editedHtml: doc.html,
+        isEdited: false,
+      });
+
+      setReportPayload(data);
+      setCanonicalDoc(doc);
+      setEditorHtml(doc.html);
+      setEditorStatus(doc.isEmpty ? "empty" : "revealing");
+    } catch (err: any) {
+      if (err?.name === "AbortError" || activeRequestIdRef.current !== reqId) {
+        return;
+      }
+      setErrorMessage(err?.message || "Failed to generate report");
+      // Preserve existing recoverable draft if one existed, otherwise show error state
+      if (!canonicalDoc) {
+        setEditorStatus("error");
+      } else {
+        setEditorStatus(
+          draftsRef.current.get(targetScopeKey)?.isEdited ? "edited" : "editable"
+        );
+        toast.error(err?.message || "Regeneration failed; kept your existing draft");
+      }
+    }
+  }, [
+    viewerId,
+    scopeKey,
+    startDate,
+    endDate,
+    canInspectOthers,
+    effectiveTargetUser.id,
+    canonicalDoc,
+  ]);
+
+  const handleRequestGenerate = () => {
+    if (editorStatus === "fetching") return;
+    if (editorStatus === "edited") {
+      setConfirmReplaceOpen(true);
+      return;
+    }
+    executeGenerate();
+  };
+
+  const handleCancelFetch = () => {
+    abortControllerRef.current?.abort();
+    const existing = draftsRef.current.get(scopeKey);
+    if (existing) {
+      setEditorStatus(existing.isEdited ? "edited" : "editable");
+    } else {
+      setEditorStatus("ready");
+    }
+  };
+
+  const handleFinishReveal = useCallback(() => {
+    setEditorStatus((prev) => (prev === "revealing" ? "editable" : prev));
+  }, []);
+
+  const handleEditorHtmlChange = useCallback(
+    (nextHtml: string) => {
+      setEditorHtml(nextHtml);
+      setEditorStatus("edited");
+      const existing = draftsRef.current.get(scopeKey);
+      if (existing) {
+        draftsRef.current.set(scopeKey, {
+          ...existing,
+          editedHtml: nextHtml,
+          isEdited: true,
+        });
+      }
+    },
+    [scopeKey]
+  );
+
+  const handleCopyReport = async () => {
+    if (editorStatus !== "editable" && editorStatus !== "edited") return;
+    const plain = htmlToPlainTextWithLinks(editorHtml);
+    if (!plain) return;
+
+    try {
+      if (
+        typeof ClipboardItem !== "undefined" &&
+        navigator.clipboard?.write
+      ) {
+        const htmlBlob = new Blob([editorHtml], { type: "text/html" });
+        const textBlob = new Blob([plain], { type: "text/plain" });
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": htmlBlob,
+            "text/plain": textBlob,
+          }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(plain);
+      }
+      setCopied(true);
+      toast.success("Work report copied to clipboard!");
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      toast.error("Unable to access clipboard. Please copy manually.");
+    }
+  };
+
+  const handleExportCSV = () => {
+    if (!reportPayload) return;
+    const { csvContent, filename } = buildVerifiedWorkCsv(reportPayload);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `work_report_${(targetUser?.name || "user").replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.csv`);
-    link.style.visibility = "hidden";
+    link.href = url;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success("CSV file downloaded!");
+    URL.revokeObjectURL(url);
+    toast.success("Verified CSV exported!");
   };
 
+  const canCopy = editorStatus === "editable" || editorStatus === "edited";
+  const canExportCsv = Boolean(reportPayload) && editorStatus !== "fetching";
+
   return (
-    <div className="p-3 sm:p-6 lg:p-8 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] text-[#4A4A4A]" suppressHydrationWarning>
-      {/* ─── HEADER & ACTIONS ────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#4A4A4A] tracking-tight">Work Report</h1>
-            <span className="px-2.5 py-0.5 text-[11px] sm:text-xs font-extrabold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20 rounded-full uppercase">
-              {targetUser?.name || "User"} · {(targetRole || "USER").replace("_", " ")}
-            </span>
+    <div className="p-3 sm:p-6 lg:p-8 max-w-[1600px] mx-auto min-h-screen bg-[#F5F7FA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 space-y-4 sm:space-y-5 pb-24 sm:pb-10">
+      {/* ─── 1. COMPACT HEADER ──────────────────────────────────────── */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+            <FileText className="w-5 h-5" />
           </div>
-          <p className="text-[#737373] text-xs sm:text-sm font-medium">
-            Generate and export your verified daily or periodic work summary with all article links and logs
-          </p>
-        </div>
-
-        {/* Action Buttons: Copy & Export */}
-        <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-          <button
-            onClick={handleCopyReport}
-            className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 bg-white border border-[#CBCBCB] hover:border-[#6D8196] text-[#4A4A4A] rounded-xl text-xs sm:text-sm font-semibold hover:bg-slate-50 shadow-2xs transition flex items-center gap-2 cursor-pointer"
-            title="Copy formatted work report to clipboard"
-          >
-            {copied ? <Check className="w-4 h-4 text-emerald-600 shrink-0" /> : <Copy className="w-4 h-4 text-[#6D8196] shrink-0" />}
-            <span className="truncate">{copied ? "Copied!" : "Copy Report"}</span>
-          </button>
-
-          <button
-            onClick={handleExportCSV}
-            className="w-full sm:w-auto justify-center px-3 sm:px-4 py-2 bg-white border border-[#CBCBCB] hover:border-[#6D8196] text-[#4A4A4A] rounded-xl text-xs sm:text-sm font-semibold hover:bg-slate-50 shadow-2xs transition flex items-center gap-2 cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-[#6D8196] shrink-0" />
-            <span className="truncate">Export CSV</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ─── REPORT GENERATOR TOOLBAR ─────────────────────────────────── */}
-      <div className="bg-white border border-[#CBCBCB]/70 rounded-2xl p-3.5 sm:p-5 shadow-2xs mb-6 sm:mb-8 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
-          {/* Quick Date Presets */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="text-[11px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mr-1 flex items-center gap-1 w-full sm:w-auto mb-1 sm:mb-0">
-              <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
-              Period:
-            </span>
-            {[
-              { id: "today", label: "Today" },
-              { id: "yesterday", label: "Yesterday" },
-              { id: "this_week", label: "This Week" },
-              { id: "this_month", label: "This Month" },
-              { id: "all", label: "All Time" },
-            ].map((p) => (
-              <button
-                key={p.id}
-                onClick={() => applyPreset(p.id as any)}
-                className={`flex-1 sm:flex-initial text-center justify-center px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${preset === p.id
-                    ? "bg-[#6D8196] text-white shadow-2xs"
-                    : "bg-[#FAF9F5] text-[#737373] hover:text-[#4A4A4A] border border-[#CBCBCB]/60 hover:bg-slate-100"
-                  }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          {/* User selector for Admins only */}
-          {(caller.role === "SUPER_ADMIN" || caller.role === "ADMIN") && selectableUsers.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full lg:w-auto">
-              <span className="text-[11px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider whitespace-nowrap">
-                Inspect User:
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                Work report
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200">
+                {effectiveTargetUser.name} ·{" "}
+                {(effectiveTargetUser.role || "WRITER").replace(/_/g, " ")}
               </span>
-              <CustomSelect
-                value={selectedUserId}
-                onChange={(val) => {
-                  setSelectedUserId(val);
-                  fetchReport(startDate, endDate, val);
-                }}
-                options={selectableUsers.map((u: any) => ({
-                  value: String(u.id),
-                  label: `${u.name} (${u.role ? u.role.replace("_", " ") : "NO ROLE"})`,
-                }))}
-                className="w-full sm:w-auto min-w-0 sm:min-w-[200px]"
-                triggerClassName="w-full sm:w-auto px-3 py-1.5 rounded-xl border border-[#CBCBCB] bg-white text-xs font-bold text-[#4A4A4A] hover:border-[#6D8196] shadow-2xs cursor-pointer"
-                portal={true}
-              />
             </div>
-          )}
-        </div>
-
-        {/* Date Inputs & Generate Button */}
-        <div className="pt-3 border-t border-[#CBCBCB]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#737373] shrink-0">Custom Period:</span>
-            <DateRangePicker
-              startDate={startDate}
-              endDate={endDate}
-              onChange={(start, end) => {
-                const todayStr = formatYMD(new Date());
-                const safeStart = start && start > todayStr ? todayStr : start;
-                const safeEnd = end && end > todayStr ? todayStr : end;
-                setStartDate(safeStart);
-                setEndDate(safeEnd);
-                setPreset("all");
-              }}
-              placeholder="Select Custom Period"
-              disableFutureDates={true}
-            />
-          </div>
-
-          <button
-            onClick={handleGenerate}
-            disabled={generating}
-            className="w-full sm:w-auto justify-center px-4 py-2 bg-[#6D8196] hover:bg-[#5A6D81] disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${generating ? "animate-spin" : ""}`} />
-            <span>{generating ? "Generating..." : "Generate Report"}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {/* 1. WRITER WORK REPORT SECTION */}
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {(isWriter || (isAdminTarget && reports.writer && (reports.writer.newArticles.length > 0 || reports.writer.updates.length > 0 || reports.writer.fixes.length > 0))) && (
-        <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-          {/* Summary Metric Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-50 flex items-center justify-center mb-2 sm:mb-3">
-                <FileText className="w-4 h-4 text-indigo-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.writer.metrics.totalNew}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">New Articles</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 flex items-center justify-center mb-2 sm:mb-3">
-                <RefreshCw className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.writer.metrics.totalUpdates}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Articles Updated</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 flex items-center justify-center mb-2 sm:mb-3">
-                <Wrench className="w-4 h-4 text-amber-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.writer.metrics.totalFixes}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Redos Fixed</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 flex items-center justify-center mb-2 sm:mb-3">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.writer.metrics.completedArticles}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Verified Completed</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Visual Analytics Graphs */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="min-h-[380px] flex flex-col">
-              <ChartPieInteractive
-                data={reports.writer.statusDistribution || []}
-                title="Article Pipeline Distribution"
-                description="Proportional breakdown of new articles, updates, redos fixed, and verified completed"
-                centerLabel="Articles"
-              />
-            </div>
-            <div className="min-h-[380px] flex flex-col">
-              <ChartLineLabelCustom
-                data={reports.writer.monthlyTrend || []}
-                title="Writing Output Trend"
-                description="Articles written over the last 6 months"
-              />
-            </div>
-          </div>
-
-          {/* Section A: New Articles */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">New Articles</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-indigo-100/60 text-indigo-700 rounded-full">
-                  {reports.writer.newArticles.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">All articles written in this period</span>
-            </div>
-
-            {reports.writer.newArticles.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No new articles recorded for this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.writer.newArticles.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.status === "COMPLETED" || item.status === "APPROVED"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                            }`}
-                        >
-                          {item.status}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-[#737373] flex-wrap">
-                        <span>Date: {new Date(item.date).toLocaleDateString()}</span>
-                        {caller.role !== "WRITER" && item.writingTimeMin && (
-                          <span>Writing Time: {Math.round(item.writingTimeMin / 60)}h {item.writingTimeMin % 60}m</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="w-full sm:w-auto">
-                      {item.articleLink ? (
-                        <a
-                          href={item.articleLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-3.5 py-2 sm:py-1.5 rounded-xl bg-white border border-[#CBCBCB] hover:border-[#6D8196] hover:bg-[#FAF9F5] text-xs font-bold text-[#4A4A4A] shadow-2xs transition cursor-pointer"
-                        >
-                          <span>Article Link</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-[#6D8196]" />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic block sm:inline text-center sm:text-left">No link assigned</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section B: Updates */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 font-bold">
-                  <RefreshCw className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Updates</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-sky-100/60 text-sky-700 rounded-full">
-                  {reports.writer.updates.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Articles updated or revisions submitted</span>
-            </div>
-
-            {reports.writer.updates.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No article updates recorded for this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.writer.updates.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#737373] line-clamp-2">{item.notes}</p>
-                      <p className="text-[11px] text-slate-400">Updated on {new Date(item.date).toLocaleDateString()}</p>
-                    </div>
-
-                    <div className="w-full sm:w-auto">
-                      {item.articleLink ? (
-                        <a
-                          href={item.articleLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-3.5 py-2 sm:py-1.5 rounded-xl bg-white border border-[#CBCBCB] hover:border-[#6D8196] hover:bg-[#FAF9F5] text-xs font-bold text-[#4A4A4A] shadow-2xs transition cursor-pointer"
-                        >
-                          <span>Article Link</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-[#6D8196]" />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic block sm:inline text-center sm:text-left">No link</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section C: Fixes */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 font-bold">
-                  <Wrench className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Fixes (Redos Addressed)</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-amber-100/60 text-amber-700 rounded-full">
-                  {reports.writer.fixes.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Articles reworked after reviewer feedback</span>
-            </div>
-
-            {reports.writer.fixes.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No redo fixes recorded for this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.writer.fixes.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                          Fixed
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#737373] line-clamp-2">{item.notes}</p>
-                      <p className="text-[11px] text-slate-400">Fixed on {new Date(item.date).toLocaleDateString()}</p>
-                    </div>
-
-                    <div className="w-full sm:w-auto">
-                      {item.articleLink ? (
-                        <a
-                          href={item.articleLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-3.5 py-2 sm:py-1.5 rounded-xl bg-white border border-[#CBCBCB] hover:border-[#6D8196] hover:bg-[#FAF9F5] text-xs font-bold text-[#4A4A4A] shadow-2xs transition cursor-pointer"
-                        >
-                          <span>Article Link</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-[#6D8196]" />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic block sm:inline text-center sm:text-left">No link</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {/* 2. TEAM LEAD WORK REPORT SECTION (Check Article) */}
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {(isTeamLead || (isAdminTarget && reports.teamLead && (reports.teamLead.reviews.length > 0 || reports.teamLead.specialApprovals?.length > 0))) && (
-        <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-          {/* Summary Metric Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 flex items-center justify-center mb-2 sm:mb-3">
-                <ShieldCheck className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.teamLead.metrics.totalReviews}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Articles Checked</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 flex items-center justify-center mb-2 sm:mb-3">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.teamLead.metrics.approvedReviews}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Articles Approved</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-50 flex items-center justify-center mb-2 sm:mb-3">
-                <AlertTriangle className="w-4 h-4 text-rose-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.teamLead.metrics.redoReviews}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Redos Requested</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 flex items-center justify-center mb-2 sm:mb-3">
-                <Clock className="w-4 h-4 text-amber-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.teamLead.metrics.totalSpecialApprovals || 0}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Special Approvals</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Visual Analytics Graphs */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-            <div className="min-h-[380px] flex flex-col">
-              <ChartPieInteractive
-                data={reports.teamLead.statusDistribution || []}
-                title="Check Article Decision Breakdown"
-                description="Approved, redo requested, and special approval checks"
-                centerLabel="Checks"
-              />
-            </div>
-            <div className="min-h-[380px] flex flex-col">
-              <ChartLineLabelCustom
-                data={reports.teamLead.monthlyTrend || []}
-                title="Article Check Trend"
-                description="Articles checked over the last 6 months"
-              />
-            </div>
-          </div>
-
-          {/* Section A: Checked Articles */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 font-bold">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Checked Articles</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-sky-100/60 text-sky-700 rounded-full">
-                  {reports.teamLead.reviews.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Articles reviewed, approved, or sent for redo</span>
-            </div>
-
-            {reports.teamLead.reviews.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No articles checked in this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.teamLead.reviews.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        <span className="text-xs text-[#737373]">Writer: <strong className="text-[#4A4A4A]">{item.writerName}</strong></span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.approved
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-rose-50 text-rose-700 border border-rose-200"
-                            }`}
-                        >
-                          {item.verdict}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#737373] line-clamp-2">Remarks: {item.suggestion}</p>
-                      <p className="text-[11px] text-slate-400">Checked on {new Date(item.reviewedAt).toLocaleDateString()}</p>
-                    </div>
-
-                    <div className="w-full sm:w-auto">
-                      {item.articleLink ? (
-                        <a
-                          href={item.articleLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto px-3.5 py-2 sm:py-1.5 rounded-xl bg-white border border-[#CBCBCB] hover:border-[#6D8196] hover:bg-[#FAF9F5] text-xs font-bold text-[#4A4A4A] shadow-2xs transition cursor-pointer"
-                        >
-                          <span>Article Link</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-[#6D8196]" />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic block sm:inline text-center sm:text-left">No link</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section B: Special Approvals Granted */}
-          {(reports.teamLead.specialApprovals?.length > 0 || isTeamLead) && (
-            <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-              <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 font-bold">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <h2 className="text-sm font-bold text-[#4A4A4A]">Special Approvals</h2>
-                  <span className="px-2 py-0.5 text-xs font-extrabold bg-amber-100/60 text-amber-700 rounded-full">
-                    {reports.teamLead.specialApprovals?.length || 0}
-                  </span>
-                </div>
-                <span className="text-xs text-[#737373] font-medium hidden sm:inline">Pause-to-Pending &amp; edit requests approved</span>
-              </div>
-
-              {!reports.teamLead.specialApprovals?.length ? (
-                <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No special approvals granted in this period.</div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {reports.teamLead.specialApprovals.map((sa: any) => (
-                    <div key={sa.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#FAF9F5] transition-colors">
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-sm text-[#4A4A4A] break-words">{sa.productName}</span>
-                          {sa.siteName && (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                              {sa.siteName}
-                            </span>
-                          )}
-                          <span className="text-xs text-[#737373]">Writer: <strong className="text-[#4A4A4A]">{sa.writerName}</strong></span>
-                        </div>
-                        <p className="text-xs text-[#737373] break-words">Reason: {sa.reason}</p>
-                        <p className="text-[11px] text-slate-400">Approved on {new Date(sa.approvedAt).toLocaleDateString()}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {/* 3. LINKER WORK REPORT SECTION (Only Add Link, Update Link, Redirect Product) */}
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {(isLinker || (isAdminTarget && reports.linker && (reports.linker.linksAdded.length > 0 || reports.linker.linksUpdated.length > 0 || reports.linker.redirectedProducts.length > 0))) && (
-        <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-          {/* Summary Metric Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-50 flex items-center justify-center mb-2 sm:mb-3">
-                <Link2 className="w-4 h-4 text-purple-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalLinksAdded}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Links Added</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 flex items-center justify-center mb-2 sm:mb-3">
-                <RefreshCw className="w-4 h-4 text-sky-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalLinksUpdated}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Links Updated</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 flex items-center justify-center mb-2 sm:mb-3">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.totalRedirected}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Redirected Products</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 flex items-center justify-center mb-2 sm:mb-3">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.linker.metrics.acceptedLinks}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Accepted Links</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Visual Analytics Graphs */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-            <div className="min-h-[380px] flex flex-col">
-              <ChartPieInteractive
-                data={reports.linker.statusDistribution || []}
-                title="Link Operations Distribution"
-                description="Breakdown of added links, updated links, and redirected products"
-                centerLabel="Actions"
-              />
-            </div>
-            <div className="min-h-[380px] flex flex-col">
-              <ChartLineLabelCustom
-                data={reports.linker.monthlyTrend || []}
-                title="Link Activity Trend"
-                description="Add, update, and redirect operations over the last 6 months"
-              />
-            </div>
-          </div>
-
-          {/* Section A: Links Added */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600 font-bold">
-                  <PlusCircle className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Add Link</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-purple-100/60 text-purple-700 rounded-full">
-                  {reports.linker.linksAdded.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">New affiliate &amp; bridge links added</span>
-            </div>
-
-            {reports.linker.linksAdded.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No links added in this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.linker.linksAdded.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                          {item.affiliateName}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.status === "ACCEPTED"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-blue-50 text-blue-700 border border-blue-200"
-                            }`}
-                        >
-                          {item.status}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs text-[#737373] flex-wrap">
-                        {item.bridgePageLink && <span>Bridge: <a href={item.bridgePageLink} target="_blank" rel="noreferrer" className="text-indigo-600 underline font-medium">Link</a></span>}
-                        {item.buyLink && <span>Buy: <a href={item.buyLink} target="_blank" rel="noreferrer" className="text-emerald-600 underline font-medium">Link</a></span>}
-                        {item.geos?.length > 0 && <span>GEOs: {item.geos.join(", ")}</span>}
-                        <span>Date: {new Date(item.addedAt).toLocaleDateString()}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section B: Links Updated */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-sky-50 flex items-center justify-center text-sky-600 font-bold">
-                  <RefreshCw className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Update Link</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-sky-100/60 text-sky-700 rounded-full">
-                  {reports.linker.linksUpdated.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Existing links, statuses, or GEOs updated</span>
-            </div>
-
-            {reports.linker.linksUpdated.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No link updates recorded in this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.linker.linksUpdated.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        {item.affiliateName && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-                            {item.affiliateName}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#737373] break-words">{item.notes}</p>
-                      <p className="text-[11px] text-slate-400">Updated on {new Date(item.updatedAt).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section C: Redirected Products */}
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 font-bold">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Redirect Product</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-amber-100/60 text-amber-700 rounded-full">
-                  {reports.linker.redirectedProducts.length}
-                </span>
-              </div>
-              <span className="text-xs text-[#737373] font-medium hidden sm:inline">Products &amp; links marked as REDIRECTED</span>
-            </div>
-
-            {reports.linker.redirectedProducts.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No redirected products recorded in this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.linker.redirectedProducts.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.productName}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        {item.affiliateName && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                            {item.affiliateName}
-                          </span>
-                        )}
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                          REDIRECTED
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#737373] break-words">{item.notes}</p>
-                      <p className="text-[11px] text-slate-400">Redirected on {new Date(item.redirectedAt).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {/* 4. PRODUCT RESEARCHER WORK REPORT SECTION */}
-      {/* ───────────────────────────────────────────────────────────────── */}
-      {isProductResearcher && reports.researcher && (
-        <div className="space-y-6 sm:space-y-8 animate-fadeIn">
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-50 flex items-center justify-center mb-2 sm:mb-3">
-                <Package className="w-4 h-4 text-indigo-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.researcher.metrics.totalProductsAdded}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">Products Researched</p>
-              </div>
-            </div>
-
-            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#CBCBCB]/60 shadow-2xs flex flex-col justify-between">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 flex items-center justify-center mb-2 sm:mb-3">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div>
-                <h3 className="text-xl sm:text-3xl font-extrabold text-[#4A4A4A]">{reports.researcher.metrics.highTrendCount}</h3>
-                <p className="text-[10px] sm:text-xs font-bold text-[#737373] uppercase tracking-wider mt-0.5 sm:mt-1">High Trend Picks</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-            <div className="min-h-[380px] flex flex-col">
-              <ChartPieInteractive
-                data={reports.researcher.statusDistribution || []}
-                title="Research Trend Breakdown"
-                description="High-trend vs standard product discoveries"
-                centerLabel="Products"
-              />
-            </div>
-            <div className="min-h-[380px] flex flex-col">
-              <ChartLineLabelCustom
-                data={reports.researcher.monthlyTrend || []}
-                title="Product Research Trend"
-                description="Products researched over the last 6 months"
-              />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 shadow-2xs overflow-hidden">
-            <div className="p-3.5 px-4 sm:p-4 sm:px-6 border-b border-[#CBCBCB]/40 flex items-center justify-between bg-[#FAF9F5]/60">
-              <div className="flex items-center gap-2 sm:gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold">
-                  <Package className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#4A4A4A]">Researched Products</h2>
-                <span className="px-2 py-0.5 text-xs font-extrabold bg-indigo-100/60 text-indigo-700 rounded-full">
-                  {reports.researcher.productsAdded.length}
-                </span>
-              </div>
-            </div>
-
-            {reports.researcher.productsAdded.length === 0 ? (
-              <div className="p-6 sm:p-8 text-center text-xs text-[#737373]">No products researched in this period.</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {reports.researcher.productsAdded.map((item: any) => (
-                  <div key={item.id} className="p-3.5 px-4 sm:p-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-[#FAF9F5] transition-colors">
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-[#4A4A4A] break-words">{item.name}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[#6D8196]/10 text-[#3D4F61] border border-[#6D8196]/20">
-                          {item.siteName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">
-                          {item.categoryName}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400">Added on {new Date(item.createdAt).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {isAdminTarget &&
-        !reports.writer?.newArticles?.length &&
-        !reports.writer?.updates?.length &&
-        !reports.writer?.fixes?.length &&
-        !reports.teamLead?.reviews?.length &&
-        !reports.teamLead?.specialApprovals?.length &&
-        !reports.linker?.linksAdded?.length &&
-        !reports.linker?.linksUpdated?.length &&
-        !reports.linker?.redirectedProducts?.length && (
-          <div className="bg-white rounded-2xl border border-[#CBCBCB]/60 p-10 text-center space-y-2 shadow-2xs">
-            <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-sm font-bold text-[#4A4A4A]">No work entries in this period</p>
-            <p className="text-xs text-[#737373]">
-              Select a specific team member above or expand the date period to inspect Writer, Team Lead, or Linker reports.
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Generate, edit and copy your work summary · Drafts stay in tab memory until reload
             </p>
           </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            disabled={!canCopy}
+            onClick={handleCopyReport}
+            title="Copy current edited report with links"
+            className="min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45 inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:cursor-not-allowed"
+          >
+            {copied ? (
+              <Check className="w-4 h-4 text-emerald-600" />
+            ) : (
+              <Copy className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            )}
+            <span>{copied ? "Copied!" : "Copy report"}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!canExportCsv}
+            onClick={handleExportCSV}
+            title="Export verified work-log CSV (narrative edits do not alter source records or CSV)"
+            className="min-h-[42px] sm:min-h-[38px] px-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45 inline-flex items-center justify-center gap-2 transition cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Download className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Export CSV</span>
+          </button>
+        </div>
+      </header>
+
+      {/* ─── 2. COMPACT FILTER BAR ─────────────────────────────────── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Period Presets (3x2 grid on narrow phones, inline on sm+) */}
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "today", label: "Today" },
+                { id: "yesterday", label: "Yesterday" },
+                { id: "this_week", label: "This week" },
+                { id: "this_month", label: "This month" },
+                { id: "all", label: "All time" },
+              ] as const
+            ).map((p) => {
+              const active = preset === p.id && !showCustomRow;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleSelectPreset(p.id)}
+                  className={`min-h-[40px] sm:min-h-[34px] px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? "bg-indigo-600 text-white shadow-2xs"
+                      : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              aria-pressed={preset === "custom" || showCustomRow}
+              onClick={handleOpenCustom}
+              className={`min-h-[40px] sm:min-h-[34px] px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                preset === "custom" || showCustomRow
+                  ? "bg-indigo-600 text-white shadow-2xs"
+                  : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700"
+              }`}
+            >
+              <CalendarIcon className="w-3.5 h-3.5" />
+              <span>Custom</span>
+            </button>
+          </div>
+
+          {/* Inspect User + Generate Report */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
+            {canInspectOthers && selectableUsers.length > 0 && (
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  Inspect User:
+                </span>
+                <CustomSelect
+                  value={selectedUserId}
+                  onChange={(val) => setSelectedUserIdOverride(val)}
+                  options={selectableUsers.map((u) => ({
+                    value: String(u.id),
+                    label: `${u.name} (${(u.role || "NO ROLE").replace(/_/g, " ")})`,
+                  }))}
+                  searchable={selectableUsers.length > 6}
+                  searchPlaceholder="Search user..."
+                  className="flex-1 sm:w-56"
+                  portal={true}
+                />
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={editorStatus === "fetching"}
+              onClick={handleRequestGenerate}
+              className="min-h-[44px] sm:min-h-[38px] w-full sm:w-auto px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-55 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-xs transition cursor-pointer"
+            >
+              <PenLine className="w-4 h-4" />
+              <span>
+                {editorStatus === "fetching" ? "Generating..." : "Generate report"}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Custom Date Range Row (only shown when Custom is open) */}
+        {showCustomRow && (
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Custom range (NPT):
+              </span>
+              <DateRangePicker
+                startDate={customDraftStart}
+                endDate={customDraftEnd}
+                onChange={(s, e) => {
+                  const todayStr = formatNptYMD();
+                  setCustomDraftStart(s && s > todayStr ? todayStr : s);
+                  setCustomDraftEnd(e && e > todayStr ? todayStr : e);
+                }}
+                placeholder="Select start & end dates"
+                disableFutureDates={true}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCustomRow(false)}
+                className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyCustom}
+                className="min-h-[36px] px-3.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
         )}
+      </div>
+
+      {/* ─── 3. COLLAPSED ACTIVITY DASHBOARD DISCLOSURE ─────────────── */}
+      <WorkReportDashboard
+        key={scopeKey}
+        reportData={reportPayload}
+        periodLabel={periodLabel}
+        isOpen={dashboardOpen}
+        onToggleOpen={() => setDashboardOpen((v) => !v)}
+        scopeKey={scopeKey}
+      />
+
+      {/* ─── 4. WIDE REPORT EDITOR CARD ─────────────────────────────── */}
+      <ReportRichEditor
+        status={editorStatus}
+        scopeKey={scopeKey}
+        periodLabel={periodLabel}
+        targetName={effectiveTargetUser.name}
+        targetRoleLabel={(effectiveTargetUser.role || "WRITER").replace(/_/g, " ")}
+        canonicalDoc={canonicalDoc}
+        editorHtml={editorHtml}
+        errorMessage={errorMessage}
+        onFinishReveal={handleFinishReveal}
+        onCancelFetch={handleCancelFetch}
+        onGenerate={handleRequestGenerate}
+        onHtmlChange={handleEditorHtmlChange}
+      />
+
+      {/* Confirm Replace Edited Draft */}
+      <ConfirmDialog
+        isOpen={confirmReplaceOpen}
+        title="Replace unsaved report edits?"
+        message="You have edited this report draft. Regenerating will replace your current edited text with freshly fetched verified records."
+        confirmLabel="Replace draft"
+        cancelLabel="Keep editing"
+        variant="warning"
+        onConfirm={() => {
+          setConfirmReplaceOpen(false);
+          executeGenerate();
+        }}
+        onCancel={() => setConfirmReplaceOpen(false)}
+      />
     </div>
+  );
+}
+
+export default function ReportsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-xs text-slate-500">
+          Loading Work Report...
+        </div>
+      }
+    >
+      <ReportsPageContent />
+    </Suspense>
   );
 }

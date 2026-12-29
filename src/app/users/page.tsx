@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { parseSiteRoles } from "@/lib/permissions-utils";
 import { validateUserName, filterNameInput, handleNameKeyDown } from "@/lib/user-validation";
+import UserSiteManagerDrawer from "@/components/users/UserSiteManagerDrawer";
+import { UserCardGrid, UserTableView } from "@/components/users/UserCardsAndTable";
+import {
+  filterManagedUsers,
+  getUserTeamLeads as getHelperUserTeamLeads,
+  ROLE_LABELS as HELPER_ROLE_LABELS,
+  type ManagedUser,
+} from "@/lib/users-page-helpers";
 import {
   Users,
   Search,
@@ -174,14 +183,70 @@ const ROLE_STYLES: Record<string, { badge: string; avatar: string; border: strin
   },
 };
 
+type UsersViewMode = "CARD" | "TABLE";
+
+function getViewModeStorageKey(userId: string | null) {
+  return `ams_users_view_mode_${userId || "default"}`;
+}
+
+function readStoredUsersViewMode(userId: string | null): UsersViewMode {
+  if (typeof window === "undefined") return "CARD";
+  try {
+    const val = window.localStorage.getItem(getViewModeStorageKey(userId));
+    if (val === "TABLE" || val === "CARD") return val;
+  } catch {
+    // Ignore storage errors
+  }
+  return "CARD";
+}
+
+function writeStoredUsersViewMode(userId: string | null, mode: UsersViewMode) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(getViewModeStorageKey(userId), mode);
+    window.dispatchEvent(new Event("users-view-mode-change"));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function subscribeUsersViewMode(cb: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = () => cb();
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("users-view-mode-change", onStorage);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("users-view-mode-change", onStorage);
+  };
+}
+
 export default function UsersPage() {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [users, setUsers] = useState<User[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // View Mode: Cards (default requested by user) vs Table
-  const [viewMode, setViewMode] = useState<"CARD" | "TABLE">("CARD");
+  // Session & Access info
+  const { data: session, status, update: updateSession } = useSession();
+
+  const [currentUserRole, setCurrentUserRole] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  // View Mode: Cards (default) vs Table, persisted per viewer
+  const viewMode = useSyncExternalStore(
+    subscribeUsersViewMode,
+    () => readStoredUsersViewMode(session?.user?.id || currentUserId),
+    () => "CARD" as UsersViewMode
+  );
+  const handleViewModeChange = useCallback(
+    (next: UsersViewMode) => {
+      writeStoredUsersViewMode(session?.user?.id || currentUserId, next);
+    },
+    [session?.user?.id, currentUserId]
+  );
 
   // Filter States
   const [search, setSearch] = useState("");
@@ -189,12 +254,10 @@ export default function UsersPage() {
   const [siteFilter, setSiteFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [tlFilter, setTlFilter] = useState("ALL");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = viewMode === "CARD" ? 12 : 10;
-
-  // Session & Access info
-  const { data: session, status, update: updateSession } = useSession();
 
   const syncOwnSessionIfSelf = async (updatedUser: User) => {
     if (!updatedUser || String(updatedUser.id) !== String(currentUserId)) return;
@@ -208,8 +271,6 @@ export default function UsersPage() {
     setActiveWorkspace(nextPrimary, nextRoles);
     await updateSession();
   };
-  const [currentUserRole, setCurrentUserRole] = useState("");
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   const isSuperAdmin = currentUserRole === "SUPER_ADMIN";
   const isAdminOrSuperAdmin = currentUserRole === "ADMIN" || currentUserRole === "SUPER_ADMIN";
@@ -220,8 +281,9 @@ export default function UsersPage() {
   const [selectedNewTlIds, setSelectedNewTlIds] = useState<string[]>([]);
   const [migratingTl, setMigratingTl] = useState(false);
 
-  // 2. Migrate / Manage Sites Modal
+  // 2. Migrate / Manage Sites Drawer
   const [migrateSitesUser, setMigrateSitesUser] = useState<User | null>(null);
+  const [migrateSitesReadOnly, setMigrateSitesReadOnly] = useState(false);
   const [selectedSiteIds, setSelectedSiteIds] = useState<string[]>([]);
   const [selectedSiteRolesMap, setSelectedSiteRolesMap] = useState<Record<string, string[]>>({});
   const [migratingSites, setMigratingSites] = useState(false);
@@ -307,17 +369,22 @@ export default function UsersPage() {
 
     try {
       if (showLoading && users.length === 0) setLoading(true);
+      setLoadError(null);
       const [usersRes, sitesRes] = await Promise.all([
         fetch("/api/users", { cache: "no-store" }),
         fetch("/api/sites", { cache: "no-store" }),
       ]);
-      const usersData = usersRes.ok ? await usersRes.json() : [];
+      if (!usersRes.ok) {
+        throw new Error("Failed to fetch users");
+      }
+      const usersData = await usersRes.json();
       const sitesData = sitesRes.ok ? await sitesRes.json() : [];
 
       setUsers(Array.isArray(usersData) ? usersData : []);
       setSites(Array.isArray(sitesData) ? sitesData : []);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setLoadError(e?.message || "Failed to load users data");
       toast.error("Failed to load users data");
     } finally {
       setLoading(false);
@@ -370,8 +437,9 @@ export default function UsersPage() {
   };
 
   // 2. Sites Migration
-  const handleOpenMigrateSites = (u: User) => {
+  const handleOpenMigrateSites = (u: User, readOnly = false) => {
     setMigrateSitesUser(u);
+    setMigrateSitesReadOnly(readOnly);
     const initialSiteIds = u.siteAccess ? u.siteAccess.map((sa) => sa.site.id) : [];
     setSelectedSiteIds(initialSiteIds);
     const rolesMap: Record<string, string[]> = {};
@@ -778,50 +846,45 @@ export default function UsersPage() {
   // ─────────────────────────────────────────────────────────────────────────
   // FUZZY SEARCH & FILTERS
   // ─────────────────────────────────────────────────────────────────────────
-  const filtered = useMemo(() => {
-    return users.filter((u) => {
-      const userTls = getUserTeamLeads(u);
+  const filtered = useMemo(
+    () =>
+      filterManagedUsers(users, {
+        currentUserRole,
+        currentUserId,
+        roleFilter,
+        siteFilter,
+        tlFilter,
+        statusFilter,
+        search,
+      }),
+    [users, currentUserRole, currentUserId, roleFilter, siteFilter, tlFilter, statusFilter, search]
+  );
 
-      // Permission filter
-      if (currentUserRole === "ADMIN" && u.role === "SUPER_ADMIN") return false;
-      if (currentUserRole === "TEAM_LEAD" && !userTls.some((tl) => tl.id === currentUserId)) return false;
-
-      // Role filter
-      if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
-
-      // Site filter
-      if (siteFilter !== "ALL") {
-        const hasSite = u.siteAccess?.some((sa) => String(sa.site.id) === siteFilter);
-        if (!hasSite) return false;
-      }
-
-      // Team Lead filter
-      if (tlFilter !== "ALL") {
-        if (tlFilter === "NONE") {
-          if (u.role === "WRITER" && userTls.length > 0) return false;
-        } else if (!userTls.some((tl) => String(tl.id) === tlFilter)) {
+  const orgActiveCount = useMemo(
+    () =>
+      users.filter((u) => {
+        if (currentUserRole === "ADMIN" && u.role === "SUPER_ADMIN") return false;
+        if (
+          currentUserRole === "TEAM_LEAD" &&
+          !getHelperUserTeamLeads(u).some((tl) => tl.id === currentUserId)
+        ) {
           return false;
         }
-      }
+        return !u.hasLeftCompany;
+      }).length,
+    [users, currentUserRole, currentUserId]
+  );
 
-      // Status filter
-      if (statusFilter === "APPROVED" && !u.approved) return false;
-      if (statusFilter === "PENDING" && u.approved) return false;
-      if (statusFilter === "LEFT" && !u.hasLeftCompany) return false;
-      if (statusFilter === "ACTIVE" && u.hasLeftCompany) return false;
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (roleFilter !== "ALL") count++;
+    if (siteFilter !== "ALL") count++;
+    if (tlFilter !== "ALL") count++;
+    if (statusFilter !== "ALL") count++;
+    return count;
+  }, [roleFilter, siteFilter, tlFilter, statusFilter]);
 
-      // Fuzzy Search
-      if (search.trim()) {
-        const siteNames = u.siteAccess?.map((sa) => sa.site.name) || [];
-        const roleName = u.role ? ROLE_LABELS[u.role] || u.role : "";
-        const tlNames = userTls.map((tl) => tl.name);
-        const isMatch = fuzzyMatchAny([u.name, u.email, roleName, ...tlNames, ...siteNames], search);
-        if (!isMatch) return false;
-      }
-
-      return true;
-    });
-  }, [users, currentUserRole, currentUserId, roleFilter, siteFilter, tlFilter, statusFilter, search]);
+  const hasAnyFilter = Boolean(search.trim()) || activeFiltersCount > 0;
 
   const totalPages = Math.ceil(filtered.length / itemsPerPage);
   const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -913,72 +976,100 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto min-h-screen bg-[#FAF9F5] dark:bg-slate-950 text-[#4A4A4A] dark:text-slate-200 transition-colors">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto min-h-screen bg-[#F5F7FA] dark:bg-slate-950 text-[#10132C] dark:text-slate-200 transition-colors pb-24 sm:pb-10">
       {/* ───────────────────────────────────────────────────────────────── */}
       {/* HEADER ROW */}
       {/* ───────────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#15191F] border border-slate-200/80 dark:border-[#2A313B] flex items-center justify-center text-[#6D8196] dark:text-[#8EAAC4] shadow-2xs shrink-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-2xs shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold text-[#4A4A4A] dark:text-[#F3F5F7] tracking-tight">
-                {currentUserRole === "TEAM_LEAD" ? "Your Team Members" : "User Management"}
+              <h1 className="text-xl sm:text-2xl font-bold text-[#10132C] dark:text-[#F3F5F7] tracking-tight">
+                {currentUserRole === "TEAM_LEAD" ? "Your Team Members" : "User management"}
               </h1>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#1C222B] text-slate-600 dark:text-[#A3ACB8] border border-slate-200/80 dark:border-[#2A313B]">
-                {filtered.length} active
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white dark:bg-[#1C222B] text-slate-700 dark:text-[#A3ACB8] border border-slate-200/80 dark:border-[#2A313B]">
+                {orgActiveCount} active
               </span>
+              {hasAnyFilter && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                  {filtered.length} matching
+                </span>
+              )}
             </div>
-            <p className="text-[#737373] dark:text-[#77818E] text-xs font-medium mt-0.5">
-              Manage roles, site access, approvals, and Team Lead assignments
+            <p className="text-[#565D73] dark:text-[#77818E] text-xs sm:text-[13px] font-medium mt-0.5">
+              Manage roles, site access, approvals and team leads.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* View Mode Toggle: Cards vs Table */}
-          <div className="inline-flex items-center bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] p-1 rounded-xl shadow-2xs">
-            <button
-              onClick={() => setViewMode("CARD")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60 ${viewMode === "CARD"
-                ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
-                : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
-                }`}
-              title="Card View (Default)"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Cards</span>
-            </button>
-            <button
-              onClick={() => setViewMode("TABLE")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60 ${viewMode === "TABLE"
-                ? "bg-[#6D8196] dark:bg-[#1C222B] text-white dark:text-[#F3F5F7] shadow-2xs"
-                : "text-slate-500 dark:text-[#A3ACB8] hover:text-slate-800 dark:hover:text-[#F3F5F7]"
-                }`}
-              title="Table View"
-            >
-              <TableIcon className="w-3.5 h-3.5" />
-              <span>Table</span>
-            </button>
+          <div
+            role="group"
+            aria-label="User layout mode"
+            className="inline-flex items-center bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] p-1 rounded-xl shadow-2xs"
+          >
+            {(["CARD", "TABLE"] as const).map((mode) => {
+              const active = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleViewModeChange(mode)}
+                  className={`relative flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    active
+                      ? "text-white"
+                      : "text-slate-600 dark:text-[#A3ACB8] hover:text-slate-900 dark:hover:text-[#F3F5F7]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="users-view-mode-pill"
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.16,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className="absolute inset-0 rounded-lg bg-indigo-600 shadow-2xs"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    {mode === "CARD" ? (
+                      <>
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                        <span>Cards</span>
+                      </>
+                    ) : (
+                      <>
+                        <TableIcon className="w-3.5 h-3.5" />
+                        <span>Table</span>
+                      </>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <Link
             href="/calendar"
-            className="px-3.5 py-2 bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] text-slate-700 dark:text-[#F3F5F7] rounded-xl text-xs font-semibold hover:bg-slate-50 dark:hover:bg-[#1C222B] shadow-2xs transition flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60"
+            className="min-h-[40px] px-3.5 py-2 bg-white dark:bg-[#15191F] border border-slate-200 dark:border-[#2A313B] text-slate-700 dark:text-[#F3F5F7] rounded-xl text-xs font-semibold hover:bg-slate-50 dark:hover:bg-[#1C222B] shadow-2xs transition flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
-            <CalendarIcon className="w-3.5 h-3.5 text-[#6D8196] dark:text-[#8EAAC4]" />
-            <span>Work Calendar</span>
+            <CalendarIcon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span>Work calendar</span>
           </Link>
 
           {isAdminOrSuperAdmin && (
             <button
+              type="button"
               onClick={openAddModal}
-              className="px-4 py-2 bg-[#6D8196] hover:bg-[#5A6D81] dark:bg-[#8EAAC4] dark:hover:bg-[#A7BED3] text-white dark:text-[#0B0D10] rounded-xl text-xs font-semibold shadow-2xs transition flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B7CFF]/60"
+              className="min-h-[40px] px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-2xs transition flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add User</span>
+              <span>Add user</span>
             </button>
           )}
         </div>
@@ -1052,19 +1143,36 @@ export default function UsersPage() {
       {/* SEARCH & FILTERS BAR */}
       {/* ───────────────────────────────────────────────────────────────── */}
       <SearchFilterBar className="mb-6">
-        {/* Fuzzy Search Input */}
-        <SearchInput
-          value={search}
-          onChange={(val) => {
-            setSearch(val);
-            setCurrentPage(1);
-          }}
-          placeholder="Search name, email, role, site, TL..."
-          className="w-full lg:flex-1 lg:max-w-md"
-        />
+        {/* Fuzzy Search Input + Mobile Filter Button */}
+        <div className="flex items-center gap-2 w-full lg:flex-1 lg:max-w-md">
+          <SearchInput
+            value={search}
+            onChange={(val) => {
+              setSearch(val);
+              setCurrentPage(1);
+            }}
+            placeholder="Search name, email, role, site, TL..."
+            className="flex-1"
+            inputClassName="w-full h-11 sm:h-9 pl-9 pr-8 text-[16px] sm:text-xs font-medium bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600 focus:bg-white dark:focus:bg-slate-900 rounded-xl text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition shadow-2xs"
+          />
 
-        {/* Quick Filters */}
-        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen(true)}
+            className="sm:hidden min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Filters</span>
+            {activeFiltersCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                {activeFiltersCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Desktop & Tablet Quick Filters */}
+        <div className="hidden sm:flex flex-wrap items-center gap-2">
           {/* Role Filter */}
           <CustomSelect
             value={roleFilter}
@@ -1073,7 +1181,7 @@ export default function UsersPage() {
               setCurrentPage(1);
             }}
             options={[
-              { value: "ALL", label: "All Roles" },
+              { value: "ALL", label: "All roles" },
               ...(isSuperAdmin ? [{ value: "SUPER_ADMIN", label: "Super Admin" }] : []),
               { value: "ADMIN", label: "Admin" },
               { value: "TEAM_LEAD", label: "Team Lead" },
@@ -1082,7 +1190,7 @@ export default function UsersPage() {
               { value: "PRODUCT_RESEARCHER", label: "Product Researcher" },
               { value: "GUEST", label: "Guest / Pending" },
             ]}
-            className="w-full min-[420px]:w-40 shrink-0"
+            className="w-40 shrink-0"
           />
 
           {/* Site Filter */}
@@ -1093,12 +1201,12 @@ export default function UsersPage() {
               setCurrentPage(1);
             }}
             options={[
-              { value: "ALL", label: "All Sites" },
+              { value: "ALL", label: "All sites" },
               ...sites.map((s) => ({ value: String(s.id), label: s.name })),
             ]}
             searchable={sites.length > 5}
             searchPlaceholder="Search site..."
-            className="w-full min-[420px]:w-38 shrink-0"
+            className="w-40 shrink-0"
           />
 
           {/* Team Lead Filter */}
@@ -1109,11 +1217,13 @@ export default function UsersPage() {
               setCurrentPage(1);
             }}
             options={[
-              { value: "ALL", label: "All Team Leads" },
+              { value: "ALL", label: "All team leads" },
               { value: "NONE", label: "No TL Assigned" },
               ...teamLeads.map((tl) => ({ value: String(tl.id), label: tl.name })),
             ]}
-            className="w-full min-[420px]:w-40 shrink-0"
+            searchable={teamLeads.length > 5}
+            searchPlaceholder="Search team lead..."
+            className="w-44 shrink-0"
           />
 
           {/* Status Filter */}
@@ -1124,630 +1234,241 @@ export default function UsersPage() {
               setCurrentPage(1);
             }}
             options={[
-              { value: "ALL", label: "All Status" },
+              { value: "ALL", label: "All statuses" },
               { value: "ACTIVE", label: "Active Employees" },
               { value: "LEFT", label: "Left Company" },
               { value: "APPROVED", label: "Approved Only" },
               { value: "PENDING", label: "Pending Only" },
             ]}
-            className="w-full min-[420px]:w-38 shrink-0"
+            className="w-40 shrink-0"
           />
 
-          {(search ||
-            roleFilter !== "ALL" ||
-            siteFilter !== "ALL" ||
-            tlFilter !== "ALL" ||
-            statusFilter !== "ALL") && (
-              <FilterResetButton
-                onClick={() => {
-                  setSearch("");
-                  setRoleFilter("ALL");
-                  setSiteFilter("ALL");
-                  setTlFilter("ALL");
-                  setStatusFilter("ALL");
-                  setCurrentPage(1);
-                }}
-              />
-            )}
+          {hasAnyFilter && (
+            <FilterResetButton
+              onClick={() => {
+                setSearch("");
+                setRoleFilter("ALL");
+                setSiteFilter("ALL");
+                setTlFilter("ALL");
+                setStatusFilter("ALL");
+                setCurrentPage(1);
+              }}
+            />
+          )}
         </div>
       </SearchFilterBar>
+
+      {/* Mobile Filter Sheet */}
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <div className="sm:hidden fixed inset-0 z-[105] flex flex-col justify-end">
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+              onClick={() => setMobileFiltersOpen(false)}
+              className="fixed inset-0 bg-slate-950/50"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filter users"
+              initial={prefersReducedMotion ? false : { y: "100%" }}
+              animate={{ y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 bg-white dark:bg-slate-900 rounded-t-2xl border-t border-slate-200 dark:border-slate-800 p-4 space-y-3 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                  Filters
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                <CustomSelect
+                  value={roleFilter}
+                  onChange={(val) => { setRoleFilter(val); setCurrentPage(1); }}
+                  options={[
+                    { value: "ALL", label: "All roles" },
+                    ...(isSuperAdmin ? [{ value: "SUPER_ADMIN", label: "Super Admin" }] : []),
+                    { value: "ADMIN", label: "Admin" },
+                    { value: "TEAM_LEAD", label: "Team Lead" },
+                    { value: "WRITER", label: "Writer" },
+                    { value: "LINKER", label: "Linker" },
+                    { value: "PRODUCT_RESEARCHER", label: "Product Researcher" },
+                    { value: "GUEST", label: "Guest / Pending" },
+                  ]}
+                  className="w-full"
+                />
+                <CustomSelect
+                  value={siteFilter}
+                  onChange={(val) => { setSiteFilter(val); setCurrentPage(1); }}
+                  options={[
+                    { value: "ALL", label: "All sites" },
+                    ...sites.map((s) => ({ value: String(s.id), label: s.name })),
+                  ]}
+                  searchable={sites.length > 5}
+                  searchPlaceholder="Search site..."
+                  className="w-full"
+                />
+                <CustomSelect
+                  value={tlFilter}
+                  onChange={(val) => { setTlFilter(val); setCurrentPage(1); }}
+                  options={[
+                    { value: "ALL", label: "All team leads" },
+                    { value: "NONE", label: "No TL Assigned" },
+                    ...teamLeads.map((tl) => ({ value: String(tl.id), label: tl.name })),
+                  ]}
+                  className="w-full"
+                />
+                <CustomSelect
+                  value={statusFilter}
+                  onChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}
+                  options={[
+                    { value: "ALL", label: "All statuses" },
+                    { value: "ACTIVE", label: "Active Employees" },
+                    { value: "LEFT", label: "Left Company" },
+                    { value: "APPROVED", label: "Approved Only" },
+                    { value: "PENDING", label: "Pending Only" },
+                  ]}
+                  className="w-full"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                {hasAnyFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setRoleFilter("ALL");
+                      setSiteFilter("ALL");
+                      setTlFilter("ALL");
+                      setStatusFilter("ALL");
+                      setCurrentPage(1);
+                    }}
+                    className="flex-1 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                    Reset filters
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen(false)}
+                  className="flex-1 min-h-[44px] rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                >
+                  Apply ({filtered.length})
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* ───────────────────────────────────────────────────────────────── */}
       {/* MAIN CONTENT AREA */}
       {/* ───────────────────────────────────────────────────────────────── */}
       {loading && users.length === 0 ? (
-        <div className="py-16 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800">
+        <div className="py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
           <LoadingScreen
             message="Loading team members..."
             subtext="Fetching user profiles, permissions, sites, and Team Lead linkages"
             size="md"
           />
         </div>
+      ) : loadError && users.length === 0 ? (
+        <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3">
+          <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
+          <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">
+            Unable to load users
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => fetchData(true)}
+            className="min-h-[40px] px-4 rounded-xl bg-indigo-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </button>
+        </div>
       ) : filtered.length === 0 ? (
-        <div className="p-16 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <Users className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
+        <div className="p-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
+          <Users className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto" />
           <h3 className="text-base font-bold text-slate-700 dark:text-slate-300">No users found</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-slate-400 max-w-sm mx-auto">
             Try adjusting your search query, role filter, site filter, or Team Lead selection.
           </p>
-        </div>
-      ) : viewMode === "CARD" ? (
-        /* ───────────────────────────────────────────────────────────── */
-        /* CARD VIEW (DEFAULT AS REQUESTED)                              */
-        /* ───────────────────────────────────────────────────────────── */
-        <div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {paginated.map((u) => {
-              const roleKey = u.role || "WRITER";
-              const roleMeta = ROLE_STYLES[roleKey] || ROLE_STYLES.WRITER;
-              const isWriter = u.role === "WRITER";
-              const isLead = u.role === "TEAM_LEAD";
-              const isUserSuperAdmin = u.role === "SUPER_ADMIN";
-              const isUserAdmin = u.role === "ADMIN";
-              const canManageUser = isSuperAdmin || (!isUserSuperAdmin && !isUserAdmin);
-
-              return (
-                <div
-                  key={u.id}
-                  className="bg-white dark:bg-[#15191F] rounded-2xl border border-slate-200/80 dark:border-[#2A313B] hover:border-slate-300 dark:hover:border-[#3B4452] hover:shadow-md transition-all duration-150 flex flex-col overflow-hidden group shadow-2xs"
-                >
-                  {/* ── Card Header ── */}
-                  <div className="px-5 pt-5 pb-4">
-                    <div className="flex items-start gap-3.5">
-                      {/* Avatar – crisp surface with status dot */}
-                      <div className="relative shrink-0">
-                        <div
-                          className={`w-12 h-12 rounded-xl bg-gradient-to-br ${roleMeta.avatar} flex items-center justify-center text-sm font-bold shadow-2xs`}
-                        >
-                          {getInitials(u.name)}
-                        </div>
-                        {/* Online dot style indicator for approval */}
-                        <span
-                          className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center ${u.hasLeftCompany
-                              ? "bg-slate-300 dark:bg-slate-600"
-                              : u.approved
-                                ? "bg-emerald-400"
-                                : "bg-amber-400"
-                            }`}
-                          title={u.hasLeftCompany ? "Left company" : u.approved ? "Approved" : "Pending"}
-                        />
-                      </div>
-
-                      {/* Name / Email / badges */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate leading-tight">
-                              {u.name}
-                            </h3>
-                            <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate flex items-center gap-1 mt-0.5">
-                              <Mail className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{u.email}</span>
-                            </p>
-                          </div>
-                          {/* Top-right badges stacked */}
-                          <div className="flex flex-col items-end gap-1 shrink-0">
-                            {u.hasLeftCompany && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 flex items-center gap-1 whitespace-nowrap">
-                                <UserX className="w-2.5 h-2.5" /> Left Co.
-                              </span>
-                            )}
-                            {u.commissionToPartyFund && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-300 border border-violet-200 dark:border-violet-800 flex items-center gap-1 whitespace-nowrap">
-                                <Coins className="w-2.5 h-2.5" /> Party Fund
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Role pill + approval toggle on same row */}
-                        <div className="flex items-center gap-2 mt-2.5">
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border ${roleMeta.badge}`}>
-                            {ROLE_LABELS[roleKey] || roleKey}
-                          </span>
-                          {u.hasLeftCompany ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700 cursor-not-allowed whitespace-nowrap">
-                              No Access
-                            </span>
-                          ) : isAdminOrSuperAdmin && canManageUser ? (
-                            <button
-                              onClick={() => handleQuickToggleApproval(u)}
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer whitespace-nowrap ${u.approved
-                                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
-                                  : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100"
-                                }`}
-                              title="Click to toggle approval"
-                            >
-                              {u.approved
-                                ? <span className="inline-flex items-center gap-1"><Check className="w-2.5 h-2.5" /> Approved</span>
-                                : <span className="inline-flex items-center gap-1"><Clock className="w-2.5 h-2.5" /> Pending</span>}
-                            </button>
-                          ) : (
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${u.approved ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
-                              {u.approved ? "Approved" : "Pending"}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ── Divider ── */}
-                  <div className="mx-5 border-t border-slate-100 dark:border-slate-800" />
-
-                  {/* ── Body: Sites + TL ── */}
-                  <div className="px-5 py-4 space-y-4 flex-1">
-                    {/* Working Sites */}
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                          <Globe className="w-3 h-3 text-slate-400" />
-                          Sites
-                          <span className="px-1.5 py-0 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-extrabold text-[9px]">
-                            {u.siteAccess?.length || 0}
-                          </span>
-                        </span>
-                        {isAdminOrSuperAdmin && canManageUser && (
-                          <button
-                            onClick={() => handleOpenMigrateSites(u)}
-                            className="text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition cursor-pointer"
-                          >
-                            Manage
-                          </button>
-                        )}
-                      </div>
-                      {u.siteAccess && u.siteAccess.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5 max-h-[88px] overflow-y-auto pr-0.5">
-                          {u.siteAccess.map((sa) => {
-                            const roles = parseSiteRoles(sa.roles, sa.role);
-                            return (
-                              <span
-                                key={sa.site.id}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-semibold whitespace-nowrap"
-                              >
-                                {sa.site.name}
-                                {roles.map((r) => {
-                                  const badge = getSiteRoleBadgeMeta(r);
-                                  return (
-                                    <span
-                                      key={r}
-                                      title={badge.title}
-                                      className={`px-1 rounded text-[8px] font-extrabold ${badge.className}`}
-                                    >
-                                      {badge.shortLabel}
-                                    </span>
-                                  );
-                                })}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-400 italic">No sites assigned</p>
-                      )}
-                    </div>
-
-                    {/* Team Lead */}
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                          <Award className="w-3 h-3 text-slate-400" />
-                          Team Lead
-                        </span>
-                        {isAdminOrSuperAdmin && isWriter && (
-                          <button
-                            onClick={() => handleOpenMigrateTl(u)}
-                            className="text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition cursor-pointer"
-                          >
-                            Change
-                          </button>
-                        )}
-                      </div>
-                      {isWriter ? (
-                        (() => {
-                          const writerTls = getUserTeamLeads(u);
-                          return writerTls.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {writerTls.map((tl) => (
-                                <div
-                                  key={tl.id}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40 max-w-full"
-                                >
-                                  <div className="w-5 h-5 rounded-md bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center font-bold text-[8px] shrink-0">
-                                    {getInitials(tl.name)}
-                                  </div>
-                                  <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
-                                    {tl.name}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="px-3 py-2 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-800/40 text-[11px] text-amber-700 dark:text-amber-300 font-semibold flex items-center justify-between">
-                              <span>No TL Assigned</span>
-                              {isAdminOrSuperAdmin && (
-                                <button onClick={() => handleOpenMigrateTl(u)} className="underline text-[10px] font-bold cursor-pointer">
-                                  Assign
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })()
-                      ) : isLead ? (
-                        <div className="px-3 py-2 rounded-xl bg-teal-50/60 dark:bg-teal-950/20 border border-teal-100 dark:border-teal-900/40 text-[11px] text-teal-700 dark:text-teal-300 font-semibold flex items-center justify-between">
-                          <span>Team Leader</span>
-                          <span className="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-800/50 text-[10px] font-extrabold">
-                            {u.teamMembers?.length || 0} writers
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 font-medium">
-                          {isUserSuperAdmin || isUserAdmin ? "Direct Organization Oversight" : "Independent Role"}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* ── Footer Actions ── */}
-                  <div className="px-5 py-3 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {isAdminOrSuperAdmin && canManageUser && (
-                        <button
-                          onClick={() => handleOpenPromoteRole(u)}
-                          className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-purple-300 hover:text-purple-600 text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                          title="Change role"
-                        >
-                          <Award className="w-3 h-3 text-purple-500" />
-                          Role
-                        </button>
-                      )}
-                      {isAdminOrSuperAdmin && isWriter && (
-                        <button
-                          onClick={() => handleOpenMigrateTl(u)}
-                          className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-300 hover:text-emerald-600 text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                          title="Change team lead"
-                        >
-                          <ArrowRightLeft className="w-3 h-3 text-emerald-500" />
-                          TL
-                        </button>
-                      )}
-                      {isAdminOrSuperAdmin && canManageUser && (
-                        <button
-                          onClick={() => handleOpenMigrateSites(u)}
-                          className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-300 hover:text-blue-600 text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                          title="Manage sites"
-                        >
-                          <Globe className="w-3 h-3 text-blue-500" />
-                          Sites
-                        </button>
-                      )}
-                      {isAdminOrSuperAdmin && canManageUser && (
-                        <button
-                          onClick={() => handleQuickToggleLeftCompany(u)}
-                          className={`px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${u.hasLeftCompany
-                              ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-100"
-                              : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-300 hover:text-rose-600"
-                            }`}
-                          title={u.hasLeftCompany ? "Reactivate user" : "Mark as departed"}
-                        >
-                          <UserX className={`w-3 h-3 ${u.hasLeftCompany ? "text-rose-500" : "text-slate-400"}`} />
-                          {u.hasLeftCompany ? "Left Co." : "Depart"}
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <Link
-                        href={`/calendar?userId=${u.id}`}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-500 hover:bg-white dark:hover:bg-slate-800 transition"
-                        title={`View ${u.name}'s calendar`}
-                      >
-                        <CalendarIcon className="w-3.5 h-3.5" />
-                      </Link>
-                      {isAdminOrSuperAdmin && canManageUser && (
-                        <button
-                          onClick={() => openEditModal(u)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer"
-                          title="Edit user"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {renderPagination()}
+          {hasAnyFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setRoleFilter("ALL");
+                setSiteFilter("ALL");
+                setTlFilter("ALL");
+                setStatusFilter("ALL");
+                setCurrentPage(1);
+              }}
+              className="min-h-[38px] px-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
+            >
+              Reset filters
+            </button>
+          )}
         </div>
       ) : (
-        /* ───────────────────────────────────────────────────────────── */
-        /* TABLE VIEW                                                    */
-        /* ───────────────────────────────────────────────────────────── */
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto scroll-smooth p-4">
-            <table className="w-full text-left text-xs min-w-[850px]">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  <th className="px-4 py-3.5">User</th>
-                  <th className="px-4 py-3.5">Role</th>
-                  <th className="px-4 py-3.5">Assigned Sites</th>
-                  <th className="px-4 py-3.5">Team Lead</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {paginated.map((u) => {
-                  const roleKey = u.role || "WRITER";
-                  const roleMeta = ROLE_STYLES[roleKey] || ROLE_STYLES.WRITER;
-                  const isWriter = u.role === "WRITER";
-                  const isUserSuperAdmin = u.role === "SUPER_ADMIN";
-                  const isUserAdmin = u.role === "ADMIN";
-                  const canManageUser = isSuperAdmin || (!isUserSuperAdmin && !isUserAdmin);
-
-                  const SITES_PREVIEW = 3;
-                  const sitesSlice = u.siteAccess?.slice(0, SITES_PREVIEW) ?? [];
-                  const extraSites = (u.siteAccess?.length ?? 0) - SITES_PREVIEW;
-
-                  return (
-                    <tr
-                      key={u.id}
-                      className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition group align-middle"
-                    >
-                      {/* User Info */}
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`w-8 h-8 rounded-xl bg-gradient-to-br ${roleMeta.avatar} flex items-center justify-center text-xs font-black shrink-0`}
-                          >
-                            {getInitials(u.name)}
-                          </div>
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-800 dark:text-white block truncate max-w-[160px]">
-                              {u.name}
-                            </span>
-                            <span className="text-[11px] text-slate-400 block truncate max-w-[160px]">{u.email}</span>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Role */}
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black border ${roleMeta.badge}`}
-                        >
-                          {ROLE_LABELS[roleKey] || roleKey}
-                        </span>
-                      </td>
-
-                      {/* Working Sites - capped at 3 + overflow badge */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {u.siteAccess && u.siteAccess.length > 0 ? (
-                            <>
-                              {sitesSlice.map((sa) => {
-                                const roles = parseSiteRoles(sa.roles, sa.role);
-                                return (
-                                  <span
-                                    key={sa.site.id}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-semibold whitespace-nowrap"
-                                  >
-                                    <span>{sa.site.name}</span>
-                                    <span className="flex items-center gap-0.5 ml-0.5">
-                                      {roles.map((r) => {
-                                        const badge = getSiteRoleBadgeMeta(r);
-                                        return (
-                                          <span
-                                            key={r}
-                                            title={badge.title}
-                                            className={`px-1 rounded text-[8px] font-extrabold ${badge.className}`}
-                                          >
-                                            {badge.shortLabel}
-                                          </span>
-                                        );
-                                      })}
-                                    </span>
-                                  </span>
-                                );
-                              })}
-                              {extraSites > 0 && (
-                                <button
-                                  onClick={() => handleOpenMigrateSites(u)}
-                                  className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition cursor-pointer whitespace-nowrap"
-                                  title={`View all ${u.siteAccess?.length} sites`}
-                                >
-                                  +{extraSites} more
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 italic">None</span>
-                          )}
-                          {isAdminOrSuperAdmin && canManageUser && (
-                            <button
-                              onClick={() => handleOpenMigrateSites(u)}
-                              className="text-[10px] font-bold text-indigo-400 hover:text-indigo-600 hover:underline cursor-pointer whitespace-nowrap"
-                            >
-                              Edit
-                            </button>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Team Lead */}
-                      <td className="px-4 py-3.5">
-                        {isWriter ? (
-                          (() => {
-                            const writerTls = getUserTeamLeads(u);
-                            return writerTls.length > 0 ? (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {writerTls.map((tl) => (
-                                  <span
-                                    key={tl.id}
-                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 font-bold text-[11px] text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
-                                  >
-                                    {tl.name}
-                                  </span>
-                                ))}
-                                {isAdminOrSuperAdmin && (
-                                  <button
-                                    onClick={() => handleOpenMigrateTl(u)}
-                                    className="text-[10px] font-bold text-[#6D8196] hover:underline cursor-pointer whitespace-nowrap"
-                                  >
-                                    (Edit)
-                                  </button>
-                                )}
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-1.5 whitespace-nowrap">
-                                <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                                  No TL
-                                </span>
-                                {isAdminOrSuperAdmin && (
-                                  <button
-                                    onClick={() => handleOpenMigrateTl(u)}
-                                    className="text-[10px] font-bold text-[#6D8196] hover:underline cursor-pointer"
-                                  >
-                                    (Assign)
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })()
-                        ) : u.role === "TEAM_LEAD" ? (
-                          <span className="text-teal-600 dark:text-teal-400 font-bold">
-                            Lead ({u.teamMembers?.length || 0} writers)
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </td>
-
-                      {/* Approval Status */}
-                      <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          {isAdminOrSuperAdmin && canManageUser ? (
-                            <button
-                              onClick={() => handleQuickToggleLeftCompany(u)}
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer flex items-center gap-1 ${u.hasLeftCompany
-                                ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100"
-                                : "bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:text-rose-600"
-                                }`}
-                              title={
-                                u.hasLeftCompany
-                                  ? "Marked as Left Company (Commissions divert to Party Fund). Click to reactivate."
-                                  : "Click to mark as Left Company (commissions route to Party Fund)"
-                              }
-                            >
-                              <UserX className="w-2.5 h-2.5" />
-                              {u.hasLeftCompany ? "Left Co." : "Active"}
-                            </button>
-                          ) : u.hasLeftCompany ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold border bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 flex items-center gap-1">
-                              <UserX className="w-2.5 h-2.5" />
-                              Left Co.
-                            </span>
-                          ) : null}
-
-                          {isAdminOrSuperAdmin && canManageUser ? (
-                            <button
-                              onClick={() => handleQuickTogglePartyFund(u)}
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer flex items-center gap-1 ${u.commissionToPartyFund
-                                ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-100"
-                                : "bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-purple-300 hover:text-purple-600"
-                                }`}
-                              title={
-                                u.commissionToPartyFund
-                                  ? "Commissions route directly to Party Fund. Click to restore personal payout."
-                                  : "Click to route this user's commissions directly to Party Fund"
-                              }
-                            >
-                              <Coins className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
-                              {u.commissionToPartyFund ? "Party Fund" : "Personal"}
-                            </button>
-                          ) : u.commissionToPartyFund ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold border bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 flex items-center gap-1">
-                              <Coins className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
-                              Party Fund
-                            </span>
-                          ) : null}
-
-                          {u.hasLeftCompany ? (
-                            <span
-                              className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border bg-slate-100 dark:bg-slate-850 text-slate-400 dark:text-slate-500 border-slate-200 dark:border-slate-800 cursor-not-allowed"
-                              title="Former employee: Login access revoked"
-                            >
-                              No Access
-                            </span>
-                          ) : isAdminOrSuperAdmin && canManageUser ? (
-                            <button
-                              onClick={() => handleQuickToggleApproval(u)}
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border transition cursor-pointer ${u.approved
-                                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                                : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                                }`}
-                              title="Click to toggle approval status"
-                            >
-                              {u.approved ? (
-                                <span className="inline-flex items-center gap-1"><Check className="w-2.5 h-2.5" /> Approved</span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1"><Clock className="w-2.5 h-2.5" /> Pending</span>
-                              )}
-                            </button>
-                          ) : (
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${u.approved
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-amber-50 text-amber-700 border-amber-200"
-                                }`}
-                            >
-                              {u.approved ? "Approved" : "Pending"}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {isAdminOrSuperAdmin && canManageUser && (
-                            <button
-                              onClick={() => handleOpenPromoteRole(u)}
-                              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-purple-600 text-[11px] font-bold transition cursor-pointer"
-                              title="Promote / Change Role"
-                            >
-                              Role
-                            </button>
-                          )}
-                          <Link
-                            href={`/calendar?userId=${u.id}`}
-                            className="p-1 text-slate-400 hover:text-[#6D8196] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition"
-                            title={`View ${u.name}'s calendar`}
-                          >
-                            <CalendarIcon className="w-4 h-4" />
-                          </Link>
-                          {isAdminOrSuperAdmin && canManageUser && (
-                            <button
-                              onClick={() => openEditModal(u)}
-                              className="p-1 text-slate-400 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition cursor-pointer"
-                              title="Edit User"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={viewMode}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.18,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
+            {viewMode === "CARD" ? (
+              <UserCardGrid
+                users={paginated as ManagedUser[]}
+                currentUserRole={currentUserRole}
+                isSuperAdmin={isSuperAdmin}
+                isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+                onOpenRole={(u) => handleOpenPromoteRole(u as User)}
+                onOpenTl={(u) => handleOpenMigrateTl(u as User)}
+                onOpenSites={(u, ro) => handleOpenMigrateSites(u as User, ro)}
+                onToggleApproval={(u) => handleQuickToggleApproval(u as User)}
+                onToggleLeftCompany={(u) => handleQuickToggleLeftCompany(u as User)}
+                onTogglePartyFund={(u) => handleQuickTogglePartyFund(u as User)}
+                onOpenEdit={(u) => openEditModal(u as User)}
+              />
+            ) : (
+              <UserTableView
+                users={paginated as ManagedUser[]}
+                currentUserRole={currentUserRole}
+                isSuperAdmin={isSuperAdmin}
+                isAdminOrSuperAdmin={isAdminOrSuperAdmin}
+                onOpenRole={(u) => handleOpenPromoteRole(u as User)}
+                onOpenTl={(u) => handleOpenMigrateTl(u as User)}
+                onOpenSites={(u, ro) => handleOpenMigrateSites(u as User, ro)}
+                onToggleApproval={(u) => handleQuickToggleApproval(u as User)}
+                onToggleLeftCompany={(u) => handleQuickToggleLeftCompany(u as User)}
+                onTogglePartyFund={(u) => handleQuickTogglePartyFund(u as User)}
+                onOpenEdit={(u) => openEditModal(u as User)}
+              />
+            )}
             {renderPagination()}
-          </div>
-        </div>
+          </motion.div>
+        </AnimatePresence>
       )}
 
       {/* ───────────────────────────────────────────────────────────────── */}
@@ -1899,149 +1620,35 @@ export default function UsersPage() {
       )}
 
       {/* ───────────────────────────────────────────────────────────────── */}
-      {/* MODAL 2: MIGRATE / MANAGE SITES                                   */}
+      {/* DRAWER 2: MIGRATE / MANAGE SITES                                  */}
       {/* ───────────────────────────────────────────────────────────────── */}
-      {migrateSitesUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-800 w-full max-w-lg overflow-hidden animate-scaleIn max-h-[90vh] overflow-y-auto">
-            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-bold">
-                  <Globe className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                    Migrate & Manage Websites
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Assign which websites {migrateSitesUser.name} can cover
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setMigrateSitesUser(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6 space-y-4 text-xs">
-              {/* Quick helper buttons */}
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  Available Websites ({selectedSiteIds.length} Selected)
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSiteIds(sites.map((s) => s.id))}
-                    className="text-[10px] font-bold text-[#6D8196] hover:underline cursor-pointer"
-                  >
-                    Select All
-                  </button>
-                  <span className="text-slate-300">•</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSiteIds([])}
-                    className="text-[10px] font-bold text-rose-500 hover:underline cursor-pointer"
-                  >
-                    Clear All
-                  </button>
-                </div>
-              </div>
-
-              {/* Site Pills Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto p-1">
-                {sites.map((site) => {
-                  const isSelected = selectedSiteIds.includes(site.id);
-                  const activeRoles = selectedSiteRolesMap[site.id] || [migrateSitesUser?.role || "WRITER"];
-                  return (
-                    <div
-                      key={site.id}
-                      className={`p-3 rounded-2xl border text-left transition-all ${isSelected
-                          ? "bg-blue-50/70 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-900 dark:text-blue-200 shadow-2xs"
-                          : "bg-[#FAF9F5] dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
-                        }`}
-                    >
-                      <div
-                        onClick={() => handleToggleSiteSelection(site.id)}
-                        className="flex items-center justify-between cursor-pointer"
-                      >
-                        <div className="min-w-0 pr-2">
-                          <span className="font-bold text-xs block truncate">{site.name}</span>
-                          <span className="text-[10px] text-slate-400 block mt-0.5">
-                            {isSelected ? "Active Coverage" : "No Access"}
-                          </span>
-                        </div>
-                        <div
-                          className={`w-5 h-5 rounded-lg flex items-center justify-center shrink-0 ${isSelected
-                              ? "bg-blue-600 text-white"
-                              : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                            }`}
-                        >
-                          {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                        </div>
-                      </div>
-
-                      {isSelected && (
-                        <div className="mt-2 pt-2 border-t border-blue-200/60 dark:border-blue-800/60 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                            Role:
-                          </span>
-                          {(["LINKER", "WRITER", "TEAM_LEAD", "PRODUCT_RESEARCHER"] as const).map((r) => {
-                            const hasRole = activeRoles.includes(r);
-                            return (
-                              <button
-                                key={r}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleMigrateSiteRole(site.id, r);
-                                }}
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${hasRole
-                                    ? r === "LINKER"
-                                      ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
-                                      : r === "WRITER"
-                                        ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800"
-                                        : r === "PRODUCT_RESEARCHER"
-                                          ? "bg-yellow-50 text-yellow-700 border-yellow-300 dark:bg-yellow-950/50 dark:text-yellow-300 dark:border-yellow-800"
-                                          : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
-                                    : "bg-white/80 dark:bg-slate-800/60 text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-700"
-                                  }`}
-                              >
-                                {hasRole && <Check className="w-2.5 h-2.5 inline mr-1" />}
-                                {r === "LINKER" ? "Linker" : r === "WRITER" ? "Writer" : r === "PRODUCT_RESEARCHER" ? "Researcher" : "TL"}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="px-6 py-4 bg-[#FAF9F5] dark:bg-slate-850 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
-              <button
-                onClick={() => setMigrateSitesUser(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleExecuteMigrateSites}
-                disabled={migratingSites}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <Globe className="w-3.5 h-3.5" />
-                <span>{migratingSites ? "Saving..." : "Save Website Access"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <UserSiteManagerDrawer
+        user={migrateSitesUser as ManagedUser | null}
+        sites={sites}
+        selectedSiteIds={selectedSiteIds}
+        selectedSiteRolesMap={selectedSiteRolesMap}
+        saving={migratingSites}
+        readOnly={migrateSitesReadOnly}
+        isSuperAdmin={isSuperAdmin}
+        onClose={() => setMigrateSitesUser(null)}
+        onToggleSite={handleToggleSiteSelection}
+        onToggleSiteRole={handleToggleMigrateSiteRole}
+        onSelectAllSites={() => {
+          const allIds = sites.map((s) => s.id);
+          setSelectedSiteIds(allIds);
+          setSelectedSiteRolesMap((prev) => {
+            const next = { ...prev };
+            for (const id of allIds) {
+              if (!next[id] || next[id].length === 0) {
+                next[id] = [migrateSitesUser?.role || "WRITER"];
+              }
+            }
+            return next;
+          });
+        }}
+        onClearAllSites={() => setSelectedSiteIds([])}
+        onSave={handleExecuteMigrateSites}
+      />
 
       {/* ───────────────────────────────────────────────────────────────── */}
       {/* MODAL 3: PROMOTE / CHANGE ROLE                                    */}

@@ -98,3 +98,26 @@ export function sortAffiliatesWithTopPriority<T extends { name: string }>(list: 
   });
 }
 
+/**
+ * Automatically converts a site name into uppercase initials (e.g. "Supplement Vibes" -> "SV").
+ */
+export function getSiteShortName(name?: string | null): string {
+  const trimmed = (name || "").trim();
+  if (!trimmed) return "-";
+  const words = trimmed.split(/[\s\-_]+/).filter(Boolean);
+  if (words.length >= 2) {
+    return words
+      .map((w) => w.replace(/[^a-zA-Z0-9]/g, "").charAt(0))
+      .filter(Boolean)
+      .join("")
+      .toUpperCase();
+  }
+  const single = trimmed.replace(/[^a-zA-Z0-9]/g, "");
+  if (!single) return "-";
+  const caps = single.match(/[A-Z]/g);
+  if (caps && caps.length >= 2) {
+    return caps.join("");
+  }
+  return single.slice(0, 2).toUpperCase();
+}
+

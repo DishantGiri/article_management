@@ -119,6 +119,8 @@ export async function GET(req: NextRequest) {
         stats: {
           totalArticles,
           avgWritingTimeMin,
+          totalWritingTimeMin: totalWritingTime,
+          timedArticlesCount: articlesWithTime.length,
           avgArticlesPerDay,
           avgArticlesPerWeek,
         },

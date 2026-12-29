@@ -1002,10 +1002,10 @@ export default function AddLinkModal({
   if (!isOpen || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-md p-2 sm:p-4 animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-[1100px] flex flex-col max-h-[90vh] border border-slate-200 dark:border-slate-800 overflow-hidden transition-all duration-200">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-white dark:bg-slate-900 animate-fadeIn">
+      <div className="w-full h-[100dvh] flex flex-col bg-white dark:bg-slate-900 overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-[#4A4A4A] dark:bg-slate-800 text-white shrink-0 border-b border-white/10 dark:border-slate-700/60 space-y-2.5">
+        <div className="px-4 py-3 sm:px-6 bg-[#4A4A4A] dark:bg-slate-800 text-white shrink-0 border-b border-white/10 dark:border-slate-700/60 space-y-2">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-white shadow-inner shrink-0">
@@ -1112,7 +1112,8 @@ export default function AddLinkModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 bg-[#FAF9F5]/60 dark:bg-slate-950">
+        <div className="p-3 sm:p-5 overflow-y-auto flex-1 bg-[#FAF9F5]/60 dark:bg-slate-950">
+          <div className="max-w-[1600px] mx-auto space-y-3.5">
           {saveSuccessNotification && (
             <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center justify-between gap-3 shadow-xs animate-fadeIn">
               <div className="flex items-center gap-2 min-w-0">
@@ -1144,8 +1145,11 @@ export default function AddLinkModal({
             </div>
           )}
 
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+          {/* Left Column: Product & Target GEOs */}
+          <div className="lg:col-span-5 space-y-3.5">
           {/* Section 1: Product Selection & Collapsible Site Switcher */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3.5 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -1409,7 +1413,7 @@ export default function AddLinkModal({
           </div>
 
           {/* Section 2: Target GEOs (Placed directly after Product Name) */}
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3 shadow-xs">
+          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
@@ -1517,9 +1521,12 @@ export default function AddLinkModal({
               </div>
             )}
           </div>
+          </div>
 
+          {/* Right Column: Country Links & Site Bridge/Buy Links */}
+          <div className="lg:col-span-7 space-y-3.5">
           {/* Section 3: Country-Specific Links (Different Links per Country) */}
-          <div className="space-y-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+          <div className="space-y-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
               <div>
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
@@ -2004,7 +2011,7 @@ export default function AddLinkModal({
           )}
 
           {/* Section 5: Link Status & Remarks (Dropdowns) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
             <div>
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-1.5">
                 Link Status
@@ -2047,6 +2054,9 @@ export default function AddLinkModal({
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
               />
             </div>
+          </div>
+          </div>
+          </div>
           </div>
         </div>
 
