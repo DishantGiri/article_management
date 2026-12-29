@@ -81,7 +81,7 @@ export async function GET(
           include: {
             site: true,
             category: true,
-            addedBy: { select: { name: true } },
+            addedBy: { select: { id: true, name: true } },
             articles: {
               select: {
                 id: true,
@@ -766,7 +766,7 @@ export async function PATCH(
           include: {
             site: true,
             category: true,
-            addedBy: { select: { name: true } },
+            addedBy: { select: { id: true, name: true } },
             articles: {
               select: {
                 id: true,

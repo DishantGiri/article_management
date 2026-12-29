@@ -5,7 +5,11 @@ import { authOptions } from "@/lib/auth";
 import { DEFAULT_COMMISSION_TIERS } from "@/app/api/commission-settings/route";
 import { cached, delByPattern } from "@/lib/redis";
 import { broadcastRealtimeEvent } from "@/lib/notifier";
-import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
+import {
+  getWriterTeamLeadIds,
+  isUserTeamLeadForSite,
+  resolveTeamLeadForSite,
+} from "@/lib/team-lead-helpers";
 import { fuzzyFilter, fuzzyMatchAny } from "@/lib/fuzzy";
 import { searchEsIds } from "@/lib/elasticsearch";
 import { findPhoneticFallbackIds } from "@/lib/phonetic-fallback";
@@ -1311,6 +1315,7 @@ async function createCommissionSaleForProduct(params: {
           writer: {
             include: {
               writerTeamLeads: { select: { teamLeadId: true } },
+              siteAccess: { select: { siteId: true, role: true, roles: true } },
             },
           },
           reviews: {
@@ -1489,23 +1494,38 @@ async function createCommissionSaleForProduct(params: {
 
   const writerTlIds = getWriterTeamLeadIds(writer);
   const approvingReviewerId = primaryProdArticle?.reviews?.[0]?.reviewedById;
-  const effectiveTlId =
-    approvingReviewerId && writerTlIds.includes(approvingReviewerId)
-      ? approvingReviewerId
-      : writerTlIds[0] || null;
 
-  if (effectiveTlId) {
-    const tl = await prisma.user.findUnique({
-      where: { id: effectiveTlId },
-      select: { id: true, name: true, commissionToPartyFund: true, hasLeftCompany: true, approved: true },
-    });
-    teamLeadId = tl?.id || null;
-    teamLeadName = tl?.name || null;
-    if (tl?.commissionToPartyFund || tl?.hasLeftCompany || !tl?.approved) {
+  const tlCandidates =
+    writerTlIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: writerTlIds } },
+          select: {
+            id: true,
+            name: true,
+            role: true,
+            commissionToPartyFund: true,
+            hasLeftCompany: true,
+            approved: true,
+            siteAccess: { select: { siteId: true, role: true, roles: true } },
+          },
+        })
+      : [];
+
+  const resolvedTl = resolveTeamLeadForSite({
+    siteId: product.siteId,
+    writerTlIds,
+    tlUsersById: new Map(tlCandidates.map((u) => [u.id, u])),
+    approvingReviewerId,
+  });
+
+  if (resolvedTl) {
+    teamLeadId = resolvedTl.id;
+    teamLeadName = resolvedTl.name;
+    if (resolvedTl.commissionToPartyFund || resolvedTl.hasLeftCompany || !resolvedTl.approved) {
       tlTransferred = tlAmount;
       tlAmount = 0;
     }
-  } else if (writer?.role === "TEAM_LEAD") {
+  } else if (writer && (writer.role === "TEAM_LEAD" || isUserTeamLeadForSite(writer, product.siteId))) {
     teamLeadId = writer.id;
     teamLeadName = writer.name;
     if (writer.commissionToPartyFund || writer.hasLeftCompany || !writer.approved) {

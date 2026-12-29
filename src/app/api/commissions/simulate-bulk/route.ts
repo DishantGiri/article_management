@@ -4,7 +4,11 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_COMMISSION_TIERS } from "@/app/api/commission-settings/route";
-import { getWriterTeamLeadIds } from "@/lib/team-lead-helpers";
+import {
+  getWriterTeamLeadIds,
+  isUserTeamLeadForSite,
+  resolveTeamLeadForSite,
+} from "@/lib/team-lead-helpers";
 import { pickPrimaryArticle } from "@/lib/article-status";
 import {
   type CommissionSaleTypeValue,
@@ -203,6 +207,7 @@ export async function POST(req: NextRequest) {
                   approved: true,
                   commissionToPartyFund: true,
                   writerTeamLeads: { select: { teamLeadId: true } },
+                  siteAccess: { select: { siteId: true, role: true, roles: true } },
                 },
               },
               reviews: {
@@ -270,9 +275,11 @@ export async function POST(req: NextRequest) {
           select: {
             id: true,
             name: true,
+            role: true,
             commissionToPartyFund: true,
             hasLeftCompany: true,
             approved: true,
+            siteAccess: { select: { siteId: true, role: true, roles: true } },
           },
         })
         : [];
@@ -547,17 +554,18 @@ export async function POST(req: NextRequest) {
 
       const writerTlIds = getWriterTeamLeadIds(writer);
       const approvingReviewerId = primaryArticle?.reviews?.[0]?.reviewedById;
-      const effectiveTlId =
-        approvingReviewerId && writerTlIds.includes(approvingReviewerId)
-          ? approvingReviewerId
-          : writerTlIds[0] || null;
+      const tl = resolveTeamLeadForSite({
+        siteId: matched.siteId,
+        writerTlIds,
+        tlUsersById: tlMap,
+        approvingReviewerId,
+      });
 
-      if (effectiveTlId) {
-        const tl = tlMap.get(effectiveTlId);
-        teamLeadId = tl?.id || null;
-        teamLeadName = tl?.name || null;
-        const isTlLeft = Boolean(tl?.hasLeftCompany || !tl?.approved);
-        const isTlPartyFlag = Boolean(tl?.commissionToPartyFund);
+      if (tl) {
+        teamLeadId = tl.id;
+        teamLeadName = tl.name;
+        const isTlLeft = Boolean(tl.hasLeftCompany || !tl.approved);
+        const isTlPartyFlag = Boolean(tl.commissionToPartyFund);
         if (isTlLeft || isTlPartyFlag) {
           tlTransferred = tlAmount;
           tlAmount = 0;
@@ -565,7 +573,7 @@ export async function POST(req: NextRequest) {
         } else {
           tlStatus = "ACTIVE";
         }
-      } else if (writer?.role === "TEAM_LEAD") {
+      } else if (writer && (writer.role === "TEAM_LEAD" || isUserTeamLeadForSite(writer, matched.siteId))) {
         teamLeadId = writer.id;
         teamLeadName = writer.name;
         const isTlLeft = Boolean(writer.hasLeftCompany || !writer.approved);

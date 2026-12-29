@@ -1,3 +1,5 @@
+import { parseSiteRoles } from "@/lib/permissions";
+
 export interface TeamLeadSummary {
   id: string;
   name: string;
@@ -151,4 +153,91 @@ export function parseIncomingTeamLeadIds(body: {
   }
 
   return undefined;
+}
+
+export interface SiteAwareTeamLeadCandidate {
+  id: string;
+  name: string;
+  role?: string | null;
+  commissionToPartyFund?: boolean;
+  hasLeftCompany?: boolean;
+  approved?: boolean;
+  siteAccess?: Array<{
+    siteId: string;
+    role?: string | null;
+    roles?: string | null;
+  }>;
+}
+
+export function isUserTeamLeadForSite(
+  user: Pick<SiteAwareTeamLeadCandidate, "siteAccess"> | null | undefined,
+  siteId?: string | null
+): boolean {
+  if (!user?.siteAccess || !siteId) return false;
+  return user.siteAccess.some(
+    (sa) => sa.siteId === siteId && parseSiteRoles(sa.roles, sa.role).includes("TEAM_LEAD")
+  );
+}
+
+/**
+ * Resolves the effective Team Lead for a given `(writerTlIds, siteId)` pair:
+ * 1. If one or more assigned TLs have explicit `TEAM_LEAD` role on `siteId` (Site TL),
+ *    that Site TL takes priority (preferring `approvingReviewerId` if they are also a Site TL for `siteId`).
+ * 2. Otherwise, falls back to an assigned TL with global `role === "TEAM_LEAD"` who either
+ *    has access to `siteId` or has no siteAccess restrictions.
+ * 3. Users whose primary role is NOT `TEAM_LEAD` (e.g. a `WRITER` who is only Site TL on Site B)
+ *    are NEVER returned for other sites where they do not hold `TEAM_LEAD` access.
+ */
+export function resolveTeamLeadForSite<T extends SiteAwareTeamLeadCandidate>(params: {
+  siteId?: string | null;
+  writerTlIds: string[];
+  tlUsersById: Map<string, T>;
+  approvingReviewerId?: string | null;
+}): T | null {
+  const { siteId, writerTlIds, tlUsersById, approvingReviewerId } = params;
+  const candidates = writerTlIds
+    .map((id) => tlUsersById.get(id))
+    .filter((u): u is T => Boolean(u));
+
+  if (candidates.length === 0) return null;
+
+  // Tier 1: Explicit Site TL for this exact siteId
+  const siteTls = siteId
+    ? candidates.filter((tl) => isUserTeamLeadForSite(tl, siteId))
+    : [];
+  if (siteTls.length > 0) {
+    if (approvingReviewerId) {
+      const reviewer = siteTls.find((tl) => tl.id === approvingReviewerId);
+      if (reviewer) return reviewer;
+    }
+    return siteTls[0];
+  }
+
+  // Tier 2: Global TEAM_LEAD with access to siteId (or unrestricted / no siteAccess rows)
+  const globalTlsForSite = candidates.filter((tl) => {
+    if (String(tl.role || "").toUpperCase() !== "TEAM_LEAD") return false;
+    if (!siteId || !tl.siteAccess || tl.siteAccess.length === 0) return true;
+    return tl.siteAccess.some((sa) => sa.siteId === siteId);
+  });
+  if (globalTlsForSite.length > 0) {
+    if (approvingReviewerId) {
+      const reviewer = globalTlsForSite.find((tl) => tl.id === approvingReviewerId);
+      if (reviewer) return reviewer;
+    }
+    return globalTlsForSite[0];
+  }
+
+  // Tier 3: Any global TEAM_LEAD (strictly excludes site-only TLs whose primary role != TEAM_LEAD)
+  const anyGlobalTls = candidates.filter(
+    (tl) => String(tl.role || "").toUpperCase() === "TEAM_LEAD"
+  );
+  if (anyGlobalTls.length > 0) {
+    if (approvingReviewerId) {
+      const reviewer = anyGlobalTls.find((tl) => tl.id === approvingReviewerId);
+      if (reviewer) return reviewer;
+    }
+    return anyGlobalTls[0];
+  }
+
+  return null;
 }

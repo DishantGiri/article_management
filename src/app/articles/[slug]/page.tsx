@@ -927,7 +927,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
                 {product.name || `Article ${formatShortId(article.id)}`}
               </h1>
               <p className="text-xs text-slate-400 font-medium mt-1 flex flex-wrap items-center gap-2">
-                <span>Added by {product.addedBy?.name || "Team"}</span>
+                <span>Added by {product.addedBy?.name || "No User"}</span>
                 {isSuperAdmin && (
                   <button
                     type="button"
@@ -2069,7 +2069,7 @@ export default function ArticleDetailPage({ params }: { params?: Promise<{ slug:
             <div className="px-6 py-5 space-y-4">
               <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl text-xs">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Added By</span>
-                <p className="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{product.addedBy?.name || "Team"}</p>
+                <p className="font-bold text-slate-800 dark:text-slate-100 mt-0.5">{product.addedBy?.name || "No User"}</p>
               </div>
 
               <div>
