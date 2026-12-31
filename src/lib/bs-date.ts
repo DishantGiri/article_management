@@ -279,3 +279,57 @@ export function formatDualLongDate(adYmd: string): {
 
   return { bsLong, adLong, dual };
 }
+
+/**
+ * Formats an ISO date/Date into both English AD ("Dec 31, 2026") and Nepali BS ("Poush 16, 2083 BS") in NPT.
+ */
+export function formatDualDateShort(dateInput?: string | Date | null): {
+  ad: string;
+  bs: string;
+} {
+  if (!dateInput) return { ad: "", bs: "" };
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (isNaN(d.getTime())) return { ad: "", bs: "" };
+  try {
+    const npt = new Date(d.getTime() + NPT_OFFSET_MS);
+    const adYmd = `${npt.getUTCFullYear()}-${pad2(npt.getUTCMonth() + 1)}-${pad2(npt.getUTCDate())}`;
+    const dual = adYmdToDual(adYmd);
+    const ad = `${dual.adMonthShort} ${dual.adDay}, ${dual.adYear}`;
+    const bs = `${dual.bsMonthName} ${dual.bsDay}, ${dual.bsYear} BS`;
+    return { ad, bs };
+  } catch {
+    return {
+      ad: d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      bs: "",
+    };
+  }
+}
+
+/**
+ * Formats an AD "YYYY-MM" month key into both AD ("Dec 2026") and BS month range ("Mangsir / Poush 2083 BS").
+ */
+export function formatDualAdMonthLabel(monthKey: string): {
+  ad: string;
+  bs: string;
+} {
+  const [y, m] = monthKey.split("-").map(Number);
+  if (!y || !m) return { ad: monthKey, bs: "" };
+  const ad = `${AD_MONTH_SHORT_EN[m - 1] || ""} ${y}`;
+  try {
+    const firstYmd = `${y}-${pad2(m)}-01`;
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const lastYmd = `${y}-${pad2(m)}-${pad2(lastDay)}`;
+    const firstDual = adYmdToDual(firstYmd);
+    const lastDual = adYmdToDual(lastYmd);
+
+    const bs =
+      firstDual.bsYear === lastDual.bsYear
+        ? firstDual.bsMonthName === lastDual.bsMonthName
+          ? `${firstDual.bsMonthName} ${firstDual.bsYear} BS`
+          : `${firstDual.bsMonthName} / ${lastDual.bsMonthName} ${firstDual.bsYear} BS`
+        : `${firstDual.bsMonthName} ${firstDual.bsYear} / ${lastDual.bsMonthName} ${lastDual.bsYear} BS`;
+    return { ad, bs };
+  } catch {
+    return { ad, bs: "" };
+  }
+}

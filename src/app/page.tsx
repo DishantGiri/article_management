@@ -93,6 +93,11 @@ const WriterPerformanceBarChart = dynamic(
 const AddProductModal = dynamic(() => import("@/components/AddProductModal"), { ssr: false });
 const EditProductModal = dynamic(() => import("@/components/EditProductModal"), { ssr: false });
 const AddLinkModal = dynamic(() => import("@/components/AddLinkModal"), { ssr: false });
+const SuperAdminCommissionOverview = dynamic(
+  () => import("@/components/dashboard/SuperAdminCommissionOverview"),
+  { ssr: false }
+);
+import type { SuperAdminCommissionOverview as SuperAdminCommissionOverviewData } from "@/lib/dashboard-commissions";
 
 interface DashboardData {
   role: "SUPER_ADMIN" | "ADMIN" | "LINKER" | "WRITER" | "TEAM_LEAD" | "PRODUCT_RESEARCHER";
@@ -189,6 +194,7 @@ interface DashboardData {
     monthlyData?: any[];
     writerPerformance?: any[];
     recentActivity?: any[];
+    commissionOverview?: SuperAdminCommissionOverviewData | null;
   };
 }
 
@@ -992,57 +998,57 @@ function ExecutiveCommandCenter({ data, role }: { data: DashboardData; role: str
       {/* 4-KPI HERO METRIC GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* Card 1: Total Products */}
-        <div className="bg-white rounded-2xl p-5 border border-[#CBCBCB]/60 shadow-xs card-hover-effect flex flex-col justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs card-hover-effect flex flex-col justify-between">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Products</span>
-              <p className="text-3xl font-extrabold text-slate-900 tracking-tight">{data.general.totalProducts}</p>
+              <p className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{data.general.totalProducts}</p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-100 dark:border-indigo-800/60">
               <Package className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-medium">Added Today</span>
-            <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200/50">
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">Added Today</span>
+            <span className="font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-full border border-indigo-200/50 dark:border-indigo-800/60">
               +{data.general.todaysProducts || sa.todaysProducts || 0}
             </span>
           </div>
         </div>
 
         {/* Card 2: Article Pipeline */}
-        <div className="bg-white rounded-2xl p-5 border border-[#CBCBCB]/60 shadow-xs card-hover-effect flex flex-col justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs card-hover-effect flex flex-col justify-between">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Articles Output</span>
-              <p className="text-3xl font-extrabold text-slate-900 tracking-tight">{data.general.completedArticles}</p>
+              <p className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{data.general.completedArticles}</p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-100 dark:border-emerald-800/60">
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-medium">Completion Rate</span>
-            <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/50">
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">Completion Rate</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200/50 dark:border-emerald-800/60">
               {completionRate}% ({data.general.inProgressArticles} active)
             </span>
           </div>
         </div>
 
         {/* Card 3: Link Network */}
-        <div className="bg-white rounded-2xl p-5 border border-[#CBCBCB]/60 shadow-xs card-hover-effect flex flex-col justify-between">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-[#CBCBCB]/60 dark:border-slate-800 shadow-xs card-hover-effect flex flex-col justify-between">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Affiliate Links</span>
-              <p className="text-3xl font-extrabold text-slate-900 tracking-tight">{data.general.totalLinks}</p>
+              <p className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">{data.general.totalLinks}</p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-100 dark:border-blue-800/60">
               <LinkIcon className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500 font-medium">Active Networks</span>
-            <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">Active Networks</span>
+            <span className="font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
               {sa.affiliateNetworks || 15} networks
             </span>
           </div>
@@ -1069,6 +1075,11 @@ function ExecutiveCommandCenter({ data, role }: { data: DashboardData; role: str
           </div>
         </div>
       </div>
+
+      {/* SUPER ADMIN: MONTHLY COMMISSION, PARTY FUND, BONUS & SEO POOLS */}
+      {role === "SUPER_ADMIN" && sa.commissionOverview && (
+        <SuperAdminCommissionOverview overview={sa.commissionOverview} />
+      )}
 
       {/* CHARTS ROW 1: Productivity & Status Donut */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

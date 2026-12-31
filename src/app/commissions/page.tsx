@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { formatShortId } from "@/lib/utils";
+import { formatDualDateShort } from "@/lib/bs-date";
 import {
   ReceiptText,
   Search,
@@ -246,6 +247,7 @@ export default function CommissionsPage() {
   const [search, setSearch] = useState("");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
+  const [dateCalendarMode, setDateCalendarMode] = useState<"BOTH" | "ENG" | "NP">("BOTH");
   const [saleTypeFilter, setSaleTypeFilter] = useState<string>("ALL"); // "ALL" | "FIRST_SALE" | "RESALE"
   const [statusFilter, setStatusFilter] = useState<string>("ALL");     // "ALL" | "PAID" | "PENDING"
   const assignmentParam = searchParams.get("assignment")?.toUpperCase();
@@ -1899,6 +1901,17 @@ export default function CommissionsPage() {
               ]}
             />
 
+            {/* Date Calendar Mode (ENG / NP) */}
+            <FilterSegmentedTabs
+              value={dateCalendarMode}
+              onChange={(val) => setDateCalendarMode(val as "BOTH" | "ENG" | "NP")}
+              options={[
+                { key: "BOTH", label: "ENG / NP" },
+                { key: "ENG", label: "ENG" },
+                { key: "NP", label: "NP" },
+              ]}
+            />
+
             {(search ||
               startDate ||
               endDate ||
@@ -1938,11 +1951,16 @@ export default function CommissionsPage() {
           <DateRangePicker
             startDate={startDate}
             endDate={endDate}
+            calendarMode={dateCalendarMode}
             onChange={(start, end) => {
               setStartDate(start);
               setEndDate(end);
             }}
-            placeholder="Filter by Range"
+            placeholder={
+              dateCalendarMode === "NP"
+                ? "Filter by BS Range"
+                : "Filter by Range"
+            }
             align="right"
             disableFutureDates={true}
             className="w-full sm:w-auto"
@@ -2049,15 +2067,18 @@ export default function CommissionsPage() {
                           <div title={sale.id} className="font-extrabold font-mono text-slate-800 dark:text-slate-100">
                             {formatShortId(sale.id)}
                           </div>
-                          <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                            <Calendar className="w-3 h-3 text-slate-400" />
-                            <span>
-                              {new Date(sale.saleDate).toLocaleDateString("en-US", {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                              })}
-                            </span>
+                          <div className="text-[10px] text-slate-400 flex items-start gap-1 mt-0.5">
+                            <Calendar className="w-3 h-3 text-slate-400 mt-0.5 shrink-0" />
+                            <div className="leading-tight">
+                              {dateCalendarMode !== "NP" && (
+                                <div>{formatDualDateShort(sale.saleDate).ad}</div>
+                              )}
+                              {dateCalendarMode !== "ENG" && formatDualDateShort(sale.saleDate).bs && (
+                                <div className={dateCalendarMode === "NP" ? "" : "text-[9.5px] text-slate-400/90"}>
+                                  {formatDualDateShort(sale.saleDate).bs}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </td>
 
@@ -2613,11 +2634,14 @@ export default function CommissionsPage() {
 
                         {/* Date */}
                         <td className="py-3.5 px-3 whitespace-nowrap text-slate-500 dark:text-slate-400 text-[11px]">
-                          {new Date(prod.latestDate).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
+                          {dateCalendarMode !== "NP" && (
+                            <div>{formatDualDateShort(prod.latestDate).ad}</div>
+                          )}
+                          {dateCalendarMode !== "ENG" && formatDualDateShort(prod.latestDate).bs && (
+                            <div className={dateCalendarMode === "NP" ? "" : "text-[10px] text-slate-400 dark:text-slate-500"}>
+                              {formatDualDateShort(prod.latestDate).bs}
+                            </div>
+                          )}
                         </td>
 
                         {/* Commission Amount: Total, Paid & Unpaid */}
@@ -3425,11 +3449,10 @@ export default function CommissionsPage() {
               <div>
                 Date of Sale:{" "}
                 <span className="text-slate-700 dark:text-slate-200 font-semibold">
-                  {new Date(detailsSale.saleDate).toLocaleDateString("en-US", {
-                    month: "long",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
+                  {formatDualDateShort(detailsSale.saleDate).ad}
+                  {formatDualDateShort(detailsSale.saleDate).bs
+                    ? ` (${formatDualDateShort(detailsSale.saleDate).bs})`
+                    : ""}
                 </span>
               </div>
               {detailsSale.notes && (
@@ -3853,11 +3876,10 @@ export default function CommissionsPage() {
                           Rs. {sale.amount.toFixed(2)}
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          {new Date(sale.saleDate).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
+                          {formatDualDateShort(sale.saleDate).ad}
+                          {formatDualDateShort(sale.saleDate).bs
+                            ? ` · ${formatDualDateShort(sale.saleDate).bs}`
+                            : ""}
                           {sale.notes && ` • ${sale.notes}`}
                         </div>
                       </div>

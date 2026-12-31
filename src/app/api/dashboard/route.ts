@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { cached } from "@/lib/redis";
 import { isWriterAssignedToTlFilter } from "@/lib/team-lead-helpers";
+import { aggregateMonthlyCommissions } from "@/lib/dashboard-commissions";
 
 // GET /api/dashboard - role-aware stats
 export async function GET(req: NextRequest) {
@@ -470,7 +471,8 @@ export async function GET(req: NextRequest) {
           allWriters,
           allProductsRecent,
           allArticlesRecent,
-          allLinksRecent
+          allLinksRecent,
+          commissionSales
         ] = await Promise.all([
           prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
           prisma.article.aggregate({
@@ -486,7 +488,23 @@ export async function GET(req: NextRequest) {
           }),
           prisma.product.findMany({ take: 20, orderBy: { addedAt: 'desc' }, select: { id: true, name: true, addedAt: true, addedBy: { select: { name: true } } } }),
           prisma.article.findMany({ take: 20, orderBy: { updatedAt: 'desc' }, select: { id: true, status: true, updatedAt: true, product: { select: { name: true } }, writer: { select: { name: true } } } }),
-          prisma.linkLog.findMany({ take: 20, orderBy: { addedAt: 'desc' }, select: { id: true, status: true, addedAt: true, product: { select: { name: true } }, addedBy: { select: { name: true } } } })
+          prisma.linkLog.findMany({ take: 20, orderBy: { addedAt: 'desc' }, select: { id: true, status: true, addedAt: true, product: { select: { name: true } }, addedBy: { select: { name: true } } } }),
+          role === "SUPER_ADMIN"
+            ? prisma.commissionSale.findMany({
+                select: {
+                  amount: true,
+                  partyAmount: true,
+                  bonusAmount: true,
+                  seoAmount: true,
+                  linkerAmount: true,
+                  writerAmount: true,
+                  tlAmount: true,
+                  paymentStatus: true,
+                  saleType: true,
+                  saleDate: true,
+                },
+              })
+            : Promise.resolve([]),
         ]);
 
         const roleCountMap = new Map(userRoleGroups.map((g) => [g.role, g._count._all]));
@@ -570,6 +588,9 @@ export async function GET(req: NextRequest) {
           ...(affiliateNetworksGroupSuper || []).map((a: any) => a.name)
         ]);
 
+        const commissionOverview =
+          role === "SUPER_ADMIN" ? aggregateMonthlyCommissions(commissionSales, 6) : null;
+
         superAdminData = {
           totalWriters, totalLinkers, totalTeamLeads,
           totalSites, totalCategories, affiliateNetworks: superAffiliateNames.size,
@@ -577,7 +598,8 @@ export async function GET(req: NextRequest) {
           avgWritingTime: avgWritingTime.toFixed(1),
           monthlyData,
           writerPerformance,
-          recentActivity
+          recentActivity,
+          commissionOverview,
         };
       } catch (e: any) {
         console.error("Super Admin Fetch Error:", e);

@@ -2,6 +2,14 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  adYmdToDual,
+  getBsMonthDetails,
+  getCurrentBsMonthKey,
+  getCurrentNptYmd,
+} from "@/lib/bs-date";
+
+export type DateCalendarMode = "BOTH" | "ENG" | "NP";
 
 interface DateRangePickerProps {
   startDate: string; // "YYYY-MM-DD"
@@ -12,6 +20,7 @@ interface DateRangePickerProps {
   align?: "left" | "right";
   maxDate?: string; // "YYYY-MM-DD"
   disableFutureDates?: boolean;
+  calendarMode?: DateCalendarMode;
 }
 
 export default function DateRangePicker({
@@ -23,6 +32,7 @@ export default function DateRangePicker({
   align = "left",
   maxDate,
   disableFutureDates = true,
+  calendarMode = "ENG",
 }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentDate, setCurrentDate] = useState(() => {
@@ -36,12 +46,14 @@ export default function DateRangePicker({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Sync state if startDate prop changes
-  useEffect(() => {
+  const [prevStartDate, setPrevStartDate] = useState(startDate);
+  if (prevStartDate !== startDate) {
+    setPrevStartDate(startDate);
     if (startDate) {
       const [year, month, day] = startDate.split("-").map(Number);
       setCurrentDate(new Date(year, month - 1, day));
     }
-  }, [startDate]);
+  }
 
   // Click outside handler
   useEffect(() => {
@@ -101,6 +113,22 @@ export default function DateRangePicker({
   const formatDisplay = (val: string) => {
     if (!val) return "";
     const [y, m, d] = val.split("-");
+    if (calendarMode === "NP") {
+      try {
+        const dual = adYmdToDual(val);
+        return `${dual.bsMonthName.slice(0, 3)} ${dual.bsDay}, ${dual.bsYear}`;
+      } catch {
+        return `${d}-${m}-${y}`;
+      }
+    }
+    if (calendarMode === "BOTH") {
+      try {
+        const dual = adYmdToDual(val);
+        return `${d}-${m}-${y} (${dual.bsMonthName.slice(0, 3)} ${dual.bsDay})`;
+      } catch {
+        return `${d}-${m}-${y}`;
+      }
+    }
     return `${d}-${m}-${y}`;
   };
 
@@ -109,7 +137,7 @@ export default function DateRangePicker({
     if (preset === "ALL") {
       onChange("", "");
     } else if (preset === "TODAY") {
-      const formatted = formatDateYMD(now);
+      const formatted = calendarMode === "ENG" ? formatDateYMD(now) : getCurrentNptYmd();
       onChange(formatted, formatted);
     } else if (preset === "YESTERDAY") {
       const y = new Date();
@@ -121,8 +149,15 @@ export default function DateRangePicker({
       past.setDate(past.getDate() - 7);
       onChange(formatDateYMD(past), formatDateYMD(now));
     } else if (preset === "THIS_MONTH") {
-      const start = new Date(now.getFullYear(), now.getMonth(), 1);
-      onChange(formatDateYMD(start), formatDateYMD(now));
+      if (calendarMode === "NP") {
+        const bsDetails = getBsMonthDetails(getCurrentBsMonthKey());
+        const todayNpt = getCurrentNptYmd();
+        const endYmd = bsDetails.endAdYmd > todayNpt ? todayNpt : bsDetails.endAdYmd;
+        onChange(bsDetails.startAdYmd, endYmd);
+      } else {
+        const start = new Date(now.getFullYear(), now.getMonth(), 1);
+        onChange(formatDateYMD(start), formatDateYMD(now));
+      }
     }
     setIsOpen(false);
     setHoveredDate(null);
@@ -309,7 +344,7 @@ export default function DateRangePicker({
               onClick={() => handleSelectPreset("YESTERDAY")}
               className="py-1 px-1 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-[#6D8196] hover:text-white transition text-center cursor-pointer"
             >
-              Y'day
+              Y&apos;day
             </button>
             <button
               type="button"
@@ -343,8 +378,21 @@ export default function DateRangePicker({
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 text-center">
               {months[month]} <span className="text-[#6D8196] font-extrabold">{year}</span>
+              {calendarMode !== "ENG" && (
+                <span className="block text-[10px] font-medium text-slate-400">
+                  {(() => {
+                    try {
+                      const mid = `${year}-${String(month + 1).padStart(2, "0")}-15`;
+                      const dual = adYmdToDual(mid);
+                      return `${dual.bsMonthName} ${dual.bsYear} BS`;
+                    } catch {
+                      return "";
+                    }
+                  })()}
+                </span>
+              )}
             </span>
             <button
               type="button"
