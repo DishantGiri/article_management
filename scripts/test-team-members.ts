@@ -40,7 +40,7 @@ function runTests() {
   assert.equal(emptySummary.completedArticlesCount, 0);
   assert.equal(emptySummary.avgTurnaroundMin, null);
   assert.equal(emptySummary.topProducer.kind, "none");
-  assert.equal(formatTurnaroundTime(emptySummary.avgTurnaroundMin), "—");
+  assert.equal(formatTurnaroundTime(emptySummary.avgTurnaroundMin), "-");
 
   // 2. 51 writers with zero completed articles -> must NEVER pick writer #1 as Top Producer
   const fiftyOneZero = Array.from({ length: 51 }, (_, i) =>

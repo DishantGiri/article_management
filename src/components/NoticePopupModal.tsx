@@ -2,130 +2,172 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
-import { ArchedNotificationCard } from "./ArchedNotificationCard";
 import { isUserTargeted } from "@/lib/noticeUtils";
-
-interface PendingNotice {
-  id: string;
-  title: string;
-  content: string;
-  category: string;
-  createdAt: string;
-  createdBy: { id: string; name: string; role: string };
-}
+import { NoticeItem, mergeNoticeQueue } from "@/lib/noticeBoard";
+import NoticeReader from "@/components/notices/NoticeReader";
 
 export default function NoticePopupModal() {
   const { data: session, status } = useSession();
-  const [queue, setQueue] = useState<PendingNotice[]>([]);
-  const [currentNotice, setCurrentNotice] = useState<PendingNotice | null>(null);
-  const [acknowledging, setAcknowledging] = useState(false);
-  const [visible, setVisible] = useState(false);
+  const [queue, setQueue] = useState<NoticeItem[]>([]);
+  const [composerOpen, setComposerOpen] = useState(false);
 
-  // Fetch pending (unacknowledged) notices on mount
+  const userId = session?.user?.id ? String(session.user.id) : undefined;
+  const userRole = session?.user?.role;
+
+  // Clear queue immediately on logout or identity change so restricted content never leaks
+  const [activeUserId, setActiveUserId] = useState<string | undefined>(userId);
+  if (activeUserId !== userId) {
+    setActiveUserId(userId);
+    setQueue([]);
+  }
+
+  const currentNotice =
+    status === "authenticated" && !composerOpen ? (queue[0] ?? null) : null;
+
+  const fetchPending = useCallback(async () => {
+    if (status !== "authenticated" || !userId) return;
+    try {
+      const res = await fetch("/api/notices/pending", { cache: "no-store" });
+      if (!res.ok) return;
+      const data: NoticeItem[] = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        setQueue((prev) => mergeNoticeQueue(prev, data, "append"));
+      }
+    } catch (e) {
+      console.error("Failed to fetch pending notices:", e);
+    }
+  }, [status, userId]);
+
+  // Fetch pending notices on auth & on network reconnect
   useEffect(() => {
     if (status !== "authenticated") return;
-
-    const fetchPending = async () => {
-      try {
-        const res = await fetch("/api/notices/pending");
-        if (!res.ok) return;
-        const data: PendingNotice[] = await res.json();
-        if (data.length > 0) {
-          setQueue(data);
+    let cancelled = false;
+    fetch("/api/notices/pending", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: NoticeItem[]) => {
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          setQueue((prev) => mergeNoticeQueue(prev, data, "append"));
         }
-      } catch (e) {
-        console.error("Failed to fetch pending notices:", e);
-      }
-    };
+      })
+      .catch((e) => console.error("Failed to fetch pending notices:", e));
 
-    fetchPending();
-  }, [status]);
+    const handleOnline = () => {
+      void fetchPending();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [status, fetchPending]);
+
+  // Avoid interrupting an active composer draft
+  useEffect(() => {
+    const handleComposerState = (e: Event) => {
+      const detail = (e as CustomEvent<{ open?: boolean }>).detail;
+      setComposerOpen(Boolean(detail?.open));
+    };
+    window.addEventListener("notice-composer-state", handleComposerState);
+    return () => window.removeEventListener("notice-composer-state", handleComposerState);
+  }, []);
 
   // Listen for real-time NOTICE_PUBLISHED WebSocket events
   useEffect(() => {
+    if (status !== "authenticated") return;
     const handleWsNotice = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (detail && detail.type === "NOTICE_PUBLISHED" && detail.data) {
         const targetRolesRaw = detail.data.targetRoles || detail.data.targetRole || "ALL";
-        const userRole = session?.user?.role;
-
-        // Strictly check if this notice targets current user's role
         if (!isUserTargeted(targetRolesRaw, userRole)) {
           return;
         }
 
-        const notice: PendingNotice = {
+        const notice: NoticeItem = {
           id: detail.data.id,
           title: detail.data.title,
           content: detail.data.content,
           category: detail.data.category,
+          targetRoles: targetRolesRaw,
           createdAt: detail.data.createdAt,
           createdBy: detail.data.createdBy,
+          isRead: false,
         };
-        setQueue((prev) => {
-          // Avoid duplicate
-          if (prev.some((n) => n.id === notice.id)) return prev;
-          return [notice, ...prev];
-        });
+
+        setQueue((prev) => mergeNoticeQueue(prev, [notice], "prepend"));
       }
     };
 
     window.addEventListener("notice-published", handleWsNotice);
     return () => window.removeEventListener("notice-published", handleWsNotice);
-  }, [session?.user?.role]);
+  }, [status, userRole]);
 
-  // Show next notice from queue
+  // Sync acknowledgments across tabs and from the Notice Board page
   useEffect(() => {
-    if (!currentNotice && queue.length > 0) {
-      setCurrentNotice(queue[0]);
-      setVisible(true);
-    }
-  }, [queue, currentNotice]);
+    const removeAcked = (noticeId: string) => {
+      setQueue((prev) => prev.filter((n) => n.id !== noticeId));
+    };
 
-  const handleAcknowledge = useCallback(async () => {
-    if (!currentNotice || acknowledging) return;
-    setAcknowledging(true);
+    const handleLocalAck = (event: Event) => {
+      const noticeId = (event as CustomEvent<{ noticeId?: string }>).detail?.noticeId;
+      if (noticeId) removeAcked(noticeId);
+    };
+    window.addEventListener("notice-acknowledged", handleLocalAck);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel("notice-board-sync");
+      channel.onmessage = (msg) => {
+        if (msg.data?.type === "NOTICE_ACKED" && msg.data.noticeId) {
+          removeAcked(msg.data.noticeId);
+        }
+      };
+    }
+
+    return () => {
+      window.removeEventListener("notice-acknowledged", handleLocalAck);
+      channel?.close();
+    };
+  }, []);
+
+  const handleAcknowledge = useCallback(async (): Promise<boolean> => {
+    if (!currentNotice) return false;
+    const targetId = currentNotice.id;
     try {
-      await fetch(`/api/notices/${currentNotice.id}/ack`, {
+      const res = await fetch(`/api/notices/${targetId}/ack`, {
         method: "POST",
       });
-      // Notify notices page to update if open
-      window.dispatchEvent(new CustomEvent("notice-acknowledged", { detail: { noticeId: currentNotice.id } }));
-    } catch (e) {
-      console.error("Failed to acknowledge notice:", e);
-    }
-    setAcknowledging(false);
-    setVisible(false);
-    // Wait for fade-out animation, then move to next
-    setTimeout(() => {
-      setQueue((prev) => prev.filter((n) => n.id !== currentNotice.id));
-      setCurrentNotice(null);
-    }, 300);
-  }, [currentNotice, acknowledging]);
+      if (!res.ok) return false;
 
-  if (!visible || !currentNotice) return null;
+      window.dispatchEvent(
+        new CustomEvent("notice-acknowledged", { detail: { noticeId: targetId } })
+      );
+
+      if (typeof BroadcastChannel !== "undefined") {
+        const ch = new BroadcastChannel("notice-board-sync");
+        ch.postMessage({ type: "NOTICE_ACKED", noticeId: targetId });
+        ch.close();
+      }
+
+      // Allow ~450ms for the animated green check before advancing the queue
+      setTimeout(() => {
+        setQueue((prev) => prev.filter((n) => n.id !== targetId));
+      }, 450);
+
+      return true;
+    } catch {
+      return false;
+    }
+  }, [currentNotice]);
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 xs:p-4 sm:p-6 overflow-y-auto min-h-[100dvh]">
-      {/* Soft Blurred Ambient Backdrop (Non-dismissable to enforce acknowledgment) */}
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-fadeIn pointer-events-auto" />
-
-      {/* Arched Notification Modal Card Container */}
-      <div className="relative z-10 animate-bouncePop w-full max-w-[340px] xs:max-w-[380px] sm:max-w-[420px] my-auto py-6 sm:py-10 flex justify-center">
-        <ArchedNotificationCard
-          category={currentNotice.category}
-          count={queue.length}
-          title={currentNotice.title}
-          message={currentNotice.content}
-          authorName={currentNotice.createdBy?.name}
-          createdAt={currentNotice.createdAt}
-          actionLabel="I have understood"
-          isAcknowledging={acknowledging}
-          onAction={handleAcknowledge}
-          showCloseButton={false}
-          isModal={true}
-        />
-      </div>
-    </div>
+    <NoticeReader
+      isOpen={Boolean(currentNotice) && !composerOpen && status === "authenticated"}
+      notice={currentNotice}
+      mode="popup"
+      allowDismiss={false}
+      queuePosition={1}
+      queueTotal={queue.length}
+      onAcknowledge={handleAcknowledge}
+    />
   );
 }

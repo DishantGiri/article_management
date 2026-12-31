@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { NoticeCategory } from "@/generated/prisma/client";
+import { isUserTargeted } from "@/lib/noticeUtils";
 
 // GET /api/notices/[id] - retrieve notice detail
 export async function GET(
@@ -44,6 +45,13 @@ export async function GET(
       return NextResponse.json({ error: "Notice not found" }, { status: 404 });
     }
 
+    if (!isAdmin && !isUserTargeted(notice.targetRoles, session.user.role)) {
+      return NextResponse.json(
+        { error: "Forbidden: You do not have access to this notice." },
+        { status: 403 }
+      );
+    }
+
     const isRead = notice.acknowledgments.some((a) => a.userId === String(session.user.id));
 
     return NextResponse.json({
@@ -53,9 +61,10 @@ export async function GET(
       acknowledgments: isAdmin ? notice.acknowledgments : undefined,
       totalAcknowledgments: notice.acknowledgments.length,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[GET /api/notices/[id]]", err);
-    return NextResponse.json({ error: err.message || "Failed to fetch notice" }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to fetch notice";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -113,15 +122,16 @@ export async function PUT(
       },
       include: {
         createdBy: {
-          select: { id: true, name: true, role: true },
+          select: { id: true, name: true, role: true, image: true },
         },
       },
     });
 
     return NextResponse.json(updated);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[PUT /api/notices/[id]]", err);
-    return NextResponse.json({ error: err.message || "Failed to update notice" }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to update notice";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -155,8 +165,9 @@ export async function DELETE(
     });
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[DELETE /api/notices/[id]]", err);
-    return NextResponse.json({ error: err.message || "Failed to delete notice" }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to delete notice";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

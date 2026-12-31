@@ -7,18 +7,28 @@ import { NoticeCategory } from "@/generated/prisma/client";
 import { isUserTargeted } from "@/lib/noticeUtils";
 import { fuzzyFilter } from "@/lib/fuzzy";
 
-function normalizeTargetRoles(input: any): string {
-  if (!input || input === "ALL") return "ALL";
+function normalizeTargetRoles(input: unknown): string | null {
+  if (input === "ALL") return "ALL";
   if (Array.isArray(input)) {
-    const valid = input.filter((r) => r && r !== "ALL");
-    return valid.length > 0 ? valid.join(",") : "ALL";
+    const valid = input
+      .map((r) => String(r ?? "").trim().toUpperCase())
+      .filter(Boolean);
+    if (valid.length === 0) return null;
+    if (valid.includes("ALL")) return "ALL";
+    return Array.from(new Set(valid)).join(",");
   }
   if (typeof input === "string") {
     const trimmed = input.trim();
-    if (!trimmed || trimmed === "ALL") return "ALL";
-    return trimmed;
+    if (!trimmed) return null;
+    const parts = trimmed
+      .split(",")
+      .map((r) => r.trim().toUpperCase())
+      .filter(Boolean);
+    if (parts.length === 0) return null;
+    if (parts.includes("ALL")) return "ALL";
+    return Array.from(new Set(parts)).join(",");
   }
-  return "ALL";
+  return null;
 }
 
 // GET /api/notices - retrieve notices with category filter, role filter & read state
@@ -44,7 +54,7 @@ export async function GET(req: NextRequest) {
 
     const isAdmin = currentUserRole === "ADMIN" || currentUserRole === "SUPER_ADMIN";
 
-    const where: any = {};
+    const where: Record<string, unknown> = {};
 
     if (category && category !== "ALL") {
       where.category = category as NoticeCategory;
@@ -105,9 +115,10 @@ export async function GET(req: NextRequest) {
     }));
 
     return NextResponse.json(formatted);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[GET /api/notices]", err);
-    return NextResponse.json({ error: err.message || "Failed to fetch notices" }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to fetch notices";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -141,7 +152,15 @@ export async function POST(req: NextRequest) {
     const validCategories = ["IMPORTANT", "GENERAL", "SUGGESTION", "URGENT", "ANNOUNCEMENT"];
     const targetCategory = validCategories.includes(category) ? (category as NoticeCategory) : NoticeCategory.GENERAL;
 
-    const normalizedRoles = normalizeTargetRoles(targetRoles || targetRole);
+    const rawAudience = targetRoles !== undefined ? targetRoles : targetRole;
+    const normalizedRoles =
+      rawAudience === undefined ? "ALL" : normalizeTargetRoles(rawAudience);
+    if (!normalizedRoles) {
+      return NextResponse.json(
+        { error: "At least one target audience role must be selected" },
+        { status: 400 }
+      );
+    }
 
     const created = await prisma.notice.create({
       data: {
@@ -153,7 +172,7 @@ export async function POST(req: NextRequest) {
       },
       include: {
         createdBy: {
-          select: { id: true, name: true, role: true },
+          select: { id: true, name: true, role: true, image: true },
         },
       },
     });
@@ -175,8 +194,9 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(created, { status: 201 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[POST /api/notices]", err);
-    return NextResponse.json({ error: err.message || "Failed to create notice" }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to create notice";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

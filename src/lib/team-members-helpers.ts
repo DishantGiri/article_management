@@ -58,7 +58,7 @@ export function getMemberTeamLeads(
 }
 
 export function formatTurnaroundTime(mins: number | null | undefined): string {
-  if (mins === null || mins === undefined || mins <= 0) return "—";
+  if (mins === null || mins === undefined || mins <= 0) return "-";
   const rounded = Math.round(mins);
   const h = Math.floor(rounded / 60);
   const m = rounded % 60;

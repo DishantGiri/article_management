@@ -99,7 +99,7 @@ export default function ReportRichEditor({
     canonicalDoc.blocks.forEach((b, idx) => {
       if (b.type === "ul" && b.items) {
         b.items.forEach((item) => {
-          const line = item.url ? `${item.text} — ${item.url}` : item.text;
+          const line = item.url ? `${item.text} - ${item.url}` : item.text;
           units.push({
             blockIndex: idx,
             type: "li",

@@ -152,7 +152,7 @@ export function buildCanonicalReportDocument(
   const targetRole = (targetUser.role || "WRITER").toUpperCase();
   const periodLabel = formatPeriodLabel(startDate, endDate);
   const roleLabel = targetRole.replace(/_/g, " ");
-  const title = `Work Report — ${targetUser.name || "User"}`;
+  const title = `Work Report - ${targetUser.name || "User"}`;
 
   const blocks: CanonicalReportDocument["blocks"] = [];
   const htmlParts: string[] = [];
@@ -191,7 +191,7 @@ export function buildCanonicalReportDocument(
       const safeHref = sanitizeSafeUrl(item.url);
       if (safeHref) {
         htmlParts.push(
-          `<li>${escapeHtml(item.text)} — <a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeHref)}</a></li>`
+          `<li>${escapeHtml(item.text)} - <a href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(safeHref)}</a></li>`
         );
         textParts.push(`  - ${item.text} | ${safeHref}`);
       } else {
@@ -208,23 +208,22 @@ export function buildCanonicalReportDocument(
     pushGroup(
       "New Articles",
       (w.newArticles || []).map((a: any) => ({
-        text: `${a.productName} (${a.siteName}) [${a.status}]${
-          caller.role !== "WRITER" && a.writingTimeMin ? ` · ${a.writingTimeMin} mins` : ""
-        }`,
+        text: `${a.productName} (${a.siteName}) [${a.status}]${caller.role !== "WRITER" && a.writingTimeMin ? ` · ${a.writingTimeMin} mins` : ""
+          }`,
         url: a.articleLink,
       }))
     );
     pushGroup(
       "Updates",
       (w.updates || []).map((u: any) => ({
-        text: `${u.productName} (${u.siteName})${u.notes ? ` — ${u.notes}` : ""}`,
+        text: `${u.productName} (${u.siteName})${u.notes ? ` - ${u.notes}` : ""}`,
         url: u.articleLink,
       }))
     );
     pushGroup(
       "Fixes (Redos Addressed)",
       (w.fixes || []).map((f: any) => ({
-        text: `${f.productName} (${f.siteName})${f.notes ? ` — ${f.notes}` : ""}`,
+        text: `${f.productName} (${f.siteName})${f.notes ? ` - ${f.notes}` : ""}`,
         url: f.articleLink,
       }))
     );
@@ -235,16 +234,15 @@ export function buildCanonicalReportDocument(
     pushGroup(
       "Checked Articles",
       (tl.reviews || []).map((r: any) => ({
-        text: `[${r.verdict}] ${r.productName} (${r.siteName}) · Writer: ${r.writerName}${
-          r.suggestion ? ` — Remarks: ${r.suggestion}` : ""
-        }`,
+        text: `[${r.verdict}] ${r.productName} (${r.siteName}) · Writer: ${r.writerName}${r.suggestion ? ` - Remarks: ${r.suggestion}` : ""
+          }`,
         url: r.articleLink,
       }))
     );
     pushGroup(
       "Special Approvals",
       (tl.specialApprovals || []).map((sa: any) => ({
-        text: `${sa.productName}${sa.siteName ? ` (${sa.siteName})` : ""} · Writer: ${sa.writerName} — ${sa.reason}`,
+        text: `${sa.productName}${sa.siteName ? ` (${sa.siteName})` : ""} · Writer: ${sa.writerName} - ${sa.reason}`,
       }))
     );
   }
@@ -254,25 +252,23 @@ export function buildCanonicalReportDocument(
     pushGroup(
       "Links Added",
       (lk.linksAdded || []).map((l: any) => ({
-        text: `${l.productName} (${l.siteName}) · ${l.affiliateName} [${l.status}]${
-          l.buyLink ? ` · Buy: ${l.buyLink}` : ""
-        }`,
+        text: `${l.productName} (${l.siteName}) · ${l.affiliateName} [${l.status}]${l.buyLink ? ` · Buy: ${l.buyLink}` : ""
+          }`,
         url: l.bridgePageLink,
       }))
     );
     pushGroup(
       "Links Updated",
       (lk.linksUpdated || []).map((u: any) => ({
-        text: `${u.productName} (${u.siteName})${u.notes ? ` — ${u.notes}` : ""}`,
+        text: `${u.productName} (${u.siteName})${u.notes ? ` - ${u.notes}` : ""}`,
         url: u.newBridgeLink,
       }))
     );
     pushGroup(
       "Redirected Products",
       (lk.redirectedProducts || []).map((r: any) => ({
-        text: `${r.productName} (${r.siteName})${r.affiliateName ? ` [${r.affiliateName}]` : ""}${
-          r.notes ? ` — ${r.notes}` : ""
-        }`,
+        text: `${r.productName} (${r.siteName})${r.affiliateName ? ` [${r.affiliateName}]` : ""}${r.notes ? ` - ${r.notes}` : ""
+          }`,
         url: r.bridgePageLink,
       }))
     );

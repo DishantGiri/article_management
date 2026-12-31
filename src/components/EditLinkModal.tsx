@@ -263,8 +263,8 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
     const productArticles = Array.isArray(selectedProduct?.articles) && selectedProduct.articles.length > 0
       ? selectedProduct.articles
       : selectedProduct?.article
-      ? [{ id: "primary", country: null, articleLink: selectedProduct.article.articleLink }]
-      : [];
+        ? [{ id: "primary", country: null, articleLink: selectedProduct.article.articleLink }]
+        : [];
     const seenArticleUrls = new Set<string>();
     for (const art of productArticles) {
       if (art?.articleLink && !seenArticleUrls.has(art.articleLink)) {
@@ -443,7 +443,7 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
               });
             setLinkerUsers(list);
           })
-          .catch(() => {});
+          .catch(() => { });
       }
 
       setApplyToAllSites(false);
@@ -623,15 +623,15 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
 
     const currentGeos = useCountrySpecificLinks
       ? countryLinks.map((c) => ({
-          geo: c.geo.trim().toUpperCase(),
-          affiliateLink: c.affiliateLink.trim(),
-          affiliateName: c.affiliateName.trim(),
-        }))
+        geo: c.geo.trim().toUpperCase(),
+        affiliateLink: c.affiliateLink.trim(),
+        affiliateName: c.affiliateName.trim(),
+      }))
       : geos.map((g) => ({
-          geo: g.trim().toUpperCase(),
-          affiliateLink: primaryAffLink.trim(),
-          affiliateName: primaryAffName.trim(),
-        }));
+        geo: g.trim().toUpperCase(),
+        affiliateLink: primaryAffLink.trim(),
+        affiliateName: primaryAffName.trim(),
+      }));
 
     const originalGeos = (link.geos || [])
       .map((g) => ({
@@ -894,839 +894,839 @@ export default function EditLinkModal({ isOpen, onClose, onSuccess, link }: Edit
         {/* Modal Body */}
         <div className="p-3 sm:p-5 overflow-y-auto flex-1 bg-[#FAF9F5]/60 dark:bg-slate-950">
           <div className="max-w-[1600px] mx-auto space-y-3.5">
-          {error && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {link.linkerRemarks && link.linkerRemarks.includes("[Flagged by") && (
-            <div>
-              <FormattedRemarks remarks={link.linkerRemarks} date={link.addedAt} />
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-          {/* Left Column: Product & Target GEOs */}
-          <div className="lg:col-span-5 space-y-3.5">
-          {/* Section 1: Associated Product (Locked) */}
-          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                Product
-              </label>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200/60 dark:border-slate-700">
-                  <Lock className="w-3 h-3 text-slate-400" />
-                  Locked to Link Log
-                </span>
-                {selectedProduct && (
-                  <span title={selectedProduct.id} className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    ID: <strong className="text-slate-800 dark:text-slate-200 font-mono">{formatShortId(selectedProduct.id)}</strong>
-                  </span>
-                )}
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
+                <span>{error}</span>
               </div>
-            </div>
+            )}
 
-            <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-200">
-              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                <span className="truncate">{selectedProduct?.name || "Unknown Product"}</span>
-                {selectedProduct?.site?.name && (
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-slate-700 shrink-0">
-                    Site: {selectedProduct.site.name}
-                  </span>
-                )}
-                {productSlug && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-md border border-indigo-200/80 dark:border-indigo-800/60 shrink-0">
-                    /{productSlug}
-                  </span>
-                )}
+            {link.linkerRemarks && link.linkerRemarks.includes("[Flagged by") && (
+              <div>
+                <FormattedRemarks remarks={link.linkerRemarks} date={link.addedAt} />
               </div>
-              <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-2" />
-            </div>
+            )}
 
-            {/* Product Quick-Info Bar if selected */}
-            {selectedProduct && (
-              <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <div className="min-w-0">
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block">Assigned Site</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">{selectedProduct.site?.name || "None"}</span>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+              {/* Left Column: Product & Target GEOs */}
+              <div className="lg:col-span-5 space-y-3.5">
+                {/* Section 1: Associated Product (Locked) */}
+                <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                      <Tag className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      Product
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200/60 dark:border-slate-700">
+                        <Lock className="w-3 h-3 text-slate-400" />
+                        Locked to Link Log
+                      </span>
+                      {selectedProduct && (
+                        <span title={selectedProduct.id} className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          ID: <strong className="text-slate-800 dark:text-slate-200 font-mono">{formatShortId(selectedProduct.id)}</strong>
+                        </span>
+                      )}
+                    </div>
                   </div>
+
+                  <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                      <span className="truncate">{selectedProduct?.name || "Unknown Product"}</span>
+                      {selectedProduct?.site?.name && (
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-slate-700 shrink-0">
+                          Site: {selectedProduct.site.name}
+                        </span>
+                      )}
+                      {productSlug && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-md border border-indigo-200/80 dark:border-indigo-800/60 shrink-0">
+                          /{productSlug}
+                        </span>
+                      )}
+                    </div>
+                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-2" />
+                  </div>
+
+                  {/* Product Quick-Info Bar if selected */}
+                  {selectedProduct && (
+                    <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                      <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center gap-2">
+                        <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block">Assigned Site</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">{selectedProduct.site?.name || "None"}</span>
+                        </div>
+                      </div>
+
+                      {selectedProduct.previewLink && (
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block">Preview Link</span>
+                            <a href={selectedProduct.previewLink} target="_blank" rel="noreferrer" className="font-mono text-blue-600 dark:text-blue-400 hover:underline truncate block text-[11px]">
+                              {selectedProduct.previewLink}
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedProduct.trendLink && (
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block">Trend Link</span>
+                            <a href={selectedProduct.trendLink} target="_blank" rel="noreferrer" className="font-mono text-blue-600 dark:text-blue-400 hover:underline truncate block text-[11px]">
+                              {selectedProduct.trendLink}
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {selectedProduct.previewLink && (
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block">Preview Link</span>
-                      <a href={selectedProduct.previewLink} target="_blank" rel="noreferrer" className="font-mono text-blue-600 dark:text-blue-400 hover:underline truncate block text-[11px]">
-                        {selectedProduct.previewLink}
-                      </a>
-                    </div>
-                  </div>
-                )}
-
-                {selectedProduct.trendLink && (
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-bold block">Trend Link</span>
-                      <a href={selectedProduct.trendLink} target="_blank" rel="noreferrer" className="font-mono text-blue-600 dark:text-blue-400 hover:underline truncate block text-[11px]">
-                        {selectedProduct.trendLink}
-                      </a>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Section 2: Target GEOs (Placed directly after Product Name) */}
-          <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Target GEOs <span className="text-rose-500">*</span>
-                </label>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  {geos.length} Selected
-                </span>
-              </div>
-
-              {/* Quick Actions & Presets */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const tier1 = ["US", "UK", "CA", "AU"].filter((g) => allGeos.length === 0 || allGeos.includes(g));
-                    setGeos(Array.from(new Set([...geos, ...tier1])));
-                  }}
-                  className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition cursor-pointer"
-                >
-                  Add Tier 1 (US, UK, CA, AU)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGeos(Array.from(new Set([...geos, ...LATAM_CODES])));
-                  }}
-                  className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer flex items-center gap-1"
-                >
-                  Add LATAM (27 Countries)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGeos([...allGeos])}
-                  className="text-xs font-bold text-[#6D8196] hover:text-[#4A4A4A] dark:text-sky-400 cursor-pointer"
-                >
-                  Select All
-                </button>
-                <span className="text-slate-300 dark:text-slate-700">|</span>
-                <button
-                  type="button"
-                  onClick={() => setGeos([])}
-                  className="text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-
-            {/* GEO Selection Dropdown */}
-            <CustomSelect
-              value=""
-              onChange={(val) => {
-                if (!val) return;
-                if (val === "TIER_1") {
-                  const tier1 = ["US", "UK", "CA", "AU"].filter((g) => allGeos.length === 0 || allGeos.includes(g));
-                  setGeos(Array.from(new Set([...geos, ...tier1])));
-                } else if (val === "LATAM") {
-                  setGeos(Array.from(new Set([...geos, ...LATAM_CODES])));
-                } else if (val === "ALL") {
-                  setGeos([...allGeos]);
-                } else {
-                  toggleGeo(val);
-                }
-              }}
-              placeholder="Select Target GEO from Dropdown..."
-              searchable={true}
-              searchPlaceholder="Search country name or code (Mexico, Brazil, US, UK...)"
-              options={[
-                { value: "TIER_1", label: "Add Tier 1 Pack (US, UK, CA, AU)" },
-                { value: "LATAM", label: "Add LATAM Pack (27 Countries: Mexico, Brazil, Argentina...)" },
-                { value: "ALL", label: "Add All Available GEOs" },
-                ...allGeos.map((g) => ({
-                  value: g,
-                  label: geos.includes(g) ? `${getGeoDisplayName(g)} (Selected)` : `+ Add ${getGeoDisplayName(g)}`,
-                })),
-              ]}
-            />
-
-            {/* Selected GEO tags */}
-            {geos.length === 0 ? (
-              <p className="text-xs text-rose-500 font-semibold flex items-center gap-1.5 pt-1">
-                <AlertCircle className="w-3.5 h-3.5" />
-                At least one Target GEO is required.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {geos.map((geo) => {
-                  const countryName = COUNTRY_NAMES[geo.toUpperCase()];
-                  const display = countryName && countryName.toUpperCase() !== geo.toUpperCase() ? `${geo} (${countryName})` : geo;
-                  return (
-                    <span
-                      key={geo}
-                      onClick={() => toggleGeo(geo)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#6D8196] text-white shadow-2xs cursor-pointer hover:bg-rose-600 transition-colors group"
-                      title={`Click to remove ${getGeoDisplayName(geo)}`}
-                    >
-                      <Check className="w-3 h-3" />
-                      <span>{display}</span>
-                      <X className="w-3 h-3 opacity-70 group-hover:opacity-100" />
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          </div>
-
-          {/* Right Column: Country Links & Site Bridge/Buy Links */}
-          <div className="lg:col-span-7 space-y-3.5">
-          {/* Section 3: Country-Specific Links (Different Links per Country) */}
-          <div className="space-y-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
-              <div>
-                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  Country Links & Affiliate Networks <span className="text-rose-500">*</span>
-                </label>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Configure specific affiliate tracking links for each target country
-                </p>
-              </div>
-
-              {/* Mode switch & counter */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                  {useCountrySpecificLinks
-                    ? `${countryLinks.filter((c) => c.affiliateLink.trim()).length} / ${countryLinks.length} Links Ready`
-                    : `${affiliateEntries.length} Network(s)`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setUseCountrySpecificLinks(!useCountrySpecificLinks)}
-                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                >
-                  {useCountrySpecificLinks ? "Switch to single shared link" : "Switch to country-specific links"}
-                </button>
-              </div>
-            </div>
-
-            {useCountrySpecificLinks ? (
-              <div className="space-y-3">
-                {/* Quick Batch Toolbar */}
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <div className="sm:w-56 shrink-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
-                          Default Network for All
-                        </label>
-                        {(() => {
-                          const distinct = Array.from(new Set(countryLinks.map((c) => c.affiliateName.trim()).filter(Boolean)));
-                          if (distinct.length > 1) {
-                            return (
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-900/60">
-                                {distinct.length} diff networks
-                              </span>
-                            );
-                          }
-                          return null;
-                        })()}
-                      </div>
-                      <CustomSelect
-                        value={defaultAffiliateName}
-                        onChange={handleDefaultAffiliateChange}
-                        placeholder={
-                          Array.from(new Set(countryLinks.map((c) => c.affiliateName.trim()).filter(Boolean))).length > 1
-                            ? "Apply network to all..."
-                            : "Select Network..."
-                        }
-                        searchable={true}
-                        allowCustom={true}
-                        options={allAffiliates.map((n) => ({ value: n, label: n }))}
-                      />
-                    </div>
-
-                    <div className="flex-1 space-y-1">
-                      <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
-                        Quick Fill / Template Link for All Countries
+                {/* Section 2: Target GEOs (Placed directly after Product Name) */}
+                <div className="bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2.5 shadow-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        Target GEOs <span className="text-rose-500">*</span>
                       </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={batchLinkUrl}
-                          onChange={(e) => setBatchLinkUrl(e.target.value)}
-                          placeholder="Paste base URL to fill all countries (e.g. https://admitad.com/offer)..."
-                          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                        />
-                        <button
-                          type="button"
-                          onClick={applyBatchLinkToAll}
-                          disabled={!batchLinkUrl.trim() || countryLinks.length === 0}
-                          className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer shrink-0 shadow-xs flex items-center gap-1"
-                        >
-                          Apply to All ({countryLinks.length})
-                        </button>
-                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                        {geos.length} Selected
+                      </span>
+                    </div>
+
+                    {/* Quick Actions & Presets */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const tier1 = ["US", "UK", "CA", "AU"].filter((g) => allGeos.length === 0 || allGeos.includes(g));
+                          setGeos(Array.from(new Set([...geos, ...tier1])));
+                        }}
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition cursor-pointer"
+                      >
+                        Add Tier 1 (US, UK, CA, AU)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGeos(Array.from(new Set([...geos, ...LATAM_CODES])));
+                        }}
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer flex items-center gap-1"
+                      >
+                        Add LATAM (27 Countries)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGeos([...allGeos])}
+                        className="text-xs font-bold text-[#6D8196] hover:text-[#4A4A4A] dark:text-sky-400 cursor-pointer"
+                      >
+                        Select All
+                      </button>
+                      <span className="text-slate-300 dark:text-slate-700">|</span>
+                      <button
+                        type="button"
+                        onClick={() => setGeos([])}
+                        className="text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
+                      >
+                        Clear
+                      </button>
                     </div>
                   </div>
 
-                  {/* Suggestions / Shortcuts */}
-                  {affiliateLinkOptions.length > 0 && (
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap pt-0.5">
-                      <span className="font-semibold text-slate-400">Quick template shortcuts:</span>
-                      {affiliateLinkOptions.map((opt, i) => (
+                  {/* GEO Selection Dropdown */}
+                  <CustomSelect
+                    value=""
+                    onChange={(val) => {
+                      if (!val) return;
+                      if (val === "TIER_1") {
+                        const tier1 = ["US", "UK", "CA", "AU"].filter((g) => allGeos.length === 0 || allGeos.includes(g));
+                        setGeos(Array.from(new Set([...geos, ...tier1])));
+                      } else if (val === "LATAM") {
+                        setGeos(Array.from(new Set([...geos, ...LATAM_CODES])));
+                      } else if (val === "ALL") {
+                        setGeos([...allGeos]);
+                      } else {
+                        toggleGeo(val);
+                      }
+                    }}
+                    placeholder="Select Target GEO from Dropdown..."
+                    searchable={true}
+                    searchPlaceholder="Search country name or code (Mexico, Brazil, US, UK...)"
+                    options={[
+                      { value: "TIER_1", label: "Add Tier 1 Pack (US, UK, CA, AU)" },
+                      { value: "LATAM", label: "Add LATAM Pack (27 Countries: Mexico, Brazil, Argentina...)" },
+                      { value: "ALL", label: "Add All Available GEOs" },
+                      ...allGeos.map((g) => ({
+                        value: g,
+                        label: geos.includes(g) ? `${getGeoDisplayName(g)} (Selected)` : `+ Add ${getGeoDisplayName(g)}`,
+                      })),
+                    ]}
+                  />
+
+                  {/* Selected GEO tags */}
+                  {geos.length === 0 ? (
+                    <p className="text-xs text-rose-500 font-semibold flex items-center gap-1.5 pt-1">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      At least one Target GEO is required.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {geos.map((geo) => {
+                        const countryName = COUNTRY_NAMES[geo.toUpperCase()];
+                        const display = countryName && countryName.toUpperCase() !== geo.toUpperCase() ? `${geo} (${countryName})` : geo;
+                        return (
+                          <span
+                            key={geo}
+                            onClick={() => toggleGeo(geo)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#6D8196] text-white shadow-2xs cursor-pointer hover:bg-rose-600 transition-colors group"
+                            title={`Click to remove ${getGeoDisplayName(geo)}`}
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>{display}</span>
+                            <X className="w-3 h-3 opacity-70 group-hover:opacity-100" />
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column: Country Links & Site Bridge/Buy Links */}
+              <div className="lg:col-span-7 space-y-3.5">
+                {/* Section 3: Country-Specific Links (Different Links per Country) */}
+                <div className="space-y-3 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        Country Links & Affiliate Networks <span className="text-rose-500">*</span>
+                      </label>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Configure specific affiliate tracking links for each target country
+                      </p>
+                    </div>
+
+                    {/* Mode switch & counter */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                        {useCountrySpecificLinks
+                          ? `${countryLinks.filter((c) => c.affiliateLink.trim()).length} / ${countryLinks.length} Links Ready`
+                          : `${affiliateEntries.length} Network(s)`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setUseCountrySpecificLinks(!useCountrySpecificLinks)}
+                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        {useCountrySpecificLinks ? "Switch to single shared link" : "Switch to country-specific links"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {useCountrySpecificLinks ? (
+                    <div className="space-y-3">
+                      {/* Quick Batch Toolbar */}
+                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                          <div className="sm:w-56 shrink-0">
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                                Default Network for All
+                              </label>
+                              {(() => {
+                                const distinct = Array.from(new Set(countryLinks.map((c) => c.affiliateName.trim()).filter(Boolean)));
+                                if (distinct.length > 1) {
+                                  return (
+                                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-900/60">
+                                      {distinct.length} diff networks
+                                    </span>
+                                  );
+                                }
+                                return null;
+                              })()}
+                            </div>
+                            <CustomSelect
+                              value={defaultAffiliateName}
+                              onChange={handleDefaultAffiliateChange}
+                              placeholder={
+                                Array.from(new Set(countryLinks.map((c) => c.affiliateName.trim()).filter(Boolean))).length > 1
+                                  ? "Apply network to all..."
+                                  : "Select Network..."
+                              }
+                              searchable={true}
+                              allowCustom={true}
+                              options={allAffiliates.map((n) => ({ value: n, label: n }))}
+                            />
+                          </div>
+
+                          <div className="flex-1 space-y-1">
+                            <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase">
+                              Quick Fill / Template Link for All Countries
+                            </label>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={batchLinkUrl}
+                                onChange={(e) => setBatchLinkUrl(e.target.value)}
+                                placeholder="Paste base URL to fill all countries (e.g. https://admitad.com/offer)..."
+                                className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                              />
+                              <button
+                                type="button"
+                                onClick={applyBatchLinkToAll}
+                                disabled={!batchLinkUrl.trim() || countryLinks.length === 0}
+                                className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer shrink-0 shadow-xs flex items-center gap-1"
+                              >
+                                Apply to All ({countryLinks.length})
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Suggestions / Shortcuts */}
+                        {affiliateLinkOptions.length > 0 && (
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 flex-wrap pt-0.5">
+                            <span className="font-semibold text-slate-400">Quick template shortcuts:</span>
+                            {affiliateLinkOptions.map((opt, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => setBatchLinkUrl(opt.value)}
+                                className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
+                              >
+                                {opt.label.split(":")[0]}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Filter bar & Add country link */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                        {countryLinks.length > 4 && (
+                          <SearchInput
+                            value={countrySearchQuery}
+                            onChange={setCountrySearchQuery}
+                            placeholder="Filter country in list (e.g. Mexico, Brazil, US)..."
+                            className="relative w-full sm:w-64"
+                            iconClassName="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            inputClassName="w-full pl-8 pr-8 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                          />
+                        )}
+
+                        <div className="flex items-center gap-2 ml-auto">
+                          <div className="w-56">
+                            <CustomSelect
+                              value=""
+                              onChange={addCountryDirectly}
+                              placeholder="+ Add Another Country..."
+                              searchable={true}
+                              options={allGeos
+                                .filter((g) => !geos.includes(g))
+                                .map((g) => ({
+                                  value: g,
+                                  label: `+ ${getCountryFlag(g)} ${getGeoDisplayName(g)}`,
+                                }))}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Country Link Cards / Rows */}
+                      {countryLinks.length === 0 ? (
+                        <div className="p-8 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700">
+                          <Globe className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-60" />
+                          <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                            No target countries selected yet
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-0.5 mb-3">
+                            Select target GEOs above or use one of the quick packs:
+                          </p>
+                          <div className="flex items-center justify-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setGeos(Array.from(new Set([...geos, ...LATAM_CODES])))}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 text-xs font-bold hover:bg-emerald-100 transition cursor-pointer"
+                            >
+                              Add LATAM Pack (27 Countries)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setGeos(Array.from(new Set([...geos, "US", "UK", "CA", "AU"])))}
+                              className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 text-xs font-bold hover:bg-blue-100 transition cursor-pointer"
+                            >
+                              Add Tier 1 Pack (US, UK, CA, AU)
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="max-h-96 overflow-y-auto space-y-2.5 pr-1">
+                          {countryLinks
+                            .filter((item) => {
+                              if (!countrySearchQuery.trim()) return true;
+                              const name = COUNTRY_NAMES[item.geo.toUpperCase()] || "";
+                              return fuzzyMatchAny([item.geo, name], countrySearchQuery);
+                            })
+                            .map((item) => {
+                              const countryName = COUNTRY_NAMES[item.geo.toUpperCase()];
+                              const flag = getCountryFlag(item.geo);
+                              return (
+                                <div
+                                  key={item.geo}
+                                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 flex flex-col md:flex-row items-stretch md:items-center gap-3 shadow-2xs hover:border-blue-400/60 transition"
+                                >
+                                  {/* Country Tag (Width ~200px) */}
+                                  <div className="md:w-52 shrink-0 flex items-center justify-between md:justify-start gap-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xl">{flag}</span>
+                                      <div className="min-w-0">
+                                        <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate block">
+                                          {countryName || item.geo}
+                                        </span>
+                                        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 uppercase block">
+                                          GEO: {item.geo}
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeCountry(item.geo)}
+                                      className="text-slate-400 hover:text-rose-500 md:hidden cursor-pointer"
+                                      title="Remove"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </div>
+
+                                  {/* Affiliate Network Dropdown */}
+                                  <div className="md:w-44 shrink-0">
+                                    <CustomSelect
+                                      value={item.affiliateName}
+                                      onChange={(val) => updateCountryLink(item.geo, "affiliateName", val)}
+                                      placeholder="Select Network..."
+                                      searchable={true}
+                                      allowCustom={true}
+                                      options={allAffiliates.map((n) => ({ value: n, label: n }))}
+                                    />
+                                  </div>
+
+                                  {/* Link Input */}
+                                  <div className="flex-1 space-y-1">
+                                    <input
+                                      type="text"
+                                      value={item.affiliateLink}
+                                      onChange={(e) => updateCountryLink(item.geo, "affiliateLink", e.target.value)}
+                                      placeholder={`https://... (Link for ${countryName || item.geo})`}
+                                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition"
+                                    />
+                                    {item.linkError && (
+                                      <p className="text-[10px] font-semibold text-rose-500">{item.linkError}</p>
+                                    )}
+                                  </div>
+
+                                  {/* Remove button (Desktop) */}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeCountry(item.geo)}
+                                    className="hidden md:flex w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 items-center justify-center transition cursor-pointer shrink-0"
+                                    title={`Remove ${countryName || item.geo}`}
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* Single Shared Network Mode */
+                    <div className="space-y-3 pt-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-500">Add common affiliate networks that apply to all selected GEOs:</span>
                         <button
-                          key={i}
                           type="button"
-                          onClick={() => setBatchLinkUrl(opt.value)}
-                          className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
+                          onClick={addAffiliateEntry}
+                          className="px-3 py-1.5 text-xs font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 rounded-xl transition flex items-center gap-1 cursor-pointer"
                         >
-                          {opt.label.split(":")[0]}
+                          <Plus className="w-3.5 h-3.5" />
+                          Add Another Network
                         </button>
+                      </div>
+
+                      {affiliateEntries.map((entry, idx) => (
+                        <div
+                          key={idx}
+                          className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-3 relative shadow-2xs"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                              <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">
+                                {idx + 1}
+                              </span>
+                              Network #{idx + 1}
+                            </span>
+                            {affiliateEntries.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removeAffiliateEntry(idx)}
+                                className="text-xs font-bold text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                                title="Remove network"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                <span>Remove</span>
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                            {/* Affiliate Name Dropdown (5 cols) */}
+                            <div className="md:col-span-5 space-y-1.5">
+                              <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                Affiliate Name <span className="text-rose-500">*</span>
+                              </label>
+                              <CustomSelect
+                                value={entry.affiliateName}
+                                onChange={(val) => updateAffiliateEntry(idx, "affiliateName", val)}
+                                placeholder="Select Affiliate Network..."
+                                searchable={true}
+                                searchPlaceholder="Search or pick affiliate..."
+                                allowCustom={true}
+                                options={allAffiliates.map((name) => ({ value: name, label: name }))}
+                              />
+                            </div>
+
+                            {/* Affiliate Link Text Input (7 cols) */}
+                            <div className="md:col-span-7 space-y-1.5">
+                              <div className="flex items-center justify-between">
+                                <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                  Affiliate Link URL <span className="text-rose-500">*</span>
+                                </label>
+                                {affiliateLinkOptions.length > 0 && (
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-[10px] text-slate-400">Quick fill:</span>
+                                    {affiliateLinkOptions.slice(0, 2).map((opt, i) => (
+                                      <button
+                                        key={i}
+                                        type="button"
+                                        onClick={() => updateAffiliateEntry(idx, "affiliateLink", opt.value)}
+                                        className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                      >
+                                        {opt.label.split(":")[0]}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                              <input
+                                type="text"
+                                value={entry.affiliateLink}
+                                onChange={(e) => updateAffiliateEntry(idx, "affiliateLink", e.target.value)}
+                                placeholder="https://..."
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
+                              />
+                              {entry.linkError && <p className="text-[10px] font-semibold text-rose-500">{entry.linkError}</p>}
+                            </div>
+                          </div>
+                        </div>
                       ))}
                     </div>
                   )}
                 </div>
 
-                {/* Filter bar & Add country link */}
-                <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-                  {countryLinks.length > 4 && (
-                    <SearchInput
-                      value={countrySearchQuery}
-                      onChange={setCountrySearchQuery}
-                      placeholder="Filter country in list (e.g. Mexico, Brazil, US)..."
-                      className="relative w-full sm:w-64"
-                      iconClassName="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      inputClassName="w-full pl-8 pr-8 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                    />
-                  )}
-
-                  <div className="flex items-center gap-2 ml-auto">
-                    <div className="w-56">
-                      <CustomSelect
-                        value=""
-                        onChange={addCountryDirectly}
-                        placeholder="+ Add Another Country..."
-                        searchable={true}
-                        options={allGeos
-                          .filter((g) => !geos.includes(g))
-                          .map((g) => ({
-                            value: g,
-                            label: `+ ${getCountryFlag(g)} ${getGeoDisplayName(g)}`,
-                          }))}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Country Link Cards / Rows */}
-                {countryLinks.length === 0 ? (
-                  <div className="p-8 text-center rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700">
-                    <Globe className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-60" />
-                    <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                      No target countries selected yet
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5 mb-3">
-                      Select target GEOs above or use one of the quick packs:
-                    </p>
-                    <div className="flex items-center justify-center gap-2 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => setGeos(Array.from(new Set([...geos, ...LATAM_CODES])))}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200 text-xs font-bold hover:bg-emerald-100 transition cursor-pointer"
-                      >
-                        Add LATAM Pack (27 Countries)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setGeos(Array.from(new Set([...geos, "US", "UK", "CA", "AU"])))}
-                        className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 text-xs font-bold hover:bg-blue-100 transition cursor-pointer"
-                      >
-                        Add Tier 1 Pack (US, UK, CA, AU)
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="max-h-96 overflow-y-auto space-y-2.5 pr-1">
-                    {countryLinks
-                      .filter((item) => {
-                        if (!countrySearchQuery.trim()) return true;
-                        const name = COUNTRY_NAMES[item.geo.toUpperCase()] || "";
-                        return fuzzyMatchAny([item.geo, name], countrySearchQuery);
-                      })
-                      .map((item) => {
-                        const countryName = COUNTRY_NAMES[item.geo.toUpperCase()];
-                        const flag = getCountryFlag(item.geo);
-                        return (
-                          <div
-                            key={item.geo}
-                            className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 flex flex-col md:flex-row items-stretch md:items-center gap-3 shadow-2xs hover:border-blue-400/60 transition"
-                          >
-                            {/* Country Tag (Width ~200px) */}
-                            <div className="md:w-52 shrink-0 flex items-center justify-between md:justify-start gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="text-xl">{flag}</span>
-                                <div className="min-w-0">
-                                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate block">
-                                    {countryName || item.geo}
-                                  </span>
-                                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 uppercase block">
-                                    GEO: {item.geo}
-                                  </span>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => removeCountry(item.geo)}
-                                className="text-slate-400 hover:text-rose-500 md:hidden cursor-pointer"
-                                title="Remove"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-
-                            {/* Affiliate Network Dropdown */}
-                            <div className="md:w-44 shrink-0">
-                              <CustomSelect
-                                value={item.affiliateName}
-                                onChange={(val) => updateCountryLink(item.geo, "affiliateName", val)}
-                                placeholder="Select Network..."
-                                searchable={true}
-                                allowCustom={true}
-                                options={allAffiliates.map((n) => ({ value: n, label: n }))}
-                              />
-                            </div>
-
-                            {/* Link Input */}
-                            <div className="flex-1 space-y-1">
-                              <input
-                                type="text"
-                                value={item.affiliateLink}
-                                onChange={(e) => updateCountryLink(item.geo, "affiliateLink", e.target.value)}
-                                placeholder={`https://... (Link for ${countryName || item.geo})`}
-                                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition"
-                              />
-                              {item.linkError && (
-                                <p className="text-[10px] font-semibold text-rose-500">{item.linkError}</p>
-                              )}
-                            </div>
-
-                            {/* Remove button (Desktop) */}
-                            <button
-                              type="button"
-                              onClick={() => removeCountry(item.geo)}
-                              className="hidden md:flex w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 items-center justify-center transition cursor-pointer shrink-0"
-                              title={`Remove ${countryName || item.geo}`}
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })}
-                  </div>
-                )}
-              </div>
-            ) : (
-              /* Single Shared Network Mode */
-              <div className="space-y-3 pt-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500">Add common affiliate networks that apply to all selected GEOs:</span>
-                  <button
-                    type="button"
-                    onClick={addAffiliateEntry}
-                    className="px-3 py-1.5 text-xs font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 rounded-xl transition flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Another Network
-                  </button>
-                </div>
-
-                {affiliateEntries.map((entry, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-3 relative shadow-2xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">
-                          {idx + 1}
+                {/* Section 4: Configure Site-Specific Link (Dropdowns) */}
+                {selectedProduct && (
+                  <div className="border border-slate-200/80 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
+                      <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                        Site: <span className="text-blue-600 dark:text-blue-400">{selectedProduct.site?.name || "Unassigned"}</span>
+                        <span title={selectedProduct.id} className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                          Product ID: {formatShortId(selectedProduct.id)}
                         </span>
-                        Network #{idx + 1}
-                      </span>
-                      {affiliateEntries.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeAffiliateEntry(idx)}
-                          className="text-xs font-bold text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
-                          title="Remove network"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                          <span>Remove</span>
-                        </button>
-                      )}
+                      </h3>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                      {/* Affiliate Name Dropdown (5 cols) */}
-                      <div className="md:col-span-5 space-y-1.5">
-                        <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
-                          Affiliate Name <span className="text-rose-500">*</span>
-                        </label>
-                        <CustomSelect
-                          value={entry.affiliateName}
-                          onChange={(val) => updateAffiliateEntry(idx, "affiliateName", val)}
-                          placeholder="Select Affiliate Network..."
-                          searchable={true}
-                          searchPlaceholder="Search or pick affiliate..."
-                          allowCustom={true}
-                          options={allAffiliates.map((name) => ({ value: name, label: name }))}
-                        />
-                      </div>
-
-                      {/* Affiliate Link Text Input (7 cols) */}
-                      <div className="md:col-span-7 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 uppercase">
-                            Affiliate Link URL <span className="text-rose-500">*</span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                      {/* Bridge Page Link Text Input with Presets Dropdown */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between flex-wrap gap-1">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase flex items-center gap-1">
+                            <span>Bridge Page Link</span>
+                            <span className="text-rose-500">*</span>
                           </label>
-                          {affiliateLinkOptions.length > 0 && (
+                          {bridgeLinkOptions.length > 0 && (
                             <div className="flex items-center gap-1">
-                              <span className="text-[10px] text-slate-400">Quick fill:</span>
-                              {affiliateLinkOptions.slice(0, 2).map((opt, i) => (
-                                <button
-                                  key={i}
-                                  type="button"
-                                  onClick={() => updateAffiliateEntry(idx, "affiliateLink", opt.value)}
-                                  className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                                >
-                                  {opt.label.split(":")[0]}
-                                </button>
-                              ))}
+                              <span className="text-[10px] text-slate-400">Presets:</span>
+                              <select
+                                value=""
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    setBridgePageLink(e.target.value);
+                                    setBridgePageLinkError("");
+                                  }
+                                }}
+                                className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-transparent cursor-pointer border-none outline-none hover:underline max-w-[150px] truncate"
+                              >
+                                <option value="" className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">Select preset...</option>
+                                {bridgeLinkOptions.map((opt, i) => (
+                                  <option key={i} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
                             </div>
                           )}
                         </div>
                         <input
                           type="text"
-                          value={entry.affiliateLink}
-                          onChange={(e) => updateAffiliateEntry(idx, "affiliateLink", e.target.value)}
-                          placeholder="https://..."
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
-                        />
-                        {entry.linkError && <p className="text-[10px] font-semibold text-rose-500">{entry.linkError}</p>}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section 4: Configure Site-Specific Link (Dropdowns) */}
-          {selectedProduct && (
-            <div className="border border-slate-200/80 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3 shadow-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-800">
-                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  Site: <span className="text-blue-600 dark:text-blue-400">{selectedProduct.site?.name || "Unassigned"}</span>
-                  <span title={selectedProduct.id} className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
-                    Product ID: {formatShortId(selectedProduct.id)}
-                  </span>
-                </h3>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                {/* Bridge Page Link Text Input with Presets Dropdown */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between flex-wrap gap-1">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase flex items-center gap-1">
-                      <span>Bridge Page Link</span>
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    {bridgeLinkOptions.length > 0 && (
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-slate-400">Presets:</span>
-                        <select
-                          value=""
+                          value={bridgePageLink}
                           onChange={(e) => {
-                            if (e.target.value) {
-                              setBridgePageLink(e.target.value);
+                            const val = e.target.value;
+                            setBridgePageLink(val);
+                            if (val && !isValidUrl(val)) {
+                              setBridgePageLinkError("Must start with http:// or https://");
+                            } else {
                               setBridgePageLinkError("");
                             }
                           }}
-                          className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-transparent cursor-pointer border-none outline-none hover:underline max-w-[150px] truncate"
-                        >
-                          <option value="" className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">Select preset...</option>
-                          {bridgeLinkOptions.map((opt, i) => (
-                            <option key={i} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder={
+                            selectedProduct?.site?.bridgeUrl
+                              ? `${selectedProduct.site.bridgeUrl.split(/[\n,]+/)[0].trim().replace(/\/+$/, "")}${productSlug ? `/${productSlug}` : ""}`
+                              : "https://example-bridge.com"
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
+                        />
+                        {bridgeLinkOptions.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            {bridgeLinkOptions.map((opt, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => {
+                                  setBridgePageLink(opt.value);
+                                  setBridgePageLinkError("");
+                                }}
+                                className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/40 hover:text-blue-600 dark:hover:text-blue-300 transition cursor-pointer border border-slate-200/60 dark:border-slate-700"
+                              >
+                                + {opt.label.split(":")[0]}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {bridgePageLinkError ? (
+                          <p className="text-[10px] font-semibold text-rose-500">{bridgePageLinkError}</p>
+                        ) : (
+                          <p className="text-[10px] text-slate-400">
+                            {bridgeLinkOptions.length > 0
+                              ? "Required. Enter bridge page link or pick a preset above."
+                              : "Required. Enter bridge page link (no bridge URL configured for this site)."}
+                          </p>
+                        )}
                       </div>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    value={bridgePageLink}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setBridgePageLink(val);
-                      if (val && !isValidUrl(val)) {
-                        setBridgePageLinkError("Must start with http:// or https://");
-                      } else {
-                        setBridgePageLinkError("");
-                      }
-                    }}
-                    placeholder={
-                      selectedProduct?.site?.bridgeUrl
-                        ? `${selectedProduct.site.bridgeUrl.split(/[\n,]+/)[0].trim().replace(/\/+$/, "")}${productSlug ? `/${productSlug}` : ""}`
-                        : "https://example-bridge.com"
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
-                  />
-                  {bridgeLinkOptions.length > 0 && (
-                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                      {bridgeLinkOptions.map((opt, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => {
-                            setBridgePageLink(opt.value);
-                            setBridgePageLinkError("");
-                          }}
-                          className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/40 hover:text-blue-600 dark:hover:text-blue-300 transition cursor-pointer border border-slate-200/60 dark:border-slate-700"
-                        >
-                          + {opt.label.split(":")[0]}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {bridgePageLinkError ? (
-                    <p className="text-[10px] font-semibold text-rose-500">{bridgePageLinkError}</p>
-                  ) : (
-                    <p className="text-[10px] text-slate-400">
-                      {bridgeLinkOptions.length > 0
-                        ? "Required. Enter bridge page link or pick a preset above."
-                        : "Required. Enter bridge page link (no bridge URL configured for this site)."}
-                    </p>
-                  )}
-                </div>
 
-                {/* Buy Link Text Input with Presets Dropdown */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between flex-wrap gap-1">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase flex items-center gap-1">
-                      <span>Buy Link (Buy Now)</span>
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    {buyLinkOptions.length > 0 && (
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-slate-400">Presets:</span>
-                        <select
-                          value=""
+                      {/* Buy Link Text Input with Presets Dropdown */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between flex-wrap gap-1">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase flex items-center gap-1">
+                            <span>Buy Link (Buy Now)</span>
+                            <span className="text-rose-500">*</span>
+                          </label>
+                          {buyLinkOptions.length > 0 && (
+                            <div className="flex items-center gap-1">
+                              <span className="text-[10px] text-slate-400">Presets:</span>
+                              <select
+                                value=""
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    setBuyLink(e.target.value);
+                                    setBuyLinkError("");
+                                  }
+                                }}
+                                className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-transparent cursor-pointer border-none outline-none hover:underline max-w-[150px] truncate"
+                              >
+                                <option value="" className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">Select preset...</option>
+                                {buyLinkOptions.map((opt, i) => (
+                                  <option key={i} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          value={buyLink}
                           onChange={(e) => {
-                            if (e.target.value) {
-                              setBuyLink(e.target.value);
+                            const val = e.target.value;
+                            setBuyLink(val);
+                            if (val && !isValidUrl(val)) {
+                              setBuyLinkError("Must start with http:// or https://");
+                            } else {
                               setBuyLinkError("");
                             }
                           }}
-                          className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-transparent cursor-pointer border-none outline-none hover:underline max-w-[150px] truncate"
-                        >
-                          <option value="" className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">Select preset...</option>
-                          {buyLinkOptions.map((opt, i) => (
-                            <option key={i} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200">
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder={productSlug ? `https://example.com/buy/${productSlug}` : "https://example.com/..."}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
+                        />
+                        {buyLinkOptions.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            {buyLinkOptions.map((opt, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                onClick={() => {
+                                  setBuyLink(opt.value);
+                                  setBuyLinkError("");
+                                }}
+                                className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/40 hover:text-blue-600 dark:hover:text-blue-300 transition cursor-pointer border border-slate-200/60 dark:border-slate-700"
+                              >
+                                + {opt.label.split(":")[0]}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {buyLinkError ? (
+                          <p className="text-[10px] font-semibold text-rose-500">{buyLinkError}</p>
+                        ) : (
+                          <p className="text-[10px] text-slate-400">Required. Enter buy now link or pick a preset above.</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Issue Resolution Helper Banner */}
+                {link.status === "ISSUE" && (
+                  <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/60 flex items-center justify-center shrink-0 text-rose-600 dark:text-rose-400 mt-0.5 sm:mt-0">
+                        <AlertTriangle className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
+                          <span>Reported Issue on Link</span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-200/60 dark:bg-rose-900/80 text-rose-800 dark:text-rose-200 uppercase tracking-wide">
+                            Active Issue
+                          </span>
+                        </h4>
+                        <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5 line-clamp-2">
+                          {link.linkerRemarks ? link.linkerRemarks.split("\n")[0] : "This link was flagged with an issue. Update the link URLs and mark it as resolved."}
+                        </p>
+                      </div>
+                    </div>
+
+                    {status === "ISSUE" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatus("ACCEPTED");
+                          const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                          setLinkerRemarks((prev) =>
+                            prev
+                              ? `[Resolved • ${dateStr}]: Issue resolved & links verified.\n${prev}`
+                              : `[Resolved • ${dateStr}]: Issue resolved & links verified.`
+                          );
+                          toast.success("Status switched to ACCEPTED. Click 'Update Link Log' to save and notify the team!");
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <Check className="w-4 h-4" />
+                        <span>Mark Resolved & Set Accepted</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>Ready to resolve as {status}</span>
                       </div>
                     )}
                   </div>
-                  <input
-                    type="text"
-                    value={buyLink}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setBuyLink(val);
-                      if (val && !isValidUrl(val)) {
-                        setBuyLinkError("Must start with http:// or https://");
-                      } else {
-                        setBuyLinkError("");
-                      }
-                    }}
-                    placeholder={productSlug ? `https://example.com/buy/${productSlug}` : "https://example.com/..."}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
-                  />
-                  {buyLinkOptions.length > 0 && (
-                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                      {buyLinkOptions.map((opt, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => {
-                            setBuyLink(opt.value);
-                            setBuyLinkError("");
+                )}
+
+                {/* Section 5: Link Status & Remarks (Dropdowns) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-1.5">
+                      Link Status
+                    </label>
+                    <CustomSelect
+                      value={status}
+                      onChange={(val) => setStatus(val)}
+                      placeholder="Select Link Status..."
+                      options={LINK_STATUSES.map((s) => ({ value: s.value, label: s.label }))}
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                        Remarks Template
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400">Quick fill:</span>
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) setLinkerRemarks(e.target.value);
                           }}
-                          className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-900/40 hover:text-blue-600 dark:hover:text-blue-300 transition cursor-pointer border border-slate-200/60 dark:border-slate-700"
+                          className="text-[10px] bg-transparent text-blue-600 dark:text-blue-400 font-semibold cursor-pointer border-none outline-none hover:underline"
                         >
-                          + {opt.label.split(":")[0]}
-                        </button>
-                      ))}
+                          <option value="">Choose preset...</option>
+                          {REMARK_TEMPLATES.map((t) => (
+                            <option key={t.value} value={t.value}>{t.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={linkerRemarks}
+                      onChange={(e) => setLinkerRemarks(e.target.value)}
+                      placeholder="Enter remarks..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
+                    />
+                  </div>
+
+                  {isSuperAdmin && (
+                    <div className="md:col-span-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center justify-between flex-wrap gap-2 mb-1.5">
+                        <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                          <UserCheck className="w-3.5 h-3.5 text-amber-500" />
+                          <span>Assigned Linker (Super Admin)</span>
+                        </label>
+                        {!assignedLinkerId ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                            Unassigned - No Linker
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                            Assigned: {linkerUsers.find((u) => u.id === assignedLinkerId)?.name || link.addedBy?.name || "Linker"}
+                          </span>
+                        )}
+                      </div>
+                      <CustomSelect
+                        value={assignedLinkerId}
+                        onChange={(val) => setAssignedLinkerId(val)}
+                        searchable={true}
+                        searchPlaceholder="Search linker by name..."
+                        placeholder="Select Linker or leave Unassigned..."
+                        options={[
+                          { value: "", label: "No Linker (Unassigned)" },
+                          ...linkerUsers.map((u) => ({
+                            value: u.id,
+                            label: `${u.name} (${u.role.replace(/_/g, " ")})`,
+                          })),
+                        ]}
+                      />
                     </div>
                   )}
-                  {buyLinkError ? (
-                    <p className="text-[10px] font-semibold text-rose-500">{buyLinkError}</p>
-                  ) : (
-                    <p className="text-[10px] text-slate-400">Required. Enter buy now link or pick a preset above.</p>
-                  )}
                 </div>
               </div>
             </div>
-          )}
-
-          {/* Issue Resolution Helper Banner */}
-          {link.status === "ISSUE" && (
-            <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/60 flex items-center justify-center shrink-0 text-rose-600 dark:text-rose-400 mt-0.5 sm:mt-0">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
-                    <span>Reported Issue on Link</span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-200/60 dark:bg-rose-900/80 text-rose-800 dark:text-rose-200 uppercase tracking-wide">
-                      Active Issue
-                    </span>
-                  </h4>
-                  <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5 line-clamp-2">
-                    {link.linkerRemarks ? link.linkerRemarks.split("\n")[0] : "This link was flagged with an issue. Update the link URLs and mark it as resolved."}
-                  </p>
-                </div>
-              </div>
-
-              {status === "ISSUE" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatus("ACCEPTED");
-                    const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-                    setLinkerRemarks((prev) =>
-                      prev
-                        ? `[Resolved • ${dateStr}]: Issue resolved & links verified.\n${prev}`
-                        : `[Resolved • ${dateStr}]: Issue resolved & links verified.`
-                    );
-                    toast.success("Status switched to ACCEPTED. Click 'Update Link Log' to save and notify the team!");
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>Mark Resolved & Set Accepted</span>
-                </button>
-              ) : (
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Ready to resolve as {status}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Section 5: Link Status & Remarks (Dropdowns) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
-            <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-1.5">
-                Link Status
-              </label>
-              <CustomSelect
-                value={status}
-                onChange={(val) => setStatus(val)}
-                placeholder="Select Link Status..."
-                options={LINK_STATUSES.map((s) => ({ value: s.value, label: s.label }))}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                  Remarks Template
-                </label>
-                <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-slate-400">Quick fill:</span>
-                  <select
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) setLinkerRemarks(e.target.value);
-                    }}
-                    className="text-[10px] bg-transparent text-blue-600 dark:text-blue-400 font-semibold cursor-pointer border-none outline-none hover:underline"
-                  >
-                    <option value="">Choose preset...</option>
-                    {REMARK_TEMPLATES.map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <input
-                type="text"
-                value={linkerRemarks}
-                onChange={(e) => setLinkerRemarks(e.target.value)}
-                placeholder="Enter remarks..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 placeholder:text-slate-400 transition"
-              />
-            </div>
-
-            {isSuperAdmin && (
-              <div className="md:col-span-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center justify-between flex-wrap gap-2 mb-1.5">
-                  <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                    <UserCheck className="w-3.5 h-3.5 text-amber-500" />
-                    <span>Assigned Linker (Super Admin)</span>
-                  </label>
-                  {!assignedLinkerId ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                      Unassigned — No Linker
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                      Assigned: {linkerUsers.find((u) => u.id === assignedLinkerId)?.name || link.addedBy?.name || "Linker"}
-                    </span>
-                  )}
-                </div>
-                <CustomSelect
-                  value={assignedLinkerId}
-                  onChange={(val) => setAssignedLinkerId(val)}
-                  searchable={true}
-                  searchPlaceholder="Search linker by name..."
-                  placeholder="Select Linker or leave Unassigned..."
-                  options={[
-                    { value: "", label: "No Linker (Unassigned)" },
-                    ...linkerUsers.map((u) => ({
-                      value: u.id,
-                      label: `${u.name} (${u.role.replace(/_/g, " ")})`,
-                    })),
-                  ]}
-                />
-              </div>
-            )}
-          </div>
-          </div>
-          </div>
           </div>
         </div>
 

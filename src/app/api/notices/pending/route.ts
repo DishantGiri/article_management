@@ -1,11 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { isUserTargeted } from "@/lib/noticeUtils";
 
 // GET /api/notices/pending - retrieve unacknowledged notices for the session user matching their role
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
       include: {
         createdBy: {
-          select: { id: true, name: true, role: true },
+          select: { id: true, name: true, role: true, image: true },
         },
       },
     });
@@ -53,8 +53,9 @@ export async function GET(req: NextRequest) {
     const filtered = pendingNotices.filter((n) => isUserTargeted(n.targetRoles, currentUserRole));
 
     return NextResponse.json(filtered);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[GET /api/notices/pending]", err);
-    return NextResponse.json({ error: err.message || "Failed to fetch pending notices" }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Failed to fetch pending notices";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

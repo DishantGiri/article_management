@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     const userId = session?.user?.id ? String(session.user.id) : "";
 
     const { searchParams } = new URL(req.url);
-    const rawRoles: string[] = (session?.user as any)?.roles || [];
+    const rawRoles = (session?.user as { roles?: string[] } | undefined)?.roles ?? [];
     const candidateRoles: string[] = [...rawRoles, userRole || ""].filter(Boolean);
     const normalizedUserRoles = Array.from(new Set(candidateRoles.map((r) => r.toUpperCase())));
     const requestedRole = searchParams.get("role") || searchParams.get("viewRole") || req.cookies.get("active_workspace_role")?.value;
@@ -58,6 +58,19 @@ export async function GET(req: NextRequest) {
             categories: {
               select: { id: true, name: true }
             },
+            siteAccess: {
+              select: {
+                role: true,
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    image: true,
+                    role: true,
+                  },
+                },
+              },
+            },
             _count: {
               select: {
                 products: true,
@@ -85,6 +98,15 @@ export async function GET(req: NextRequest) {
         const validCategories = site.categories.filter(
           (c) => c.name && !/^(n\/?a|none|null|na)$/i.test(c.name.trim())
         );
+        const seenMembers = new Set<string>();
+        const teamMembers = (site.siteAccess || [])
+          .filter((sa) => sa.user && !seenMembers.has(sa.user.id) && (seenMembers.add(sa.user.id), true))
+          .map((sa) => ({
+            id: sa.user.id,
+            name: sa.user.name || "Member",
+            image: sa.user.image,
+            role: sa.role || sa.user.role,
+          }));
         return {
           id: site.id,
           name: site.name,
@@ -97,15 +119,17 @@ export async function GET(req: NextRequest) {
           categories: validCategories,
           productsCount: site._count.products,
           categoriesCount: validCategories.length,
-          linksCount: linksCount
+          linksCount: linksCount,
+          teamMembers,
         };
       });
     });
 
     return NextResponse.json(formatted);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[GET /api/sites]", err);
-    return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
